@@ -20,7 +20,6 @@ async def test_recovery_marks_interrupted_tasks_and_steps(tmp_path: Path):
             ],
         )
         await database.update_task_step(steps[0]["id"], "RUNNING")
-        await database.update_task_step(steps[1]["id"], "QUEUED")
 
         recovered = await database.recover_interrupted_tasks()
         assert recovered == 1
