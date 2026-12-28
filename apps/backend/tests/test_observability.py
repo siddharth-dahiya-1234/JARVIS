@@ -61,3 +61,15 @@ def test_diagnostics_export_includes_bounded_traces_without_payloads():
         span["correlation_id"] == "diagnostics-test"
         for span in body["traces"]["spans"]
     )
+
+
+def test_child_span_inherits_trace_and_parent_span_ids():
+    store = TraceStore()
+    parent = store.start_span("http.request", "corr-parent")
+    token = store.activate(parent)
+    try:
+        child = store.start_span("task.worker", "corr-parent")
+    finally:
+        store.deactivate(token)
+    assert child["trace_id"] == parent["trace_id"]
+    assert child["parent_span_id"] == parent["span_id"]
