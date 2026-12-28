@@ -4,6 +4,7 @@ import SecurityConsole from "./SecurityConsole";
 import MemoryManager from "./MemoryManager";
 import VoiceControls, { speakWithSystemVoice } from "./VoiceControls";
 import BrowserResearch from "./BrowserResearch";
+import StorageAnalysis from "./StorageAnalysis";
 import {
   Activity, Bot, BrainCircuit, Cpu, Database, FolderSearch, Gauge, Volume2,
   Headphones, Layers3, Monitor, Network, Radio, ShieldCheck,
@@ -369,6 +370,7 @@ function App() {
         </div>
 
         <BrowserResearch sessionToken={sessionToken} />
+        <StorageAnalysis sessionToken={sessionToken} />
         <SecurityConsole onSessionToken={setSessionToken} />
         <MemoryManager sessionToken={sessionToken} />
 
