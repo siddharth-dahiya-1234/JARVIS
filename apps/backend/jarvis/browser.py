@@ -64,7 +64,7 @@ def normalize_https_url(raw_url: str) -> tuple[str, str, int]:
 
     try:
         literal = ipaddress.ip_address(host)
-    except ValueError:
+    except ValueError as exc:
         labels = host.split(".")
         if len(labels) < 2 or any(
             not label or len(label) > 63 or label.startswith("-") or label.endswith("-")
