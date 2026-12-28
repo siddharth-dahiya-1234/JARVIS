@@ -6,6 +6,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 
+from .agents import AgentRegistry
 from .config import get_settings
 from .database import Database
 from .llm import ModelRouter, ModelUnavailable
@@ -18,15 +19,21 @@ from .models import (
     ServiceHealth,
     ServiceState,
     TaskCreate,
+    ToolExecute,
 )
 from .providers import ProviderRegistry
-from .security import CredentialVault
+from .security import AuthorizationService, CredentialVault
+from .tools import ToolRegistry, register_builtin_tools
 
 settings = get_settings()
 database = Database(settings.database_path)
 vault = CredentialVault()
 providers = ProviderRegistry(vault)
 model_router = ModelRouter(vault)
+authorization = AuthorizationService()
+tool_registry = ToolRegistry(authorization)
+register_builtin_tools(tool_registry)
+agent_registry = AgentRegistry()
 
 
 @asynccontextmanager
@@ -204,3 +211,25 @@ async def delete_memory(memory_id: str):
     if not deleted:
         raise HTTPException(status_code=404, detail="Memory not found.")
     return {"deleted": True, "memory_id": memory_id}
+
+
+@app.get("/api/v1/agents")
+async def list_agents():
+    return {"agents": agent_registry.list_agents()}
+
+
+@app.get("/api/v1/tools")
+async def list_tools():
+    return {"tools": tool_registry.list_tools()}
+
+
+@app.post("/api/v1/tools/{tool_id}/execute")
+async def execute_tool(tool_id: str, payload: ToolExecute):
+    try:
+        return await tool_registry.execute(tool_id, payload.arguments)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
