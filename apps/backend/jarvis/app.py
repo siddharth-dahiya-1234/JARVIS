@@ -1325,10 +1325,11 @@ async def ingest_memory(payload: MemoryIngest, request: Request):
         messages = await database.get_messages(payload.source_id)
         source_content = "\n".join(f"{item['role']}: {item['content']}" for item in messages)
     provenance = {**payload.provenance, "source_type": payload.source_type, "source_id": payload.source_id, "approved_by_user": True}
-    return await database.create_memory(
+    memory = await database.create_memory(
         payload.category, source_content[:10000], "approved_ingestion", 0.9,
         "event", payload.project_id, provenance, payload.sensitivity, None, None,
     )
+    return JSONResponse(status_code=status.HTTP_201_CREATED, content=memory)
 
 
 @app.post("/api/v1/memory/{memory_id}/relations")

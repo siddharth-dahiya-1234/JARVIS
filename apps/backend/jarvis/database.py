@@ -675,8 +675,23 @@ class Database:
         return [item for row in rows if (item := await self.get_memory(row["id"])) is not None]
 
     async def search_relevant_memories(self, query: str, limit: int = 5, project_id: str | None = None) -> list[dict]:
-        fts = await self._search_fts_terms(query, limit * 3, project_id)
-        query_vector = self._memory_vector(query)
+        stop_words = {
+            "about", "after", "again", "also", "and", "are", "but", "can",
+            "could", "for", "from", "have", "how", "into", "just", "more",
+            "please", "some", "tell", "that", "the", "their", "then", "there",
+            "these", "this", "those", "through", "use", "uses", "was", "what",
+            "when", "where", "which", "who", "why", "with", "would", "you",
+            "your",
+        }
+        meaningful_terms = [
+            token for token in re.findall(r"[a-zA-Z0-9_]{3,}", query.casefold())
+            if token not in stop_words
+        ]
+        if not meaningful_terms:
+            return []
+        normalized_query = " ".join(meaningful_terms[:8])
+        fts = await self._search_fts_terms(normalized_query, limit * 3, project_id)
+        query_vector = self._memory_vector(normalized_query)
         async with self.connection.execute(
             "SELECT v.memory_id, v.vector_json FROM memory_vectors v "
             "JOIN memories m ON m.id = v.memory_id WHERE m.status = 'active' "

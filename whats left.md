@@ -13,9 +13,9 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 ## Current checkpoint
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Latest PR head before the long-term memory implementation and retention fix: `5cc4a83bced9c45dc6b55159b3a45ba34c6be126`.
-- On that head, Backend CI passed (run `52271618860`) and Desktop Frontend CI passed, including keyboard navigation and axe-core WCAG A/AA checks (run `52271618734`).
-- Native Desktop CI is still running (run `52271618726`). Security/Supply Chain run `52271618730`: secret/artifact scan passed; Windows Python/npm audit and Linux RustSec/license audit are still running.
+- Latest inspected branch/PR head: `9622a0261f6134c49bfa101056cd0e9a90dc55eb`.
+- Backend CI on the earlier head `5220ecce504c4676e7db8f160f86a75a5bba777b` exposed 3 failures (174 passed): stop-word-only memory retrieval returned a zero-score vector candidate; approved ingestion returned HTTP 200 despite its declared 201 contract; and migration-version assertions expected 2 after migration 3. The schema-version assertions have since been corrected in commits `b506388` and `9622a02`.
+- Stop-word retrieval and explicit ingestion response status are the remaining fixes in this pass. Re-run all workflows on the resulting exact head; do not use older-head results as evidence.
 - Three committed lockfiles exist: `apps/backend/uv.lock`, `apps/desktop/frontend/package-lock.json` and `apps/desktop/src-tauri/Cargo.lock`. Python lock resolution is scoped to the supported Windows platform.
 - Complete generated OpenAPI TypeScript declarations are committed at `apps/desktop/frontend/src/openapi.generated.d.ts`; generation workflow passed on the previous implementation head and the schema is unchanged since.
 - Keep PR draft/unmerged until Native Desktop and Security/Supply Chain pass on the exact latest head, repository protection is verified, and security review is complete.
@@ -384,3 +384,4 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - 2026-12-28 — Latest PR head `991dc90c`: Backend, Frontend, Native and Security workflows are `action_required` with no jobs started; repository-side approval is needed before CI evidence can be recorded.
 - 2026-12-28 — Verified Backend CI and Desktop Frontend CI pass on `dbd0b5f`; automated keyboard and WCAG A/AA accessibility checks pass. Native Desktop and locked security/license audit jobs are still running.
 - 2026-12-28 — Moved RustSec audit to a separate Ubuntu job to avoid compiling the pinned audit tool on the Windows dependency-audit runner; Rust dependency auditing still targets the committed Tauri Cargo.lock. Updated required branch-protection checks accordingly.
+- 2026-12-28 — Exact-head Backend CI on `5220ecce` exposed memory stop-word and ingestion status regressions; schema-version assertions were corrected in follow-up commits `b506388` and `9622a02`; retrieval and response fixes remain under verification.
