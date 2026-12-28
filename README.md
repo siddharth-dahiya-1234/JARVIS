@@ -112,7 +112,7 @@ The authenticated browser research endpoints validate public HTTPS destinations,
 
 The Documents Workbench discovers workspace documents and supports bounded, read-only PDF text extraction through the optional parser. Install it with `uv sync --project apps/backend --extra pdf`. Encrypted, malformed, oversized and over-page-limit PDFs are rejected. OCR, scanned-PDF recognition, layout/table preservation and additional Office formats remain future work.
 
-Local reminders are stored in SQLite with timezone-aware due times. The authenticated API supports create, list, update and delete; due reminders are atomically claimed to prevent duplicate delivery. The desktop notification option displays due alerts while JARVIS is running and Windows/WebView notifications are allowed. Recurrence, snooze, quiet hours, missed-alert recovery after app shutdown and external calendar sync are not yet included.
+Local reminders are stored in SQLite with timezone-aware due times. The authenticated API supports create, list, update, delete and snooze. Daily, weekday, weekly and monthly recurrence is persisted and advanced in the reminder time zone when a due occurrence is claimed. Due reminders are atomically claimed to prevent duplicate delivery. The desktop notification option displays due alerts while JARVIS is running and Windows/WebView notifications are allowed. Quiet hours, missed-alert recovery after app shutdown, OS-level scheduling independent of the running UI and external calendar sync remain future work.
 
 ## Windows installer status
 
