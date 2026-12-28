@@ -16,10 +16,10 @@ _SENSITIVE_KEY = re.compile(
     r"prompt|message|content|body|email|phone|address|file[_-]?path)",
     re.IGNORECASE,
 )
-_BEARER = re.compile(r"(?i)bearer\\s+[a-z0-9._~+/-]+=*")
+_BEARER = re.compile(r"(?i)bearer\s+[a-z0-9._~+/-]+=*")
 _SECRET_ASSIGNMENT = re.compile(
     r"(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)"
-    r"(\\s*[:=]\\s*)[^\\s,;]+"
+    r"(\s*[:=]\s*)[^\s,;]+"
 )
 _trace_context: ContextVar[dict[str, str]] = ContextVar("jarvis_trace_context", default=None)
 
