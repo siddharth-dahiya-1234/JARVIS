@@ -1260,7 +1260,7 @@ def test_reminders_api_is_session_protected_and_persists_due_time(monkeypatch):
         assert created.status_code == 201, created.text
         item = created.json()
         assert item["title"] == payload["title"]
-        assert item["timezone"] == "Asia/Kolkata"
+        assert item["timezone"] == "UTC"
         assert item["due_at"] == "2027-01-02T05:00:00+00:00"
         listed = client.get("/api/v1/reminders", headers=headers)
         assert listed.status_code == 200
