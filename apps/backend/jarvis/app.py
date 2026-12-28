@@ -327,6 +327,44 @@ async def _list_tasks_tool(arguments: dict) -> dict:
     }
 
 
+
+async def _list_reminders_tool(arguments: dict) -> dict:
+    limit = _tool_integer(arguments, "limit", 50, 1, 100)
+    include_completed = arguments.get("include_completed", False)
+    if not isinstance(include_completed, bool):
+        raise ValueError("include_completed must be a boolean.")
+    return {"reminders": await database.list_reminders(include_completed, limit)}
+
+
+async def _create_reminder_tool(arguments: dict) -> dict:
+    title = _tool_text(arguments, "title", 160)
+    notes = arguments.get("notes", "")
+    timezone = _tool_text(arguments, "timezone", 80)
+    due_at = _tool_text(arguments, "due_at", 64)
+    if not isinstance(notes, str) or len(notes) > 2000:
+        raise ValueError("Reminder notes must be text up to 2000 characters.")
+    from datetime import datetime
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    try:
+        parsed = datetime.fromisoformat(due_at.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            raise ValueError("Reminder due_at must include a UTC offset.")
+        ZoneInfo(timezone)
+    except ZoneInfoNotFoundError as exc:
+        raise ValueError("Unknown IANA time zone.") from exc
+    except ValueError as exc:
+        raise ValueError("Reminder due_at must be an ISO-8601 datetime with a UTC offset.") from exc
+    return await database.create_reminder(title, notes, parsed.astimezone(UTC).isoformat(), timezone)
+
+
+async def _complete_reminder_tool(arguments: dict) -> dict:
+    reminder_id = _tool_text(arguments, "reminder_id", 80)
+    result = await database.update_reminder(reminder_id, {"completed": True})
+    if result is None:
+        raise ValueError("Reminder not found.")
+    return result
+
+
 async def _search_web_tool(arguments: dict) -> dict:
     query = _tool_text(arguments, "query", 500)
     limit = _tool_integer(arguments, "limit", 8, 1, 10)
@@ -432,6 +470,39 @@ tool_registry.register(
         allowed_arguments=frozenset({"limit"}),
     ),
     _list_tasks_tool,
+)
+
+tool_registry.register(
+    ToolDefinition(
+        tool_id="reminders.list",
+        description="List local reminders; read-only.",
+        permission=PermissionClass.SCOPED_PRIVATE_READ,
+        required_arguments=frozenset(),
+        allowed_arguments=frozenset({"limit", "include_completed"}),
+    ),
+    lambda arguments: _list_reminders_tool(arguments),
+)
+tool_registry.register(
+    ToolDefinition(
+        tool_id="reminders.create",
+        description="Create a local reminder. Requires explicit user approval.",
+        permission=PermissionClass.EXTERNAL_SIDE_EFFECT,
+        required_arguments=frozenset({"title", "due_at", "timezone"}),
+        allowed_arguments=frozenset({"title", "due_at", "timezone", "notes"}),
+        postcondition=lambda result: isinstance(result, dict) and bool(result.get("id")),
+    ),
+    lambda arguments: _create_reminder_tool(arguments),
+)
+tool_registry.register(
+    ToolDefinition(
+        tool_id="reminders.complete",
+        description="Mark a local reminder as completed. Requires explicit user approval.",
+        permission=PermissionClass.REVERSIBLE_LOCAL,
+        required_arguments=frozenset({"reminder_id"}),
+        allowed_arguments=frozenset({"reminder_id"}),
+        postcondition=lambda result: isinstance(result, dict) and bool(result.get("completed_at")),
+    ),
+    lambda arguments: _complete_reminder_tool(arguments),
 )
 tool_registry.register(
     ToolDefinition(
