@@ -354,7 +354,8 @@ class Database:
         if not key or len(key) > 128:
             raise ValueError("Idempotency key must contain 1 to 128 characters.")
         await self.connection.execute(
-            "DELETE FROM idempotency_records WHERE expires_at <= CURRENT_TIMESTAMP"
+            "DELETE FROM idempotency_records WHERE expires_at <= CURRENT_TIMESTAMP "
+            "OR (status = 'PENDING' AND updated_at <= datetime('now', '-5 minutes'))"
         )
         cursor = await self.connection.execute(
             "INSERT OR IGNORE INTO idempotency_records(idempotency_key, request_hash, status, expires_at) "
