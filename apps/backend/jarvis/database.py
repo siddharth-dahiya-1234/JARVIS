@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from uuid import uuid4
 
@@ -278,6 +279,29 @@ class Database:
             "SELECT m.* FROM memories_fts JOIN memories m ON m.id = memories_fts.memory_id "
             "WHERE memories_fts MATCH ? ORDER BY memories_fts.rank LIMIT ?",
             (safe_query, limit),
+        ) as cursor:
+            rows = await cursor.fetchall()
+        return [dict(row) for row in rows]
+
+    async def search_relevant_memories(self, query: str, limit: int = 5) -> list[dict]:
+        stop_words = {
+            "about", "after", "again", "also", "and", "are", "because", "been",
+            "before", "being", "between", "could", "does", "from", "have", "into",
+            "just", "more", "most", "need", "only", "other", "please", "should",
+            "some", "than", "that", "their", "them", "there", "these", "they",
+            "this", "those", "through", "want", "what", "when", "where", "which",
+            "while", "with", "would", "your", "you", "how", "the", "for", "not",
+        }
+        tokens = re.findall(r"[a-zA-Z0-9_]{3,}", query.casefold())
+        terms = list(dict.fromkeys(token for token in tokens if token not in stop_words))[:8]
+        if not terms:
+            return []
+        expression = " OR ".join(f'"{term}"' for term in terms)
+        async with self.connection.execute(
+            "SELECT m.* FROM memories_fts JOIN memories m "
+            "ON m.id = memories_fts.memory_id "
+            "WHERE memories_fts MATCH ? ORDER BY memories_fts.rank LIMIT ?",
+            (expression, limit),
         ) as cursor:
             rows = await cursor.fetchall()
         return [dict(row) for row in rows]
