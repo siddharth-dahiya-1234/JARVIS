@@ -56,3 +56,21 @@ class TaskRecord(BaseModel):
     priority: int
     created_at: datetime
     result: dict[str, Any] | None = None
+
+
+class ChatMessage(BaseModel):
+    role: str = Field(pattern="^(system|user|assistant)$")
+    content: str = Field(min_length=1, max_length=30000)
+
+
+class ChatRequest(BaseModel):
+    provider: str = Field(default="openai", pattern="^(openai|anthropic|google|ollama)$")
+    model: str | None = Field(default=None, max_length=120)
+    messages: list[ChatMessage] = Field(min_length=1, max_length=80)
+
+
+class ChatResponse(BaseModel):
+    provider: str
+    model: str
+    text: str
+    usage: dict
