@@ -129,6 +129,7 @@ function App() {
     let stopped = false;
     let socket: WebSocket | null = null;
     let retryTimer: number | undefined;
+    let pingTimer: number | undefined;
 
     const connect = () => {
       if (stopped) return;
@@ -139,6 +140,9 @@ function App() {
       socket.onmessage = message => {
         try {
           const event = JSON.parse(String(message.data)) as EventEnvelope | { type: string };
+          if (event.type === "connection.ready" && pingTimer === undefined) {
+            pingTimer = window.setInterval(() => socket?.send("ping"), 15000);
+          }
           if (event.type.startsWith("task.") || event.type === "connection.ready") {
             void refresh(sessionToken);
           }
@@ -156,6 +160,7 @@ function App() {
     return () => {
       stopped = true;
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+      if (pingTimer !== undefined) window.clearInterval(pingTimer);
       socket?.close();
     };
   }, [sessionToken]);
