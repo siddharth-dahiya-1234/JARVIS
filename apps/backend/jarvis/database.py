@@ -585,6 +585,8 @@ class Database:
     async def update_reminder(self, reminder_id: str, values: dict) -> dict | None:
         allowed = {"title", "notes", "due_at", "timezone", "recurrence"}
         updates = {key: value for key, value in values.items() if key in allowed}
+        if "due_at" in updates:
+            updates["notified_at"] = None
         if values.get("completed") is not None:
             updates["completed_at"] = "CURRENT_TIMESTAMP" if values["completed"] else None
         if not updates:
