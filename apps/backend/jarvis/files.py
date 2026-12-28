@@ -258,8 +258,8 @@ class WorkspaceFileService:
             raise ValueError("PDF file does not have a valid PDF header.")
         try:
             from pypdf import PdfReader
-        except ImportError as exc:
-            raise RuntimeError("PDF support is unavailable; install the backend PDF dependency.") from exc
+        except ImportError:
+            return ("PDF extraction unavailable: install the optional backend extra with `uv sync --extra pdf`.", 0)
         try:
             reader = PdfReader(io.BytesIO(payload), strict=True)
             if reader.is_encrypted:
