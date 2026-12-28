@@ -53,6 +53,14 @@ function App() {
     sessionTokenRef.current = sessionToken;
   }, [sessionToken]);
 
+  useEffect(() => {
+    if (!tasks.some(task => task.status === "RUNNING")) return;
+    const interval = window.setInterval(() => {
+      void refresh();
+    }, 2000);
+    return () => window.clearInterval(interval);
+  }, [tasks]);
+
   async function refresh(tokenOverride?: string | null) {
     const activeToken = tokenOverride === undefined ? sessionTokenRef.current : tokenOverride;
     try {
