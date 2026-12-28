@@ -11,13 +11,17 @@ class FakeRouter:
 
     async def complete(self, provider, messages, model=None):
         self.calls += 1
+
+    async def complete_resilient(self, provider, messages, model=None):
+        return await self.complete(provider, messages, model)
         if self.calls == 1:
             return {
                 "provider": provider,
                 "model": "test",
                 "text": (
-                    '{"steps":[{"agent_id":"research","instruction":"Find key facts"},'
-                    '{"agent_id":"qa","instruction":"Check the findings"}]}'
+                    '{"max_total_seconds":120,"stop_conditions":["Stop on failed dependency"],"steps":['
+                    '{"step_id":"research_facts","agent_id":"research","instruction":"Find key facts","depends_on":[],"budget_seconds":60,"checkpoint":"Facts collected","stop_condition":"Report source limitations"},'
+                    '{"step_id":"qa_check","agent_id":"qa","instruction":"Check the findings","depends_on":["research_facts"],"budget_seconds":30,"checkpoint":"Review complete","stop_condition":"Flag unsupported claims"}]}'
                 ),
                 "usage": {},
             }
@@ -56,7 +60,7 @@ async def test_orchestrator_rejects_unknown_agent_before_execution(tmp_path):
             return {
                 "provider": provider,
                 "model": "test",
-                "text": '{"steps":[{"agent_id":"unknown","instruction":"Do something"}]}',
+                "text": '{"max_total_seconds":60,"steps":[{"step_id":"unknown_step","agent_id":"unknown","instruction":"Do something","depends_on":[],"budget_seconds":30}]}',
                 "usage": {},
             }
 
