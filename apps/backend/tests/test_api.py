@@ -385,3 +385,60 @@ def test_tauri_preflight_allows_provider_credential_put():
         )
         assert response.status_code == 200
         assert "PUT" in response.headers.get("access-control-allow-methods", "")
+
+
+def test_chat_includes_saved_memories_only_after_explicit_opt_in(monkeypatch):
+    from jarvis.app import database, settings
+
+    monkeypatch.setattr(settings, "local_token", None)
+    monkeypatch.setattr(settings, "env", "development")
+    observed = []
+
+    async def fake_complete(provider, messages, model=None):
+        observed.append(messages[0]["content"])
+        return {"provider": provider, "model": "test-model", "text": "Understood.", "usage": {}}
+
+    monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
+    with TestClient(app) as client:
+        with TestClient(app) as setup_client:
+            pass
+        memory = client.post(
+            "/api/v1/memory",
+            json={
+                "category": "communication_preference",
+                "content": "Prefers concise technical explanations with examples",
+            },
+        )
+        assert memory.status_code == 201
+
+        request = {
+            "provider": "openai",
+            "messages": [{"role": "user", "content": "Explain my preferred explanation style"}],
+        }
+        without_memory = client.post("/api/v1/chat", json=request)
+        assert without_memory.status_code == 200
+        assert "User-approved saved memory data" not in observed[-1]
+
+        with_memory = client.post(
+            "/api/v1/chat",
+            json={**request, "include_memories": True},
+        )
+        assert with_memory.status_code == 200
+        assert "User-approved saved memory data" in observed[-1]
+        assert "concise technical explanations" in observed[-1]
+
+
+def test_relevant_memory_search_ignores_stop_words_and_limits_results():
+    from jarvis.app import database
+
+    with TestClient(app):
+        first = __import__("asyncio").run(
+            database.create_memory("test", "JARVIS voice uses local transcription", "test", 1.0)
+        )
+        results = __import__("asyncio").run(
+            database.search_relevant_memories("please tell me about voice transcription", limit=1)
+        )
+        assert results
+        assert results[0]["id"] == first["id"]
+        empty = __import__("asyncio").run(database.search_relevant_memories("the and for"))
+        assert empty == []
