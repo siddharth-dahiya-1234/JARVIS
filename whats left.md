@@ -11,15 +11,15 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 - The project is complete only when all 21 systems and all final release gates are verified.
 
 ## Current checkpoint
-- Branch: `feat/secure-browser-fetch`
-- Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Current branch head: 52f51642f501d0a659063ed73066500c4845b7b1. Part 1 is verified: Backend, Frontend, Native Desktop and Security/Supply Chain passed on exact SHA `530c1dd`.
-- Backend CI on the earlier head `5220ecce504c4676e7db8f160f86a75a5bba777b` exposed 3 failures (174 passed): stop-word-only memory retrieval returned a zero-score vector candidate; approved ingestion returned HTTP 200 despite its declared 201 contract; and migration-version assertions expected 2 after migration 3. The schema-version assertions have since been corrected in commits `b506388` and `9622a02`.
-- Commit `13d42b0` is now verified: Backend, Native Desktop, Frontend, Security/Supply Chain and API TypeScript contract generation all passed on that exact SHA.
-- Feature-first implementation is now the active phase. Build vertical slices end-to-end before scheduling the full regression/security qualification pass.
+- Active integration branch: `feat/part-3-integrations`; head: `a3751094ce94aad90d0b551f38f8ffea8424b794`.
+- Stacked draft PRs: Part 1/2 secure browser foundation [PR #1](https://github.com/siddharth-dahiya-1234/JARVIS/pull/1); Part 3 integrations and Windows bundle [PR #2](https://github.com/siddharth-dahiya-1234/JARVIS/pull/2), based on `feat/secure-browser-fetch`.
+- Exact-head CI on `a3751094` completed successfully: Backend CI, Desktop Frontend CI, Native Desktop CI, Security and Supply Chain, and Windows Release Bundle. Runs: [Backend](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52314569372), [Frontend](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52314569435), [Native](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52314569367), [Security](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52314569348), [Windows bundle](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52314569410).
+- Windows Release Bundle on this exact head completed successfully, including packaged backend health smoke test, NSIS installer compilation and artifact upload. This is CI packaging evidence only; clean-machine install/upgrade/uninstall and target-PC acceptance remain outstanding.
+- The latest successful Windows bundle supersedes the earlier pending checkpoint. Do not treat earlier cancelled workflow runs on superseded commits as failures of the current head.
+- Feature-first implementation remains active. Keep the 21-system acceptance register authoritative; do not mark a system Verified without integration tests and relevant real-Windows/provider acceptance evidence.
 - Three committed lockfiles exist: `apps/backend/uv.lock`, `apps/desktop/frontend/package-lock.json` and `apps/desktop/src-tauri/Cargo.lock`. Python lock resolution is scoped to the supported Windows platform.
-- Complete generated OpenAPI TypeScript declarations are committed at `apps/desktop/frontend/src/openapi.generated.d.ts`; generation workflow passed on the previous implementation head and the schema is unchanged since.
-- Keep PR draft/unmerged until Native Desktop and Security/Supply Chain pass on the exact latest head, repository protection is verified, and security review is complete.
+- Complete generated OpenAPI TypeScript declarations are committed at `apps/desktop/frontend/src/openapi.generated.d.ts`.
+- Repository branch protection, target-PC hardware inventory, manual screen-reader testing, external provider OAuth/device consent, installer lifecycle tests, signing, checksums and SBOM remain owner/device/release acceptance dependencies.
 
 ## Existing foundations (present; not full system acceptance)
 These are already represented in the codebase. They are foundations, not claims that the corresponding system is complete:
