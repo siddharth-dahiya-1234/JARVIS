@@ -424,18 +424,34 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - [x] Exact Part 3 CI on commit `60f432f`: backend, frontend/accessibility, native compile and security/supply-chain all passed; packaged backend smoke test and NSIS build/upload passed.
 - [x] Make the 21-system capability matrix display live backend service states instead of hardcoded "planned" labels.
 
+#### Delivered in this continuation
+- [x] Restore the optional pypdf parser extra and regenerate the committed Windows uv.lock; the bundled backend build installs the PDF extra.
+- [x] Keep PDF extraction bounded and read-only: 5 MB input, 250 pages, 2,000,000 output characters; reject malformed and encrypted files. OCR/scanned-PDF, layout/table preservation, XLSX and PPTX remain open.
+- [x] Add SQLite migration 6 for idempotent reminder delivery and migration 7 for constrained daily, weekday, weekly and monthly recurrence.
+- [x] Add an authenticated snooze endpoint; snoozing resets the delivery claim so the reminder can be delivered again at its new due time.
+- [x] Add an opt-in desktop notification switch. While JARVIS is running and Windows/WebView notifications are permitted, the Reminders Workbench polls due reminders and displays desktop notifications.
+- [x] Add recurrence selection and a Snooze 15m control to the desktop Reminders Workbench.
+- [x] Add a keyless Open-Meteo weather adapter: fixed geocoding/forecast endpoints, no user-supplied URLs, disabled ambient proxies/redirects, bounded timeouts and a protected API.
+- [x] Add the Weather Workbench to the desktop dashboard with current conditions, three-day forecast, timezone and source attribution.
+- [x] Bundle the backend with PyInstaller and configure Tauri to launch the packaged executable from its resource directory. Store runtime data under the Tauri per-user app-data directory.
+- [x] Add a Windows NSIS release workflow and an executable-backend health smoke test before installer compilation.
+- [x] Exact core Part 3 CI on commit 60f432f: backend, frontend/accessibility, native compile and security/supply-chain all passed; packaged backend smoke test and NSIS build/upload passed.
+- [x] Make the 21-system capability matrix display live backend service states instead of hardcoded planned labels.
+
 #### Still not implemented / requires user configuration
 - [ ] Windows desktop UI Automation: allowlisted UIA actions, single-use approvals, cancellation and post-action verification. Arbitrary shell/PowerShell or unrestricted keystrokes/clicks remain intentionally unavailable.
-- [ ] Reminder recurrence, snooze, quiet hours, delivery history, missed-alert recovery when the app was closed, Windows notification scheduling independent of the running UI, and calendar sync.
+- [ ] Quiet hours, delivery history, missed-alert recovery when the app was closed, Windows notification scheduling independent of the running UI, and calendar sync.
 - [ ] Gmail/Outlook OAuth integrations. These need registered OAuth client IDs/redirect configuration and the user's mailbox consent; sending/forwarding/deleting must remain separately approval-gated.
 - [ ] Spotify/YouTube integrations and Windows media-session controls. These need provider authorization and playback-state testing.
 - [ ] Home Assistant/MQTT integration. This needs an authorized Home Assistant endpoint/token or broker/device details and an allowlisted test device.
 - [ ] Complete multimodal pipeline: image/video ingestion, OCR, vision routing, wake-word/interruption, microphone recovery and privacy controls.
+- [ ] Extend live information beyond weather: news, maps, sports, currency and additional timestamped source adapters.
 - [ ] End-to-end clean Windows install/launch/upgrade/uninstall test, persistent-data migration test, resource/performance qualification, and signed installer. CI cannot substitute for testing on the user's actual PC.
 - [ ] Produce release notes, checksums and SBOM after the installer artifact is accepted.
 
 #### Latest qualification evidence
-- Exact Part 3 head before the health-reporting refinement: `d7c3db3d55fdf25703c997ed82dc7c6babbf88f0`.
+- Exact core Part 3 qualification head: `60f432f1a41f9cb57376e760d24cec5c9180f178`; backend, frontend/accessibility, native and security/supply-chain workflows all passed, as did the packaged backend smoke test and NSIS installer upload.
+- Follow-up recurrence/snooze and weather integration commits are undergoing a new exact-head CI and Windows bundle run; do not treat the earlier `60f432f` installer as containing these latest changes.
 - Backend CI: passed (Ruff + full pytest suite), run [52298339321](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52298339321).
 - Desktop Frontend CI: passed, run [52298339520](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52298339520).
 - Native Desktop CI: passed, run [52298339427](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52298339427).
