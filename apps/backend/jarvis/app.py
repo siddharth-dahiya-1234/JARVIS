@@ -79,7 +79,7 @@ async def _complete_with_budget(provider: str, messages: list[dict], model: str 
     async with provider_semaphore:
         if provider == "ollama":
             async with local_model_semaphore:
-                return await _complete_with_budget(provider, messages, model)
+                return await model_router.complete(provider, messages, model)
         return await model_router.complete(provider, messages, model)
 
 
@@ -481,7 +481,7 @@ async def test_provider_connection(provider_id: str, request: Request):
         raise HTTPException(status_code=404, detail="Unknown provider.")
     started = perf_counter()
     try:
-        result = await model_router.complete(
+        result = await _complete_with_budget(
             provider_id,
             [{"role": "user", "content": "Reply with exactly: JARVIS connection verified."}],
             None,
@@ -521,7 +521,7 @@ async def create_task(payload: TaskCreate, request: Request):
 async def _execute_task(task_id: str, goal: str, provider: str, model: str | None) -> None:
     try:
         async with task_semaphore:
-            result = await model_router.complete(
+            result = await _complete_with_budget(
                 provider,
                 [
                     {"role": "system", "content": "You are JARVIS Task Engine. Complete the user's task carefully. State assumptions, provide actionable results, and never claim external actions were performed unless verified."},
