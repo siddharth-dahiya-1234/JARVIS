@@ -34,7 +34,9 @@ const credentialProviders = [
   { id: "google", name: "Google Gemini" },
 ] as const;
 
-export default function SecurityConsole() {
+type SecurityConsoleProps = { onSessionToken?: (token: string | null) => void };
+
+export default function SecurityConsole({ onSessionToken }: SecurityConsoleProps) {
   const [token, setToken] = useState("");
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -80,6 +82,7 @@ export default function SecurityConsole() {
       .then(async storedToken => {
         if (!storedToken || cancelled) return;
         setToken(storedToken);
+        onSessionToken?.(storedToken);
         setSavedToken(true);
         try {
           await loadSecurityData(storedToken);
@@ -107,6 +110,7 @@ export default function SecurityConsole() {
     try {
       await loadSecurityData(sessionToken);
       setConnected(true);
+      onSessionToken?.(sessionToken);
       if (rememberToken) {
         try {
           await invoke("store_local_session_token", { token: sessionToken });
@@ -217,6 +221,7 @@ export default function SecurityConsole() {
 
   function disconnect() {
     setToken("");
+    onSessionToken?.(null);
     setConnected(false);
     setApprovals([]);
     setEvents([]);
