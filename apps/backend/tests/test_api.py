@@ -367,3 +367,17 @@ def test_workspace_api_requires_session_and_scopes_file_access(monkeypatch, tmp_
             params={"relative_path": "../outside.txt"},
         )
         assert escaped.status_code == 403
+
+
+def test_tauri_preflight_allows_provider_credential_put():
+    with TestClient(app) as client:
+        response = client.options(
+            "/api/v1/providers/openai/credential",
+            headers={
+                "Origin": "tauri://localhost",
+                "Access-Control-Request-Method": "PUT",
+                "Access-Control-Request-Headers": "content-type,x-jarvis-session",
+            },
+        )
+        assert response.status_code == 200
+        assert "PUT" in response.headers.get("access-control-allow-methods", "")
