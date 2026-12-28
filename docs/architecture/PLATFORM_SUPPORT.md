@@ -6,7 +6,7 @@ Reviewed: 2026-12-28.
 
 | Area | Supported baseline | Notes |
 |---|---|---|
-| Windows client | Windows 11 25H2 or later, x64 | Windows 10 and ARM64 are not qualified release targets. |
+| Windows client | Windows 11 25H2 (build 26200) or later, x64 | Windows 10 and ARM64 are not qualified release targets. |
 | CI host | GitHub Actions `windows-2025` | CI host image is pinned by label, not an immutable VM image. |
 | Python | 3.12.16 | Pinned in `.python-version` and backend CI. |
 | Node.js | 26.15.1 LTS | Pinned in `.nvmrc` and frontend CI. |
