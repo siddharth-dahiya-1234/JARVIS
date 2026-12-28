@@ -109,6 +109,10 @@ MIGRATIONS = (
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 
+class TaskQueueFullError(RuntimeError):
+    """Raised when the configured durable task queue has no admission capacity."""
+
+
 class Database:
     def __init__(self, path: Path):
         self.path = path
@@ -263,10 +267,15 @@ class Database:
         if pending_row and int(pending_row[0]) >= max_pending:
             raise OverflowError("The durable event outbox is full; delivery must catch up.")
         event_id = str(uuid4())
-        await self.connection.execute(
-            "INSERT INTO event_outbox(id, event_type, payload_json) VALUES (?, ?, ?)",
-            (event_id, event_type, payload_json),
+        cursor = await self.connection.execute(
+            "INSERT INTO event_outbox(id, event_type, payload_json) "
+            "SELECT ?, ?, ? WHERE "
+            "(SELECT COUNT(*) FROM event_outbox WHERE delivered_at IS NULL) < ?",
+            (event_id, event_type, payload_json, max_pending),
         )
+        if cursor.rowcount != 1:
+            await self.connection.rollback()
+            raise OverflowError("The durable event outbox is full; delivery must catch up.")
         await self.connection.commit()
         return event_id
 
@@ -305,17 +314,28 @@ class Database:
             row = await cursor.fetchone()
         return int(row[0]) if row else 0
 
-    async def create_task(self, goal: str, priority: int) -> dict:
+    async def create_task(
+        self, goal: str, priority: int, max_active: int | None = None
+    ) -> dict:
         task_id = str(uuid4())
-        async with self.connection.execute(
-            "INSERT INTO tasks(id, goal, status, priority) VALUES (?, ?, 'QUEUED', ?)",
-            (task_id, goal, priority),
-        ):
-            pass
-        async with self.connection.execute(
+        if max_active is not None:
+            cursor = await self.connection.execute(
+                "INSERT INTO tasks(id, goal, status, priority) "
+                "SELECT ?, ?, 'QUEUED', ? WHERE "
+                "(SELECT COUNT(*) FROM tasks WHERE status IN ('QUEUED', 'RUNNING')) < ?",
+                (task_id, goal, priority, max_active),
+            )
+            if cursor.rowcount != 1:
+                await self.connection.rollback()
+                raise TaskQueueFullError("JARVIS task queue is full.")
+        else:
+            await self.connection.execute(
+                "INSERT INTO tasks(id, goal, status, priority) VALUES (?, ?, 'QUEUED', ?)",
+                (task_id, goal, priority),
+            )
+        await self.connection.execute(
             "INSERT INTO tasks_fts(task_id, goal) VALUES (?, ?)", (task_id, goal)
-        ):
-            pass
+        )
         await self.connection.commit()
         return await self.get_task(task_id)
 
