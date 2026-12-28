@@ -1415,3 +1415,38 @@ async def test_agent_reminder_tool_rejects_unsupported_recurrence():
             "timezone": "Asia/Kolkata",
             "recurrence": "every-other-tuesday",
         })
+
+def test_reminders_reject_unknown_iana_time_zones_on_create_and_update(monkeypatch):
+    from jarvis import app as app_module
+
+    monkeypatch.setattr(app_module.settings, "local_token", "reminder-timezone-token")
+    headers = {"X-Jarvis-Session": "reminder-timezone-token"}
+    with TestClient(app) as client:
+        invalid_create = client.post(
+            "/api/v1/reminders",
+            headers=headers,
+            json={
+                "title": "Invalid timezone",
+                "due_at": "2027-01-02T10:30:00+05:30",
+                "timezone": "Mars/Olympus_Mons",
+                "recurrence": "daily",
+            },
+        )
+        assert invalid_create.status_code == 422
+
+        created = client.post(
+            "/api/v1/reminders",
+            headers=headers,
+            json={
+                "title": "Valid timezone",
+                "due_at": "2027-01-02T10:30:00+05:30",
+                "timezone": "Asia/Kolkata",
+            },
+        )
+        assert created.status_code == 201, created.text
+        invalid_update = client.patch(
+            f"/api/v1/reminders/{created.json()['id']}",
+            headers=headers,
+            json={"timezone": "Mars/Olympus_Mons"},
+        )
+        assert invalid_update.status_code == 422
