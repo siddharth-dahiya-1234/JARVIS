@@ -3,7 +3,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use tauri::State;
+use tauri::{Manager, State};
 
 #[derive(Default)]
 struct BackendProcess(Mutex<Option<Child>>);
@@ -55,7 +55,7 @@ fn app_version() -> &'static str {
 }
 
 #[tauri::command]
-fn start_backend(state: State<'_, BackendProcess>) -> Result<String, String> {
+fn start_backend(app: tauri::AppHandle, state: State<'_, BackendProcess>) -> Result<String, String> {
     let mut slot = state
         .0
         .lock()
@@ -73,29 +73,35 @@ fn start_backend(state: State<'_, BackendProcess>) -> Result<String, String> {
         return Ok("A service is already listening on the JARVIS API port.".into());
     }
 
+    let packaged_backend = app
+        .path()
+        .resource_dir()
+        .ok()
+        .map(|directory| directory.join("backend").join("JARVISBackend.exe"))
+        .filter(|path| path.is_file());
+
     let mut command = if let Some(executable) = std::env::var_os("JARVIS_BACKEND_EXE") {
+        Command::new(executable)
+    } else if let Some(executable) = packaged_backend {
         Command::new(executable)
     } else {
         let backend_dir = locate_backend_dir().ok_or_else(|| {
-            "JARVIS backend source was not found. Set JARVIS_BACKEND_DIR or package JARVIS_BACKEND_EXE."
+            "JARVIS backend source was not found. Set JARVIS_BACKEND_DIR or build the packaged backend."
                 .to_string()
         })?;
         let python = std::env::var_os("JARVIS_PYTHON_EXECUTABLE")
             .unwrap_or_else(|| "python".into());
         let mut process = Command::new(python);
-        process
-            .args([
-                "-m",
-                "uvicorn",
-                "jarvis.app:app",
-                "--host",
-                "127.0.0.1",
-                "--port",
-                "8765",
-            ])
+        process.args(["-m", "uvicorn", "jarvis.app:app", "--host", "127.0.0.1", "--port", "8765"])
             .current_dir(backend_dir);
         process
     };
+
+    if let Ok(data_dir) = app.path().app_data_dir() {
+        std::fs::create_dir_all(&data_dir)
+            .map_err(|_| "Could not create the JARVIS application data directory.".to_string())?;
+        command.env("JARVIS_DATA_DIR", data_dir.join("data"));
+    }
 
     let log_dir = std::env::var_os("JARVIS_LOG_DIR")
         .map(std::path::PathBuf::from)
