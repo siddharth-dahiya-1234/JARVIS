@@ -44,8 +44,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git stash push --include-untracked -m "generated build metadata"
           git fetch origin "$env:GITHUB_REF_NAME"
           git rebase "origin/$env:GITHUB_REF_NAME"
+          git stash pop
           git add apps/backend/uv.lock apps/desktop/frontend/package-lock.json apps/desktop/src-tauri/Cargo.lock
           if (git diff --cached --quiet) {
             Write-Host "Lockfiles are already current."
