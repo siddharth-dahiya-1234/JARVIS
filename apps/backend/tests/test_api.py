@@ -68,3 +68,28 @@ def test_memory_create_search_and_delete():
         assert any(item["id"] == memory_id for item in searched.json()["memories"])
         deleted = client.delete(f"/api/v1/memory/{memory_id}")
         assert deleted.status_code == 200
+
+
+def test_chat_persists_conversation_history(monkeypatch):
+    async def fake_complete(provider, messages, model=None):
+        assert messages[0]["role"] == "system"
+        return {"provider": provider, "model": "test-model", "text": "Hello back.", "usage": {}}
+
+    monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
+    with TestClient(app) as client:
+        first = client.post(
+            "/api/v1/chat",
+            json={"provider": "openai", "messages": [{"role": "user", "content": "Hello"}]},
+        )
+        assert first.status_code == 200
+        conversation_id = first.json()["conversation_id"]
+        second = client.post(
+            "/api/v1/chat",
+            json={
+                "conversation_id": conversation_id,
+                "provider": "openai",
+                "messages": [{"role": "user", "content": "Remember our conversation?"}],
+            },
+        )
+        assert second.status_code == 200
+        assert second.json()["conversation_id"] == conversation_id
