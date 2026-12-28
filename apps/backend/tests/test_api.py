@@ -640,3 +640,14 @@ def test_websocket_rejects_invalid_session(monkeypatch):
             ):
                 pass
 
+def test_task_queue_rejects_work_beyond_configured_limit(monkeypatch):
+    from jarvis.app import settings
+
+    monkeypatch.setattr(settings, "max_active_tasks", 1)
+    with TestClient(app) as client:
+        first = client.post("/api/v1/tasks", json={"goal": "Queue slot one"})
+        assert first.status_code == 202
+        second = client.post("/api/v1/tasks", json={"goal": "Queue slot two"})
+        assert second.status_code == 429
+        assert "queue is full" in second.json()["detail"]
+
