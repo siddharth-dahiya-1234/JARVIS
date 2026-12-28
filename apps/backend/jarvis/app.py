@@ -1206,9 +1206,9 @@ async def stream_chat(payload: ChatRequest, request: Request):
                 fallback_used = fallback_used or item.get("fallback_used", False)
                 chunks.append(item["delta"])
                 yield event("delta", {"text": item["delta"]})
-            answer = "".join(chunks).strip()
-            if not answer or len(answer) > central_brain.limits.output_characters:
-                raise ValueError("Provider stream returned an empty or out-of-contract response.")
+            answer = central_brain.validate_output(
+                "".join(chunks), central_brain.limits.output_characters
+            )
             elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
             output_tokens = central_brain.context_assembler.estimate_tokens(answer)
             stream_usage = {"prompt_tokens": token_estimate, "completion_tokens": output_tokens}
