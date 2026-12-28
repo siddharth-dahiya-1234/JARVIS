@@ -1241,3 +1241,48 @@ def test_coding_agent_file_creation_requires_single_use_approval(monkeypatch):
         assert executed.status_code == 200
         assert executed.json()["result"]["verified"] is True
         assert (app.state.files.root / "generated" / "hello.py").exists()
+
+
+def test_reminders_api_is_session_protected_and_persists_due_time(monkeypatch):
+    from jarvis import app as app_module
+    monkeypatch.setattr(app_module.settings, "local_token", "reminder-test-token")
+    payload = {
+        "title": "Review JARVIS build",
+        "due_at": "2027-01-02T10:30:00+05:30",
+        "timezone": "Asia/Kolkata",
+        "notes": "Check CI after the next change.",
+    }
+    with TestClient(app) as client:
+        denied = client.post("/api/v1/reminders", json=payload)
+        assert denied.status_code == 401
+        headers = {"X-Jarvis-Session": "reminder-test-token"}
+        created = client.post("/api/v1/reminders", headers=headers, json=payload)
+        assert created.status_code == 201
+        item = created.json()
+        assert item["title"] == payload["title"]
+        assert item["timezone"] == "Asia/Kolkata"
+        assert item["due_at"] == "2027-01-02T05:00:00+00:00"
+        listed = client.get("/api/v1/reminders", headers=headers)
+        assert listed.status_code == 200
+        assert any(row["id"] == item["id"] for row in listed.json()["reminders"])
+        completed = client.patch(
+            f"/api/v1/reminders/{item['id']}",
+            headers=headers,
+            json={"completed": True},
+        )
+        assert completed.status_code == 200
+        assert completed.json()["completed_at"] is not None
+        deleted = client.delete(f"/api/v1/reminders/{item['id']}", headers=headers)
+        assert deleted.status_code == 200
+
+
+def test_reminder_rejects_naive_datetime(monkeypatch):
+    from jarvis import app as app_module
+    monkeypatch.setattr(app_module.settings, "local_token", "reminder-test-token")
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/reminders",
+            headers={"X-Jarvis-Session": "reminder-test-token"},
+            json={"title": "No timezone", "due_at": "2027-01-02T10:30:00", "timezone": "Asia/Kolkata"},
+        )
+        assert response.status_code == 422
