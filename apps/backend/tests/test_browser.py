@@ -25,6 +25,7 @@ from jarvis.browser import (
         "https://user:password@example.com/",
         "https://example.com:8443/",
         "https://example.com:444/",
+        "https://example.com:0/",
         "https://example.com/\nHost: localhost",
     ],
 )
@@ -267,3 +268,28 @@ async def test_pinned_request_performs_real_tls_hostname_verification(monkeypatc
     finally:
         server.close()
         await server.wait_closed()
+
+
+@pytest.mark.asyncio
+async def test_fetch_rejects_html_like_but_invalid_media_type(monkeypatch):
+    async def validation(url):
+        return {
+            "url": url,
+            "hostname": "example.com",
+            "resolved_addresses": ["93.184.216.34"],
+        }
+
+    async def invalid_type(url, host, address, timeout, max_response_bytes):
+        return 200, {"content-type": "text/html-not-html; charset=utf-8"}, b"<html>not actually HTML</html>"
+
+    monkeypatch.setattr(browser, "validate_public_https_url", validation)
+    monkeypatch.setattr(browser, "_request_pinned", invalid_type)
+    with pytest.raises(BrowserFetchError, match="Only HTML"):
+        await browser.fetch_public_page("https://example.com")
+
+
+def test_browser_url_policy_accepts_explicit_standard_https_port():
+    normalized, host, port = normalize_https_url("https://example.com:443/article")
+    assert normalized == "https://example.com/article"
+    assert host == "example.com"
+    assert port == 443
