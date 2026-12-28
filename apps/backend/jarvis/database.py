@@ -297,12 +297,25 @@ class Database:
         return await self.list_task_steps(task_id)
 
     async def update_task_step(self, step_id: str, status: str, result_text: str | None = None) -> bool:
+        """Apply a compare-and-set step transition so late workers cannot revive terminal steps."""
+        allowed_previous = {
+            "RUNNING": ("QUEUED",),
+            "COMPLETED": ("RUNNING",),
+            "FAILED": ("RUNNING",),
+            "SKIPPED": ("QUEUED",),
+            "CANCELLED": ("QUEUED", "RUNNING"),
+        }
+        previous = allowed_previous.get(status)
+        if previous is None:
+            raise ValueError("Unsupported task step status transition.")
+        placeholders = ", ".join("?" for _ in previous)
         cursor = await self.connection.execute(
-            "UPDATE task_steps SET status = ?, result_text = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-            (status, result_text, step_id),
+            "UPDATE task_steps SET status = ?, result_text = ?, updated_at = CURRENT_TIMESTAMP "
+            f"WHERE id = ? AND status IN ({placeholders})",
+            (status, result_text, step_id, *previous),
         )
         await self.connection.commit()
-        return cursor.rowcount > 0
+        return cursor.rowcount == 1
 
     async def list_task_steps(self, task_id: str) -> list[dict]:
         async with self.connection.execute(
