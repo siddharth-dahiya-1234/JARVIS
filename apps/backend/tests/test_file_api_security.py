@@ -15,6 +15,7 @@ def test_workspace_file_routes_require_local_session(monkeypatch, tmp_path: Path
 
         unauthenticated = [
             client.get("/api/v1/files"),
+            client.get("/api/v1/files/analysis"),
             client.post("/api/v1/files/search", json={"query": "private"}),
             client.get("/api/v1/files/content", params={"relative_path": "private.txt"}),
         ]
@@ -32,6 +33,11 @@ def test_workspace_file_routes_require_local_session(monkeypatch, tmp_path: Path
         )
 
         headers = {"X-Jarvis-Session": "workspace-test-token"}
+        analysis = client.get("/api/v1/files/analysis", headers=headers)
+        assert analysis.status_code == 200
+        assert analysis.json()["scanned_files"] == 1
+        assert analysis.json()["read_only"] is True
+
         listed = client.get("/api/v1/files", headers=headers)
         assert listed.status_code == 200
         assert listed.json()["files"][0]["name"] == "private.txt"

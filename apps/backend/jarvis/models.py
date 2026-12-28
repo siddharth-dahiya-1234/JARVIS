@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -24,6 +24,7 @@ class ServiceHealth(BaseModel):
     service_id: str
     state: ServiceState
     message: str
+    reason_code: str = Field(default="STATUS_REPORTED", min_length=1, max_length=80)
     checked_at: datetime = Field(default_factory=utc_now)
 
 
@@ -42,6 +43,33 @@ class ErrorDetail(BaseModel):
 
 class ErrorResponse(BaseModel):
     error: ErrorDetail
+
+
+class UserSettings(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    voice_mode: Literal["push_to_talk", "wake_word", "disabled"] = "push_to_talk"
+    max_active_tasks: int = Field(default=100, ge=1, le=1000)
+    max_pending_events: int = Field(default=5000, ge=100, le=100000)
+    max_workspace_scan_bytes: int = Field(default=100_000_000, ge=1_000_000, le=2_000_000_000)
+
+
+class UserSettingsUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] | None = None
+    voice_mode: Literal["push_to_talk", "wake_word", "disabled"] | None = None
+    max_active_tasks: int | None = Field(default=None, ge=1, le=1000)
+    max_pending_events: int | None = Field(default=None, ge=100, le=100000)
+    max_workspace_scan_bytes: int | None = Field(default=None, ge=1_000_000, le=2_000_000_000)
+
+
+class SettingsImport(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    schema_version: Literal[1]
+    config: UserSettings
 
 
 class TaskCreate(BaseModel):
@@ -68,6 +96,7 @@ class ChatRequest(BaseModel):
     provider: str = Field(default="openai", pattern="^(openai|anthropic|google|ollama)$")
     model: str | None = Field(default=None, max_length=120)
     include_memories: bool = False
+    idempotency_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:-]{8,128}$")
     messages: list[ChatMessage] = Field(min_length=1, max_length=80)
 
 
@@ -77,23 +106,62 @@ class ChatResponse(BaseModel):
     model: str
     text: str
     usage: dict
+    intent: dict = Field(default_factory=dict)
+    provenance: list[dict] = Field(default_factory=list)
+    context_tokens_estimate: int = 0
+    latency_ms: float = 0
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    estimated_cost_usd: float | None = None
+    cost_estimate_status: str = "pricing_not_configured"
+    fallback_used: bool = False
+    verified: bool = False
 
 
 class MemoryCreate(BaseModel):
+    model_config = {"extra": "forbid"}
     category: str = Field(default="general", min_length=1, max_length=80)
     content: str = Field(min_length=1, max_length=10000)
     source: str = Field(default="user", min_length=1, max_length=120)
     confidence: float = Field(default=1.0, ge=0, le=1)
-
+    memory_type: str = Field(default="fact", pattern="^(fact|preference|goal|decision|relationship|project|event|procedure)$")
+    project_id: str | None = Field(default=None, max_length=120)
+    provenance: dict[str, Any] = Field(default_factory=dict)
+    sensitivity: str = Field(default="normal", pattern="^(normal|private|sensitive)$")
+    expires_at: str | None = Field(default=None, max_length=40)
+    supersedes_id: str | None = Field(default=None, max_length=80)
 
 class MemorySearch(BaseModel):
+    model_config = {"extra": "forbid"}
     query: str = Field(min_length=1, max_length=500)
     limit: int = Field(default=20, ge=1, le=100)
-
+    project_id: str | None = Field(default=None, max_length=120)
 
 class MemoryUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
     category: str = Field(min_length=1, max_length=80)
     content: str = Field(min_length=1, max_length=10000)
+    provenance: dict[str, Any] | None = None
+    confidence: float | None = Field(default=None, ge=0, le=1)
+    sensitivity: str | None = Field(default=None, pattern="^(normal|private|sensitive)$")
+    expires_at: str | None = Field(default=None, max_length=40)
+
+class MemoryRelationCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+    target_memory_id: str = Field(min_length=1, max_length=80)
+    relation_type: str = Field(min_length=1, max_length=40)
+    provenance: dict[str, Any] = Field(default_factory=dict)
+
+class MemoryIngest(BaseModel):
+    model_config = {"extra": "forbid"}
+    source_type: str = Field(pattern="^(conversation|file|integration)$")
+    source_id: str = Field(min_length=1, max_length=300)
+    content: str = Field(min_length=1, max_length=20000)
+    approved: bool = False
+    category: str = Field(default="ingested", min_length=1, max_length=80)
+    project_id: str | None = Field(default=None, max_length=120)
+    sensitivity: str = Field(default="normal", pattern="^(normal|private|sensitive)$")
+    provenance: dict[str, Any] = Field(default_factory=dict)
 
 
 class TaskRun(BaseModel):
@@ -109,6 +177,7 @@ class ApprovalCreate(BaseModel):
 class ToolExecute(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
     approval_id: str | None = Field(default=None, max_length=80)
+    idempotency_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:-]{8,128}$")
 
 
 class FileSearch(BaseModel):
@@ -122,5 +191,45 @@ class FileContentSearch(BaseModel):
 
 
 
+class ResearchSearchRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=500)
+    limit: int = Field(default=8, ge=1, le=10)
+
+
 class BrowserURLRequest(BaseModel):
     url: str = Field(min_length=1, max_length=2048)
+
+
+
+class BrowserResearchRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=2048)
+
+
+class BrainRouteRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class AgentUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    enabled: bool
+
+
+class CSVAnalysisRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=1024)
+    max_rows: int = Field(default=5000, ge=1, le=10000)
+
+
+class ResearchSessionCreate(BaseModel):
+    query: str = Field(min_length=1, max_length=500)
+    limit: int = Field(default=8, ge=1, le=10)
+
+
+class ResearchReportRequest(BaseModel):
+    provider: Literal["openai", "anthropic", "google", "ollama"] = "openai"
+    model: str | None = Field(default=None, max_length=120)
+
+
+class DocumentReadRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=1024)
+    max_characters: int = Field(default=50000, ge=1000, le=100000)

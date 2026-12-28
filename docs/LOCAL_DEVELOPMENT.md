@@ -35,6 +35,14 @@ $env:JARVIS_DATA_DIR = Join-Path $env:LOCALAPPDATA "JARVIS\data"
 $env:JARVIS_LOG_DIR = Join-Path $env:LOCALAPPDATA "JARVIS\logs"
 ```
 
+Optional public-web search provider configuration:
+
+```powershell
+$env:JARVIS_BRAVE_SEARCH_API_KEY = "<your Brave Search API key>"
+```
+
+This enables query-based research in the desktop Research panel. The key is read from the process environment and is not written to SQLite settings exports. If it is absent, direct HTTPS page reading still works, but search-by-query reports that the provider is not configured. Never commit the key to the repository.
+
 Keep this PowerShell session open. The desktop app's backend child process inherits these variables. The token must be entered into the Security Console; optionally save its desktop copy in Windows Credential Manager.
 
 ## Voice setup

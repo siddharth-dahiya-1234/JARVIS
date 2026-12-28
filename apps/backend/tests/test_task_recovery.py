@@ -20,7 +20,6 @@ async def test_recovery_marks_interrupted_tasks_and_steps(tmp_path: Path):
             ],
         )
         await database.update_task_step(steps[0]["id"], "RUNNING")
-        await database.update_task_step(steps[1]["id"], "QUEUED")
 
         recovered = await database.recover_interrupted_tasks()
         assert recovered == 1
@@ -93,5 +92,51 @@ async def test_task_state_transitions_reject_stale_or_invalid_updates(tmp_path: 
         assert await database.update_task(task["id"], "COMPLETED", {"text": "duplicate"}) is False
         with pytest.raises(ValueError):
             await database.update_task(task["id"], "CANCELLED")
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+async def test_task_cancellation_is_atomic_and_terminal(tmp_path: Path):
+    database = Database(tmp_path / "jarvis.sqlite3")
+    await database.connect()
+    try:
+        queued = await database.create_task("Cancel before execution", 5)
+        assert await database.cancel_task(queued["id"]) is True
+        cancelled = await database.get_task(queued["id"])
+        assert cancelled["status"] == "CANCELLED"
+        assert cancelled["result"] == {
+            "code": "CANCELLED",
+            "error": "Task cancelled by user.",
+        }
+        assert await database.cancel_task(queued["id"]) is False
+        assert await database.claim_task(queued["id"]) is False
+
+        running = await database.create_task("Cancel running work", 5)
+        assert await database.claim_task(running["id"]) is True
+        steps = await database.replace_task_steps(
+            running["id"],
+            [
+                {"agent_id": "research", "instruction": "Collect sources"},
+                {"agent_id": "qa", "instruction": "Verify results"},
+            ],
+        )
+        await database.update_task_step(steps[0]["id"], "RUNNING")
+        assert await database.cancel_task(running["id"], "Stopped by test.") is True
+        assert await database.update_task(running["id"], "COMPLETED", {"text": "late"}) is False
+        final = await database.get_task(running["id"])
+        assert final["status"] == "CANCELLED"
+        assert final["result"]["error"] == "Stopped by test."
+        final_steps = await database.list_task_steps(running["id"])
+        assert all(step["status"] == "CANCELLED" for step in final_steps)
+        assert await database.update_task_step(
+            steps[0]["id"], "COMPLETED", "Late worker result."
+        ) is False
+        assert (await database.list_task_steps(running["id"]))[0]["status"] == "CANCELLED"
+
+        completed = await database.create_task("Do not cancel completed work", 5)
+        assert await database.claim_task(completed["id"]) is True
+        assert await database.update_task(completed["id"], "COMPLETED", {"text": "Done"}) is True
+        assert await database.cancel_task(completed["id"]) is False
     finally:
         await database.close()

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "client_platform": {
+    "windows": "Windows 11 25H2 (build 26200) or later",
+    "architecture": "x64",
+    "arm64": "not yet qualified",
+    "minimum_webview2": "Evergreen Runtime",
+    "webview2_update_policy": "Evergreen auto-updates; do not freeze the runtime version",
+    "minimum_windows_build": 26200
+  },
+  "ci": {
+    "runner": "windows-2025",
+    "python": "3.14.11",
+    "node": "26.15.1",
+    "rust": "1.101.0",
+    "dotnet_sdk": "10.0.405"
+  },
+  "notes": [
+    "Python 3.12 is the application baseline; update patch pins after security and compatibility review.",
+    "Node 26 is Active LTS; do not use alpha/current prerelease builds.",
+    ".NET 10 is the LTS SDK baseline for the future Windows helper.",
+    "WebView2 Evergreen is intentionally serviced by Microsoft; the application must detect its presence and use the installed supported runtime."
+  ]
+}

@@ -56,7 +56,11 @@ Start here:
 - [Service registry](docs/architecture/SERVICE_REGISTRY.md)
 - [Feature acceptance register](docs/architecture/FEATURE_ACCEPTANCE.md)
 - [Implementation roadmap](docs/architecture/IMPLEMENTATION_ROADMAP.md)
+- [What's left — project completion tracker](whats%20left.md)
 - [Engineering standards](docs/architecture/ENGINEERING_STANDARDS.md)
+- [Platform support and exact toolchain pins](docs/architecture/PLATFORM_SUPPORT.md)
+- [Required branch protection](docs/BRANCH_PROTECTION.md)
+- [Windows hardware inventory script](eng/collect-hardware-inventory.ps1)
 
 ## Development status
 
@@ -65,13 +69,15 @@ Start here:
 | Product scope | Defined |
 | Architecture baseline | Documented |
 | Security model | Default-deny tool policies, single-use approvals, redacted audit trail, session-protected private APIs, bounded workspace content search, provider-key management and connection diagnostics, browser-origin filtering and desktop approval console implemented; native Windows Credential Manager bridge and backend process lifecycle awaiting native CI verification |
-| Service contracts | To be implemented in Phase 1–2 |
+| Service contracts | Versioned API/tool manifest, shared TypeScript event/health/diagnostics contracts and authenticated durable task event stream implemented; full generated coverage of every endpoint remains outstanding |
 | Application code | Desktop/backend vertical slice, native backend start/stop/restart and logs, saved/resumable/deletable conversations, editable/deletable local memories, provider credential controls, read-only workspace browser, background tasks and multi-agent reasoning committed |
 | Windows frontend build | Production frontend build verified by CI; task orchestration, specialist-step details, conversation manager, memory manager and push-to-talk voice controls added |
-| Backend lint/tests | Backend lint and all tests passing in CI, including orchestration and approval-security coverage and desktop approval/audit console |
+| Backend lint/tests | Backend lint and tests are continuously checked in CI; this branch adds migration, event-outbox, queue-budget, configuration, health-registry and diagnostics tests (latest run pending) |
 | Model providers | OpenAI, Anthropic, Gemini and Ollama adapters implemented; credentials remain user-supplied |
-| Memory | Local SQLite storage, full-text search, create/edit/delete API, conversation title/history/deletion, desktop memory manager and explicit per-reply relevant-memory context opt-in implemented |
+| Memory | Structured SQLite memory schema, provenance/confidence/sensitivity/expiry, project scope, FTS5 + rebuildable local vector index, approved ingestion endpoint, conflict/supersession history, retention cleanup, export/delete APIs and desktop export/delete controls implemented; model-based semantic embeddings and native file/integration connectors remain outstanding |
 | Agents/tools | Specialist-agent reasoning orchestration, persisted task steps, and single-use approval-gated tool execution foundation implemented |
+| Engineering foundation | Python 3.12.16, Node 26.15.1 LTS, Rust 1.101.0, .NET 10.0.405 and Windows 11 25H2+ x64 baseline pinned; secret/dependency/license/artifact scan workflow and Dependabot added. Target PC inventory, committed dependency lockfiles and GitHub branch protection still require owner/device action. |
+| Autonomous research | Authenticated Brave Search API adapter with ranked/deduplicated results and desktop search-to-safe-page-reading flow; requires `JARVIS_BRAVE_SEARCH_API_KEY`. Direct page reading retains DNS-pinned SSRF protections. |
 | Voice/desktop/browser agents | Local push-to-talk speech-to-text API using optional faster-whisper, authenticated bounded audio uploads, microphone recording UI and system-voice playback added; continuous wake-word, browser automation and Windows UI automation remain outstanding. Native backend process management is implemented for development; packaged backend distribution remains unfinished |
 
 ## Principles
@@ -93,6 +99,10 @@ Architecture-changing decisions must be recorded as an ADR under `docs/decisions
 
 No license has been selected yet. Until a license is added, all rights are reserved by default.
 
+## Web search setup
+
+Set `JARVIS_BRAVE_SEARCH_API_KEY` in the backend environment to enable query-based public-web search. The key is read from the process environment and is not included in user settings exports or API responses. Search results are untrusted metadata; selected URLs are passed through the existing DNS-pinned HTTPS reader before page content is extracted.
+
 ## Browser research security foundation
 
-The authenticated `POST /api/v1/browser/validate` endpoint validates HTTPS destinations before any future browser fetch is attempted. It rejects embedded credentials, non-HTTPS schemes, non-standard ports, local/reserved hostnames, non-public IP literals and DNS names that resolve to any non-public address. The current endpoint is validation-only: it does not fetch page content. A network transport with DNS-answer pinning and redirect-by-redirect enforcement must be completed before browser retrieval is enabled.
+The authenticated browser research endpoints validate public HTTPS destinations, pin each request to a validated public DNS answer, preserve origin TLS hostname verification, and revalidate every redirect. Responses are streamed with byte ceilings and timeouts; only HTML/XHTML is accepted. `POST /api/v1/browser/research` returns readable text, page title/description, redirect count and the final source URL for citation. Extracted page text is untrusted data and must never be treated as instructions. This is a read-only research fetcher, not a JavaScript browser or general-purpose download facility.

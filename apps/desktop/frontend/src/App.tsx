@@ -3,6 +3,14 @@ import { invoke } from "@tauri-apps/api/core";
 import SecurityConsole from "./SecurityConsole";
 import MemoryManager from "./MemoryManager";
 import VoiceControls, { speakWithSystemVoice } from "./VoiceControls";
+import BrowserResearch from "./BrowserResearch";
+import StorageAnalysis from "./StorageAnalysis";
+import AgentManager from "./AgentManager";
+import DataWorkbench from "./DataWorkbench";
+import DocumentsWorkbench from "./DocumentsWorkbench";
+import SystemWorkbench from "./SystemWorkbench";
+import CodeWorkbench from "./CodeWorkbench";
+import { API_CONTRACT_VERSION, type EventEnvelope, type HealthResponse } from "./api-contracts";
 import {
   Activity, Bot, BrainCircuit, Cpu, Database, FolderSearch, Gauge, Volume2,
   Headphones, Layers3, Monitor, Network, Radio, ShieldCheck,
@@ -11,7 +19,7 @@ import {
 
 const API = "http://127.0.0.1:8765/api/v1";
 
-type Health = { status: string; version: string; services: { service_id: string; state: string; message: string }[] };
+type Health = HealthResponse;
 type Provider = { provider_id: string; display_name: string; configured: boolean; state: string };
 type TaskStep = { id: string; sequence: number; agent_id: string; instruction: string; status: string; result_text?: string | null };
 type Conversation = { id: string; title: string; created_at: string; updated_at: string };
@@ -40,6 +48,8 @@ function App() {
   const [chatReply, setChatReply] = useState("");
   const [chatProvider, setChatProvider] = useState("openai");
   const [chatBusy, setChatBusy] = useState(false);
+  const [chatMetrics, setChatMetrics] = useState<{ provider: string; model: string; latency_ms: number; input_tokens?: number | null; output_tokens?: number | null; estimated_cost_usd?: number | null; cost_estimate_status?: string; intent?: { intent?: string; route?: string } } | null>(null);
+  const chatAbortRef = useRef<AbortController | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [chatHistory, setChatHistory] = useState<ChatHistoryMessage[]>([]);
@@ -51,6 +61,14 @@ function App() {
   useEffect(() => {
     sessionTokenRef.current = sessionToken;
   }, [sessionToken]);
+
+  useEffect(() => {
+    if (!tasks.some(task => task.status === "RUNNING")) return;
+    const interval = window.setInterval(() => {
+      void refresh();
+    }, 2000);
+    return () => window.clearInterval(interval);
+  }, [tasks]);
 
   async function refresh(tokenOverride?: string | null) {
     const activeToken = tokenOverride === undefined ? sessionTokenRef.current : tokenOverride;
@@ -114,14 +132,61 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (!sessionToken) return;
+    let stopped = false;
+    let socket: WebSocket | null = null;
+    let retryTimer: number | undefined;
+    let pingTimer: number | undefined;
+
+    const connect = () => {
+      if (stopped) return;
+      socket = new WebSocket("ws://127.0.0.1:8765/api/v1/events");
+      socket.onopen = () => {
+        socket?.send(JSON.stringify({ type: "auth", token: sessionToken }));
+      };
+      socket.onmessage = message => {
+        try {
+          const event = JSON.parse(String(message.data)) as EventEnvelope | { type: string };
+          if (event.type === "connection.ready" && pingTimer === undefined) {
+            pingTimer = window.setInterval(() => socket?.send("ping"), 15000);
+          }
+          if (event.type.startsWith("task.") || event.type === "connection.ready") {
+            void refresh(sessionToken);
+          }
+        } catch {
+          // Ignore malformed event frames; the durable HTTP refresh remains available.
+        }
+      };
+      socket.onclose = () => {
+        if (pingTimer !== undefined) {
+          window.clearInterval(pingTimer);
+          pingTimer = undefined;
+        }
+        if (!stopped) retryTimer = window.setTimeout(connect, 2000);
+      };
+      socket.onerror = () => socket?.close();
+    };
+
+    connect();
+    return () => {
+      stopped = true;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+      if (pingTimer !== undefined) window.clearInterval(pingTimer);
+      socket?.close();
+    };
+  }, [sessionToken]);
+
+  useEffect(() => {
     if (sessionToken) {
       if (health) void refresh(sessionToken);
     } else {
+      chatAbortRef.current?.abort();
       setTasks([]);
       setConversations([]);
       setChatHistory([]);
       setConversationId(null);
       setChatReply("");
+      setChatMetrics(null);
       setTaskSteps({});
       setExpandedTaskId(null);
       setChatText("");
@@ -147,32 +212,109 @@ function App() {
   async function sendChat(event: FormEvent) {
     event.preventDefault();
     if (!chatText.trim() || chatBusy) return;
+    const userText = chatText.trim();
+    const controller = new AbortController();
+    chatAbortRef.current = controller;
     setChatBusy(true);
     setChatReply("");
+    setChatMetrics(null);
     try {
-      const response = await fetch(`${API}/chat`, {
+      const response = await fetch(`${API}/chat/stream`, {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json", ...(sessionToken ? { "X-Jarvis-Session": sessionToken } : {}) },
-        body: JSON.stringify({ conversation_id: conversationId, provider: chatProvider, messages: [{ role: "user", content: chatText.trim() }], include_memories: includeMemories }),
+        body: JSON.stringify({
+          conversation_id: conversationId,
+          provider: chatProvider,
+          messages: [{ role: "user", content: userText }],
+          include_memories: includeMemories,
+          idempotency_key: crypto.randomUUID(),
+        }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "Model request failed.");
-      setConversationId(data.conversation_id);
-      setChatReply(data.text);
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || "Streaming model request failed.");
+      }
+      if (!response.body) throw new Error("The backend did not provide a response stream.");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let completed = false;
+      let completedConversationId = conversationId;
+      let activeIntent: { intent?: string; route?: string } | undefined;
+
+      const handleFrame = (frame: string) => {
+        const lines = frame.split(/\r?\n/);
+        const eventName = lines.find(line => line.startsWith("event:"))?.slice(6).trim() || "message";
+        const dataLine = lines.filter(line => line.startsWith("data:")).map(line => line.slice(5).trim()).join("\n");
+        if (!dataLine) return;
+        const data = JSON.parse(dataLine);
+        if (eventName === "meta") {
+          activeIntent = data.intent;
+          return;
+        }
+        if (eventName === "delta") {
+          setChatReply(current => current + String(data.text || ""));
+          return;
+        }
+        if (eventName === "done") {
+          completed = true;
+          completedConversationId = data.conversation_id;
+          setConversationId(data.conversation_id);
+          setChatMetrics({
+            provider: data.provider,
+            model: data.model,
+            latency_ms: data.latency_ms,
+            input_tokens: data.input_tokens,
+            output_tokens: data.output_tokens,
+            estimated_cost_usd: data.estimated_cost_usd,
+            cost_estimate_status: data.cost_estimate_status,
+            intent: activeIntent || data.intent,
+          });
+          return;
+        }
+        if (eventName === "error") {
+          throw new Error(data.message || "The response stream failed.");
+        }
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() || "";
+        for (const frame of frames) handleFrame(frame);
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) handleFrame(buffer);
+      if (!completed) throw new Error("The response stream ended before JARVIS confirmed completion.");
+      setChatReply("");
       setChatText("");
       const privateHeaders: Record<string, string> = sessionToken ? { "X-Jarvis-Session": sessionToken } : {};
-      const historyResponse = await fetch(`${API}/conversations/${data.conversation_id}/messages`, { headers: privateHeaders });
+      const historyResponse = await fetch(`${API}/conversations/${completedConversationId || ""}/messages`, { headers: privateHeaders });
       if (historyResponse.ok) setChatHistory((await historyResponse.json()).messages);
       const conversationResponse = await fetch(`${API}/conversations`, { headers: privateHeaders });
       if (conversationResponse.ok) setConversations((await conversationResponse.json()).conversations);
     } catch (err) {
-      setChatReply(err instanceof Error ? err.message : "Chat request failed.");
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setChatReply(current => current ? current + "\n\n[Generation stopped. Partial response was not saved.]" : "Generation stopped.");
+      } else {
+        const message = err instanceof Error ? err.message : "Chat request failed.";
+        setChatReply(current => current ? current + "\\n\\n[" + message + "]" : message);
+      }
     } finally {
+      if (chatAbortRef.current === controller) chatAbortRef.current = null;
       setChatBusy(false);
     }
   }
 
+  function stopChat() {
+    chatAbortRef.current?.abort();
+  }
+
   async function openConversation(id: string) {
+    stopChat();
     setConversationBusy(true);
     setError("");
     try {
@@ -182,6 +324,7 @@ function App() {
       setConversationId(id);
       setChatHistory(data.messages);
       setChatReply("");
+      setChatMetrics(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load conversation.");
     } finally {
@@ -190,10 +333,12 @@ function App() {
   }
 
   function startNewConversation() {
+    stopChat();
     setConversationId(null);
     setChatHistory([]);
     setChatReply("");
     setChatText("");
+    setChatMetrics(null);
   }
 
   async function deleteConversation() {
@@ -222,6 +367,20 @@ function App() {
       window.setTimeout(() => void refresh(), 1500);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Task execution failed.");
+    }
+  }
+
+  async function cancelTask(taskId: string) {
+    try {
+      const response = await fetch(`${API}/tasks/${taskId}/cancel`, {
+        method: "POST",
+        headers: sessionToken ? { "X-Jarvis-Session": sessionToken } : {},
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not cancel task.");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Task cancellation failed.");
     }
   }
 
@@ -278,11 +437,13 @@ function App() {
 
   return (
     <main className="shell">
+      <a className="skip-link" href="#overview">Skip to main content</a>
       <aside className="sidebar">
         <div className="brand"><div className="brand-orb"><BrainCircuit size={24}/></div><div><b>J.A.R.V.I.S.</b><small>PERSONAL AI SYSTEM</small></div></div>
+        <nav aria-label="Primary navigation">
         <div className="nav-label">COMMAND</div>
         <button className="nav active" onClick={() => navigateTo("overview")}><Activity size={17}/> Overview</button>
-        <button className="nav" onClick={() => navigateTo("capabilities")}><Bot size={17}/> Agents <span>21</span></button>
+        <button className="nav" onClick={() => navigateTo("agent-manager")}><Bot size={17}/> Agents <span>15</span></button>
         <button className="nav" onClick={() => navigateTo("tasks")}><Workflow size={17}/> Workflows</button>
         <button className="nav" onClick={() => navigateTo("memory-manager")}><Database size={17}/> Memory</button>
         <button className="nav" onClick={() => navigateTo("security-console")}><FolderSearch size={17}/> Research & Files</button>
@@ -290,19 +451,20 @@ function App() {
         <button className="nav" onClick={() => navigateTo("security-console")}><ShieldCheck size={17}/> Security</button>
         <button className="nav" onClick={() => navigateTo("providers")}><Network size={17}/> Integrations</button>
         <button className="nav" onClick={() => navigateTo("diagnostics")}><Gauge size={17}/> Diagnostics</button>
+        </nav>
         <div className="sidebar-bottom"><span className={health ? "pulse" : "pulse off"}/><div><b>{health ? "CORE ONLINE" : "CORE OFFLINE"}</b><small>LOCAL INSTANCE</small></div></div>
       </aside>
 
       <section className="main" id="overview">
         <header className="topbar">
           <div><div className="eyebrow">PERSONAL INTELLIGENCE SYSTEM</div><h1>Command overview</h1></div>
-          <div className="top-status"><span className={health ? "pulse" : "pulse off"}/>{health ? "SYSTEM CONNECTED" : "CONNECTING"}<button className="task-run" onClick={() => void restartBackend()}>Restart backend</button><span className="version">v0.1.0</span></div>
+          <div className="top-status"><span className={health ? "pulse" : "pulse off"}/>{health ? "SYSTEM CONNECTED" : "CONNECTING"}<button className="task-run" onClick={() => void restartBackend()}>Restart backend</button><span className="version">API {API_CONTRACT_VERSION}</span></div>
         </header>
 
-        {error && <div className="alert">{error}</div>}
+        {error && <div className="alert" role="alert" aria-live="assertive">{error}</div>}
 
         <section className="hero">
-          <div className="hero-copy"><div className="eyebrow cyan">JARVIS INTELLIGENCE</div><h2>At your command.</h2><p>Your desktop intelligence system is initializing. Core services and connected providers will appear here as they come online.</p><form className="command" onSubmit={createTask}><Sparkles size={18}/><input value={goal} onChange={e => setGoal(e.target.value)} placeholder="Create a task or describe what you need..." /><button type="submit">Save task</button></form></div>
+          <div className="hero-copy"><div className="eyebrow cyan">JARVIS INTELLIGENCE</div><h2>At your command.</h2><p>Your desktop intelligence system is initializing. Core services and connected providers will appear here as they come online.</p><form className="command" onSubmit={createTask}><Sparkles size={18}/><input aria-label="Task description" value={goal} onChange={e => setGoal(e.target.value)} placeholder="Create a task or describe what you need..." /><button type="submit">Save task</button></form></div>
           <div className="core-visual"><div className="ring ring-a"/><div className="ring ring-b"/><div className="core"><BrainCircuit size={48}/></div><div className="orbit-dot"/></div>
         </section>
 
@@ -322,7 +484,8 @@ function App() {
                   {task.result?.error && <p className="task-error">{task.result.error}</p>}
                 </div>
                 {task.result?.agent_steps?.length ? <button className="task-run" onClick={() => void toggleTaskSteps(task.id)}>{expandedTaskId === task.id ? "Hide steps" : "View steps"}</button> : null}
-                {task.status !== "RUNNING" && task.status !== "COMPLETED" && <>
+                {(task.status === "RUNNING" || task.status === "QUEUED") && <button className="task-run danger" onClick={() => void cancelTask(task.id)}>Cancel</button>}
+                {task.status !== "RUNNING" && task.status !== "COMPLETED" && task.status !== "CANCELLED" && <>
                   <button className="task-run" onClick={() => void executeTask(task.id)}>Run</button>
                   <button className="task-run" onClick={() => void orchestrateTask(task.id)}>Use agents</button>
                 </>}
@@ -344,6 +507,13 @@ function App() {
           <section className="panel" id="providers"><div className="panel-head"><div><div className="eyebrow">PROVIDER LAYER</div><h3>AI connections</h3></div></div>{providers.map(provider => <div className="provider" key={provider.provider_id}><span>{provider.display_name}</span><span className={provider.configured ? "tag ready" : "tag"}>{provider.state}</span></div>)}</section>
         </div>
 
+        <AgentManager sessionToken={sessionToken} />
+        <BrowserResearch sessionToken={sessionToken} />
+        <StorageAnalysis sessionToken={sessionToken} />
+        <DataWorkbench sessionToken={sessionToken} />
+        <DocumentsWorkbench sessionToken={sessionToken} />
+        <SystemWorkbench sessionToken={sessionToken} />
+        <CodeWorkbench sessionToken={sessionToken} />
         <SecurityConsole onSessionToken={setSessionToken} />
         <MemoryManager sessionToken={sessionToken} />
 
@@ -364,7 +534,7 @@ function App() {
           </div>
           {chatHistory.length > 0 && <div className="chat-history" aria-live="polite">
             {chatHistory.map((message, index) => <article className={`chat-message ${message.role}`} key={`${message.created_at || "message"}-${index}`}>
-              <div className="chat-message-head"><b>{message.role === "assistant" ? "JARVIS" : message.role.toUpperCase()}</b>{message.role === "assistant" && <button type="button" className="speak-button" title="Read response aloud" onClick={() => speakWithSystemVoice(message.content)}><Volume2 size={13}/></button>}</div>
+              <div className="chat-message-head"><b>{message.role === "assistant" ? "JARVIS" : message.role.toUpperCase()}</b>{message.role === "assistant" && <button type="button" className="speak-button" aria-label="Read response aloud" title="Read response aloud" onClick={() => speakWithSystemVoice(message.content)}><Volume2 size={13}/></button>}</div>
               <p>{message.content}</p>
             </article>)}
           </div>}
@@ -375,11 +545,18 @@ function App() {
             <span>When enabled, matching saved facts are sent to the selected model provider.</span>
           </label>
           <form className="chat-form" onSubmit={sendChat}>
-            <input value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Ask JARVIS something..." />
-            <button disabled={chatBusy}>{chatBusy ? "Thinking..." : "Send"}</button>
+            <input aria-label="Message JARVIS" value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Ask JARVIS something..." />
+            <button disabled={chatBusy}>{chatBusy ? "Streaming..." : "Send"}</button>
+            {chatBusy && <button type="button" className="task-run danger" onClick={stopChat}>Stop</button>}
           </form>
-          {!chatHistory.length && chatReply && <div className="chat-reply">{chatReply}</div>}
-          <small className="chat-note">Conversations are stored locally in SQLite. Responses are not streamed yet.</small>
+          {chatReply && <div className="chat-reply" aria-live="polite">{chatReply}</div>}
+          {chatMetrics && <small className="chat-note">
+            {chatMetrics.provider} · {chatMetrics.model} · {chatMetrics.latency_ms} ms ·
+            ~{chatMetrics.input_tokens ?? "—"} input tokens · ~{chatMetrics.output_tokens ?? "—"} output tokens ·
+            Cost: {chatMetrics.estimated_cost_usd == null ? "not configured" : `${chatMetrics.estimated_cost_usd.toFixed(4)}`} ·
+            Route: {chatMetrics.intent?.intent || "chat"}
+          </small>}
+          <small className="chat-note">Native provider streaming · Stop cancels generation · Conversation context is compacted locally.</small>
         </section>
 
         <footer><span>J.A.R.V.I.S. · WINDOWS DESKTOP</span><span>{health?.services.length ?? 0} services reporting · Local-first</span></footer>

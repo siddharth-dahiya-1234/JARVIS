@@ -1,3 +1,11 @@
+import csv
+import hashlib
+import io
+import zipfile
+import xml.etree.ElementTree as ET
+import math
+import os
+from collections import Counter, defaultdict
 from pathlib import Path, PureWindowsPath
 
 
@@ -135,3 +143,286 @@ class WorkspaceFileService:
                     if len(matches) >= limit:
                         break
         return matches
+
+
+
+
+    def create_text(self, relative_path: str, content: str) -> dict:
+        """Create a new bounded text/code file in the workspace; never overwrite."""
+        if not isinstance(content, str) or not content or len(content.encode("utf-8")) > 100_000:
+            raise ValueError("New file content must be non-empty and no larger than 100 KB.")
+        if "\x00" in content:
+            raise ValueError("Null bytes are not allowed in text files.")
+        path = self._resolve(relative_path)
+        allowed_suffixes = {
+            ".txt", ".md", ".rst", ".py", ".json", ".yaml", ".yml", ".toml",
+            ".ini", ".cfg", ".csv", ".ts", ".tsx", ".js", ".jsx", ".css",
+            ".html", ".xml", ".sql", ".rs", ".go", ".java", ".c", ".h",
+            ".cpp", ".sh", ".ps1",
+        }
+        if path.suffix.lower() not in allowed_suffixes:
+            raise ValueError("File extension is not enabled for workspace text creation.")
+        if not path.parent.is_dir():
+            raise ValueError("Parent directory must already exist inside the workspace.")
+        payload = content.encode("utf-8")
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        if hasattr(os, "O_BINARY"):
+            flags |= os.O_BINARY
+        try:
+            descriptor = os.open(path, flags, 0o600)
+        except FileExistsError as exc:
+            raise ValueError("Refusing to overwrite an existing workspace file.") from exc
+        try:
+            with os.fdopen(descriptor, "wb") as target:
+                target.write(payload)
+                target.flush()
+                os.fsync(target.fileno())
+            actual = path.read_bytes()
+            verified = hashlib.sha256(actual).hexdigest() == hashlib.sha256(payload).hexdigest()
+            if not verified:
+                raise RuntimeError("New workspace file failed its content verification.")
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+        return {
+            "created": True,
+            "verified": verified,
+            "path": relative_path,
+            "bytes_written": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        }
+
+    def read_document(self, relative_path: str, max_characters: int = 50000) -> dict:
+        """Extract bounded text from common text files and DOCX without executing content."""
+        if not 1000 <= max_characters <= 100000:
+            raise ValueError("Document text limit must be between 1000 and 100000 characters.")
+        path = self._resolve(relative_path)
+        if not path.is_file():
+            raise FileNotFoundError("Document not found.")
+        suffix = path.suffix.lower()
+        supported_text = {".txt", ".md", ".rst", ".csv", ".json", ".yaml", ".yml", ".xml"}
+        if suffix not in supported_text | {".docx"}:
+            raise ValueError("Supported document formats are TXT, Markdown, CSV, JSON, YAML, XML and DOCX.")
+        with path.open("rb") as source:
+            payload = source.read(5_000_001)
+        if len(payload) > 5_000_000:
+            raise ValueError("Document exceeds the 5 MB extraction limit.")
+        if suffix == ".docx":
+            try:
+                with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+                    entries = archive.infolist()
+                    if len(entries) > 2000 or sum(item.file_size for item in entries) > 10_000_000:
+                        raise ValueError("DOCX archive exceeds the safe extraction limits.")
+                    document = archive.getinfo("word/document.xml")
+                    if document.file_size > 2_000_000:
+                        raise ValueError("DOCX document XML exceeds the safe extraction limit.")
+                    xml_payload = archive.read(document)
+                if b"<!DOCTYPE" in xml_payload.upper() or b"<!ENTITY" in xml_payload.upper():
+                    raise ValueError("DOCX document contains a prohibited XML declaration.")
+                root = ET.fromstring(xml_payload)
+                namespace = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+                paragraphs = []
+                for paragraph in root.findall(".//w:p", namespace):
+                    text = "".join(node.text or "" for node in paragraph.findall(".//w:t", namespace))
+                    if text.strip():
+                        paragraphs.append(text)
+                extracted = "\n".join(paragraphs)
+                document_format = "docx"
+            except (zipfile.BadZipFile, KeyError, ET.ParseError) as exc:
+                raise ValueError("DOCX file is invalid or could not be parsed.") from exc
+        else:
+            try:
+                extracted = payload.decode("utf-8-sig")
+            except UnicodeDecodeError as exc:
+                raise ValueError("Document is not valid UTF-8 text.") from exc
+            document_format = suffix.lstrip(".")
+        return {
+            "path": relative_path,
+            "format": document_format,
+            "text": extracted[:max_characters],
+            "character_count": len(extracted),
+            "truncated": len(extracted) > max_characters,
+            "read_only": True,
+        }
+
+    def analyze_csv(self, relative_path: str, max_rows: int = 10000) -> dict:
+        """Analyze a bounded CSV without executing formulas or modifying the source."""
+        if not 1 <= max_rows <= 10000:
+            raise ValueError("CSV analysis row limit must be between 1 and 10000.")
+        path = self._resolve(relative_path)
+        if path.suffix.lower() != ".csv":
+            raise ValueError("Only .csv files can be analyzed by this tool.")
+        if not path.is_file():
+            raise FileNotFoundError("CSV file not found.")
+        with path.open("rb") as source:
+            payload = source.read(min(self.max_read_bytes, 2_000_000) + 1)
+        if len(payload) > min(self.max_read_bytes, 2_000_000):
+            raise ValueError("CSV exceeds the 2 MB analysis size limit.")
+        try:
+            reader = csv.reader(io.StringIO(payload.decode("utf-8-sig"), newline=""))
+            headers = next(reader, None)
+            if not headers:
+                raise ValueError("CSV file is empty or has no header row.")
+            if len(headers) > 100:
+                raise ValueError("CSV files are limited to 100 columns.")
+            names = []
+            seen = {}
+            for index, raw in enumerate(headers):
+                base = (raw.strip() or f"column_{index + 1}")[:120]
+                seen[base] = seen.get(base, 0) + 1
+                names.append(base if seen[base] == 1 else f"{base}_{seen[base]}")
+            values = [[] for _ in names]
+            preview = []
+            scanned_rows = 0
+            truncated = False
+            for row in reader:
+                if not row or all(not cell.strip() for cell in row):
+                    continue
+                if scanned_rows >= max_rows:
+                    truncated = True
+                    break
+                row = (row + [""] * len(names))[:len(names)]
+                scanned_rows += 1
+                for index, cell in enumerate(row):
+                    values[index].append(cell.strip()[:2000])
+                if len(preview) < 10:
+                    preview.append(dict(zip(names, row, strict=False)))
+        except (csv.Error, UnicodeDecodeError) as exc:
+            raise ValueError("CSV could not be parsed as valid UTF-8 comma-separated data.") from exc
+
+        columns = []
+        for name, cells in zip(names, values, strict=True):
+            nonempty = [cell for cell in cells if cell]
+            numeric = []
+            for cell in nonempty:
+                try:
+                    number = float(cell.replace(",", ""))
+                    if math.isfinite(number):
+                        numeric.append(number)
+                except ValueError:
+                    continue
+            missing = len(cells) - len(nonempty)
+            if nonempty and len(numeric) >= max(1, math.ceil(len(nonempty) * 0.8)):
+                columns.append({
+                    "name": name, "kind": "numeric", "non_empty": len(nonempty),
+                    "missing": missing, "numeric_count": len(numeric),
+                    "min": min(numeric), "max": max(numeric),
+                    "mean": math.fsum(numeric) / len(numeric),
+                })
+            else:
+                counts = Counter(nonempty)
+                columns.append({
+                    "name": name, "kind": "categorical", "non_empty": len(nonempty),
+                    "missing": missing,
+                    "unique": len(counts),
+                    "top_values": [
+                        {"value": value[:120], "count": count}
+                        for value, count in counts.most_common(10)
+                    ],
+                })
+        return {
+            "path": relative_path,
+            "row_count": scanned_rows,
+            "column_count": len(names),
+            "truncated": truncated,
+            "columns": columns,
+            "preview": preview,
+            "read_only": True,
+            "limits": {"max_rows": max_rows, "max_bytes": min(self.max_read_bytes, 2_000_000), "max_columns": 100},
+        }
+
+    def analyze_storage(
+        self,
+        max_files: int = 5000,
+        max_hash_bytes: int = 100_000_000,
+        largest_limit: int = 20,
+    ) -> dict:
+        """Return a bounded workspace inventory and exact-duplicate report.
+
+        Only same-size candidates are hashed. Hashing is capped by a total byte
+        budget, reads are chunked, and files that change during hashing are
+        excluded. This method never modifies workspace contents.
+        """
+        if max_files < 1 or max_hash_bytes < 1 or largest_limit < 1:
+            raise ValueError("Storage analysis limits must be positive integers.")
+
+        inventory = self.list_files(limit=max_files)
+        extensions = Counter(item["suffix"] or "[no extension]" for item in inventory)
+        total_bytes = sum(item["size"] for item in inventory)
+        largest = sorted(inventory, key=lambda item: item["size"], reverse=True)[:largest_limit]
+
+        candidates: dict[int, list[dict]] = defaultdict(list)
+        for item in inventory:
+            if item["size"] > 0:
+                candidates[item["size"]].append(item)
+
+        digest_groups: dict[str, list[dict]] = defaultdict(list)
+        hashed_bytes = 0
+        skipped_candidates = 0
+        for size, items in sorted(candidates.items()):
+            if len(items) < 2:
+                continue
+            for item in items:
+                if hashed_bytes + size > max_hash_bytes:
+                    skipped_candidates += 1
+                    continue
+                try:
+                    path = self._resolve(item["path"])
+                    before = path.stat()
+                    if not path.is_file() or before.st_size != size:
+                        skipped_candidates += 1
+                        continue
+                    digest = hashlib.sha256()
+                    bytes_read = 0
+                    with path.open("rb") as source:
+                        while chunk := source.read(1024 * 1024):
+                            bytes_read += len(chunk)
+                            if bytes_read > size:
+                                break
+                            digest.update(chunk)
+                    after = path.stat()
+                    if (
+                        bytes_read != size
+                        or before.st_size != after.st_size
+                        or before.st_mtime_ns != after.st_mtime_ns
+                    ):
+                        skipped_candidates += 1
+                        continue
+                    hashed_bytes += bytes_read
+                    digest_groups[digest.hexdigest()].append(item)
+                except (OSError, RuntimeError, FileScopeError):
+                    skipped_candidates += 1
+
+        duplicates = []
+        for digest, items in digest_groups.items():
+            if len(items) < 2:
+                continue
+            duplicates.append({
+                "sha256": digest,
+                "size": items[0]["size"],
+                "copies": len(items),
+                "reclaimable_bytes": items[0]["size"] * (len(items) - 1),
+                "files": [item["path"] for item in items],
+            })
+        duplicates.sort(key=lambda group: group["reclaimable_bytes"], reverse=True)
+
+        return {
+            "scanned_files": len(inventory),
+            "total_bytes": total_bytes,
+            "by_extension": [
+                {"extension": extension, "count": count}
+                for extension, count in extensions.most_common()
+            ],
+            "largest_files": largest,
+            "duplicate_groups": duplicates,
+            "duplicate_file_count": sum(group["copies"] for group in duplicates),
+            "reclaimable_bytes": sum(group["reclaimable_bytes"] for group in duplicates),
+            "hashed_bytes": hashed_bytes,
+            "skipped_duplicate_candidates": skipped_candidates,
+            "limits": {
+                "max_files": max_files,
+                "max_hash_bytes": max_hash_bytes,
+                "largest_limit": largest_limit,
+            },
+            "read_only": True,
+        }
