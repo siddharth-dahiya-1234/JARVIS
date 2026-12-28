@@ -1373,3 +1373,45 @@ def test_live_weather_rejects_invalid_city(monkeypatch):
             headers={"X-Jarvis-Session": "weather-test-token"},
         )
         assert response.status_code == 422
+
+@pytest.mark.asyncio
+async def test_agent_reminder_tool_preserves_recurrence(monkeypatch):
+    from jarvis import app as app_module
+
+    captured = {}
+
+    async def fake_create_reminder(title, notes, due_at, timezone, recurrence):
+        captured.update({
+            "title": title,
+            "notes": notes,
+            "due_at": due_at,
+            "timezone": timezone,
+            "recurrence": recurrence,
+        })
+        return {"id": "reminder-agent-test", **captured}
+
+    monkeypatch.setattr(app_module.database, "create_reminder", fake_create_reminder)
+    result = await app_module._create_reminder_tool({
+        "title": "Weekly review",
+        "notes": "Review project progress.",
+        "due_at": "2027-01-04T09:00:00+05:30",
+        "timezone": "Asia/Kolkata",
+        "recurrence": "weekly",
+    })
+
+    assert result["id"] == "reminder-agent-test"
+    assert captured["recurrence"] == "weekly"
+    assert captured["due_at"] == "2027-01-04T03:30:00+00:00"
+
+
+@pytest.mark.asyncio
+async def test_agent_reminder_tool_rejects_unsupported_recurrence():
+    from jarvis import app as app_module
+
+    with pytest.raises(ValueError, match="Unsupported reminder recurrence"):
+        await app_module._create_reminder_tool({
+            "title": "Invalid recurrence",
+            "due_at": "2027-01-04T09:00:00+05:30",
+            "timezone": "Asia/Kolkata",
+            "recurrence": "every-other-tuesday",
+        })
