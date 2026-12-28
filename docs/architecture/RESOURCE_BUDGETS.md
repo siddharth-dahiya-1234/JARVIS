@@ -18,7 +18,7 @@ JARVIS applies admission and concurrency controls before work is accepted. Defau
 | `JARVIS_MAX_PROCESS_MEMORY_MB` | 4096 MB | Rejects new task/voice work at or above process RSS threshold |
 | `JARVIS_MIN_FREE_DISK_MB` | 2048 MB | Rejects new task/voice work below free disk headroom |
 | `JARVIS_MIN_FREE_GPU_MB` | 512 MB | Rejects work when NVIDIA reports less free VRAM; non-NVIDIA/unknown GPUs are reported as unavailable, not assumed |
-| `JARVIS_MAX_CPU_PERCENT` | 95% | Pauses new task/voice admission during high system CPU pressure |
+| `JARVIS_MAX_CPU_PERCENT` | 95% | Pauses new task/voice admission only after system CPU remains above the threshold for 15 seconds |
 | `JARVIS_MAX_PROVIDER_REQUESTS_PER_MINUTE` | 60 | Per-provider sliding-window cap |
 | `JARVIS_MAX_NETWORK_REQUESTS_PER_MINUTE` | 120 | Public research sliding-window cap |
 
