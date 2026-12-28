@@ -126,14 +126,14 @@ def test_agent_catalog_and_builtin_tool_execution():
 
 def test_task_execution_runs_in_background_and_persists_result(monkeypatch):
     async def fake_respond(messages, provider, model=None, summary=None, memories=None):
-        assert messages[-1]["content"] == "Summarise the latest project status"
+        assert messages[-1]["content"] == "Summarise the project status"
         return {"provider": provider, "model": "test-model", "text": "Project is progressing.", "usage": {}, "verified": False}
 
     monkeypatch.setattr("jarvis.app.central_brain.respond", fake_respond)
     with TestClient(app) as client:
         created = client.post(
             "/api/v1/tasks",
-            json={"goal": "Summarise the latest project status"},
+            json={"goal": "Summarise the project status"},
         )
         task_id = created.json()["id"]
         started = client.post(
