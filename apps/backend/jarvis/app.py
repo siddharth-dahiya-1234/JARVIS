@@ -24,6 +24,7 @@ from .models import (
     ChatRequest,
     ChatResponse,
     FileSearch,
+    FileContentSearch,
     HealthResponse,
     MemoryCreate,
     MemorySearch,
@@ -610,6 +611,15 @@ async def list_workspace_files(request: Request):
 async def search_workspace_files(payload: FileSearch, request: Request):
     _require_local_session(request)
     return {"files": app.state.files.search(payload.query, payload.limit)}
+
+
+@app.post("/api/v1/files/search-content")
+async def search_workspace_file_contents(payload: FileContentSearch, request: Request):
+    _require_local_session(request)
+    return {
+        "matches": app.state.files.search_content(payload.query, payload.limit),
+        "search_scope": "bounded_utf8_text_files",
+    }
 
 
 @app.get("/api/v1/files/content")
