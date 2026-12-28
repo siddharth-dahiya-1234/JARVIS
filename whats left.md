@@ -411,28 +411,38 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - [x] Update `whats left.md` and move advanced integrations into Part 3 explicitly.
 
 ### Part 3 — Advanced integrations, final qualification and release (third chat)
-- [x] Add PDF file discovery to Documents Workbench and implement the bounded, read-only page-aware extraction adapter. Reject malformed/encrypted files, enforce 5 MB/250-page/2,000,000-character limits. **Parser dependency is currently absent:** the endpoint returns HTTP 503 until optional `pypdf` is restored and uv.lock is regenerated. OCR, scanned PDFs, tables/layout, XLSX and PPTX remain open.
-- [ ] Restore optional PDF dependency `pypdf` in the backend manifest and regenerate the Windows-only `uv.lock` using the resolver workflow; run tests with real text PDFs and add OCR/layout support.
-- [ ] Implement Windows desktop UI Automation with explicit application/control allowlists, single-use backend approval binding, action preview, cancellation and post-action verification. No arbitrary shell/PowerShell or free-form keystroke/click execution is exposed.
-- [x] Add SQLite migration 5 and durable local reminders with timezone-aware input, UTC storage and IANA timezone retention.
-- [x] Add session-protected reminder CRUD routes, Personal Agent reminder tool contracts with approval-gated create/complete operations, desktop Reminders Workbench and API/database regression coverage.
-- [x] Add bundled `tzdata` dependency and regenerate `uv.lock` so IANA timezone validation works on clean Windows runners.
-- [ ] Finish reminder delivery: restart-safe Windows notifications, delivery history, recurring schedules, snooze, quiet hours, missed-notification recovery and calendar synchronization.
-- [ ] Integrate Gmail/Outlook OAuth with minimal scopes, token revocation, read/draft-preview actions and separate approval for send/forward/delete.
-- [ ] Add Spotify/YouTube/local media discovery and playback controls with playback-state verification.
-- [ ] Add Home Assistant/MQTT adapters, device allowlists and per-action state verification; test against a reachable authorized device.
-- [ ] Complete remaining multimodal work: image/video input, OCR, vision routing, wake-word/interruption, microphone recovery and privacy controls.
-- [ ] Run exact-head backend/frontend/accessibility/native/security/license CI after GitHub Actions approval. A workflow set for PR head `69592db` is currently marked `action_required` with no jobs, so repo Actions approval is needed. Previous actual Windows runs: frontend build + keyboard/WCAG passed at `03e79e8`; dependency/license + secret scans passed at `03e79e8`; native compile was still in progress/cancelled before finalization; backend at `a0b61d9` had 207 passed, 1 skipped, 1 failed because Windows lacked OS IANA timezone data. That issue is addressed by the now-locked `tzdata`, but needs a new approved run to verify.
-- [ ] Fix all exact-head CI failures, then run migration/recovery, performance/resource, threat-model and accessibility hardware tests.
-- [ ] Package Python backend with Tauri desktop; build NSIS installer and test clean-machine install, launch, update, upgrade, uninstall and user-data retention.
-- [ ] Produce release notes, checksums, SBOM and final acceptance evidence.
 
-Part 3 implementation log (2026-12-28):
-- Current code includes PDF file discovery and bounded extraction adapter, but not the `pypdf` package. The current endpoint intentionally returns HTTP 503 when the parser is absent. Do not use `uv sync --extra pdf` until the extra has been re-added and lock resolution succeeds.
-- Reminder records persist in SQLite. The API enforces local-session authentication, validates IANA timezone names using bundled tzdata, normalizes due timestamps to UTC and stores the original timezone. The desktop reminder UI is connected. This is storage and CRUD, not a functioning notification scheduler.
-- API contracts were generated successfully by the OpenAPI-to-TypeScript workflow. Latest frontend build and accessibility tests and Python/npm dependency + license audits passed on an earlier source head. Latest backend still needs a fresh approved run after tzdata was locked; native/security CI also needs exact-head completion.
-- External OAuth, media and smart-home accounts/devices were not assumed. Their integrations, Windows UI Automation, multimodal vision/voice extensions and installer release remain incomplete.
-- PR #2 stays draft and is stacked on PR #1; do not merge ahead of the Part 1/2 dependency.
+#### Delivered in this continuation
+- [x] Restore the optional `pypdf` parser extra and regenerate the committed Windows `uv.lock`; the bundled backend build installs the PDF extra.
+- [x] Keep PDF extraction bounded and read-only: 5 MB input, 250 pages, 2,000,000 output characters; reject malformed and encrypted files. OCR/scanned-PDF, layout/table preservation, XLSX and PPTX remain open.
+- [x] Add SQLite migration 6 for reminder delivery state and an atomic, session-protected due-reminder claim endpoint. Claims are idempotent and reminders cannot be delivered twice.
+- [x] Add an opt-in desktop notification switch. While JARVIS is running and Windows/WebView notifications are permitted, the Reminders Workbench polls due reminders and displays desktop alerts.
+- [x] Bundle the backend with PyInstaller and configure Tauri to launch the packaged executable from its resource directory. Store runtime data under the Tauri per-user app-data directory.
+- [x] Add a Windows NSIS release workflow that builds the backend, frontend and installer, then uploads the installer artifact.
+- [x] Fix Tauri CLI project-root discovery and frontend build-hook paths.
+- [x] Keep routine CI fast while verifying the actual bundled backend in the release workflow.
+- [x] Fix the reminder timezone test fixture and bundle `tzdata` for Windows.
+- [x] Add a dedicated push-triggered qualification path for this stacked feature branch.
+
+#### Still not implemented / requires user configuration
+- [ ] Windows desktop UI Automation: allowlisted UIA actions, single-use approvals, cancellation and post-action verification. Arbitrary shell/PowerShell or unrestricted keystrokes/clicks remain intentionally unavailable.
+- [ ] Reminder recurrence, snooze, quiet hours, delivery history, missed-alert recovery when the app was closed, Windows notification scheduling independent of the running UI, and calendar sync.
+- [ ] Gmail/Outlook OAuth integrations. These need registered OAuth client IDs/redirect configuration and the user's mailbox consent; sending/forwarding/deleting must remain separately approval-gated.
+- [ ] Spotify/YouTube integrations and Windows media-session controls. These need provider authorization and playback-state testing.
+- [ ] Home Assistant/MQTT integration. This needs an authorized Home Assistant endpoint/token or broker/device details and an allowlisted test device.
+- [ ] Complete multimodal pipeline: image/video ingestion, OCR, vision routing, wake-word/interruption, microphone recovery and privacy controls.
+- [ ] End-to-end clean Windows install/launch/upgrade/uninstall test, persistent-data migration test, resource/performance qualification, and signed installer. CI cannot substitute for testing on the user's actual PC.
+- [ ] Produce release notes, checksums and SBOM after the installer artifact is accepted.
+
+#### Latest qualification evidence
+- Backend CI on Part 3 head `6a2968b`: locked dependency installation, Ruff and full pytest suite passed.
+- Frontend CI on preceding source head: `npm ci`, production build and keyboard/WCAG accessibility checks passed.
+- Python/npm dependency and license audits passed; secret/artifact scan passed.
+- Native Tauri compile and RustSec audit are still running on the current head.
+- Windows release workflow successfully produced the PyInstaller backend executable; the NSIS installer build is still running after the Tauri CLI/project-root fixes. No installer artifact is claimed until upload succeeds.
+- PR #2 remains draft and stacked on PR #1 (`feat/secure-browser-fetch`). Do not merge it independently of the Part 1/2 dependency.
+
+
 
 ## Part 1 completion log
 - 2026-12-28 — Verified exact Part 1 head `530c1dd5375ab7987c5e3f7cf0db36ebe187bef8`: Backend CI, Desktop Frontend CI, Native Desktop CI and Security/Supply Chain all passed. Part 1 is complete and verified.
