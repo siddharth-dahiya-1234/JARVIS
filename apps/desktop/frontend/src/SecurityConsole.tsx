@@ -78,12 +78,16 @@ export default function SecurityConsole() {
     setBusy(true);
     setError("");
     try {
-      if (rememberToken) {
-        await invoke("store_local_session_token", { token: sessionToken });
-        setSavedToken(true);
-      }
       await loadSecurityData(sessionToken);
       setConnected(true);
+      if (rememberToken) {
+        try {
+          await invoke("store_local_session_token", { token: sessionToken });
+          setSavedToken(true);
+        } catch {
+          setError("Connected successfully, but Windows Credential Manager could not save this token.");
+        }
+      }
     } catch (err) {
       setConnected(false);
       setError(err instanceof Error ? err.message : "Could not unlock the security console.");
