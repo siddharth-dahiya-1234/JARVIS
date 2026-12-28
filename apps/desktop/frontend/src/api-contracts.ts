@@ -121,3 +121,14 @@ export interface Reminder {
   created_at: string;
   updated_at: string;
 }
+
+
+export interface DocumentReadResponse {
+  path: string;
+  format: string;
+  page_count: number | null;
+  text: string;
+  character_count: number;
+  truncated: boolean;
+  read_only: true;
+}
