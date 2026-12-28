@@ -28,9 +28,10 @@ Provider keys are written to the OS credential backend through Python keyring. T
 
 ## Sensitive tool approvals
 
-Sensitive tools must be registered with an appropriate permission class. A caller cannot pass an `approved=true` flag. Instead, the local client creates an approval request for the exact tool and arguments, the user explicitly approves it using the local session token, and execution consumes that approval once. Requests expire after five minutes by default, can be explicitly rejected, and cannot be reused for different arguments or a different tool. Tool arguments are schema-validated before the approval request is created.
+Sensitive tools must be registered with an appropriate permission class. A caller cannot pass an `approved=true` flag. Instead, the local client creates an approval request for the exact tool and arguments, the user explicitly approves it using the local session token, and execution consumes that approval once. Requests expire after five minutes by default, can be explicitly rejected, and cannot be reused for different arguments or a different tool. Tool arguments are schema-validated before the approval request is created. Approval creation, approval/rejection, expiry, successful consumption, and denied replay/mismatch attempts are recorded in the audit log without storing argument values.
 
 - `GET /api/v1/approvals`
+- `GET /api/v1/audit` (redacted approval/security events)
 - `POST /api/v1/approvals`
 - `POST /api/v1/approvals/{approval_id}/approve`
 - `POST /api/v1/approvals/{approval_id}/reject`
