@@ -8,6 +8,9 @@ from uuid import uuid4
 import aiosqlite
 
 
+LATEST_SCHEMA_VERSION = 1
+
+
 SCHEMA = """
 PRAGMA journal_mode=WAL;
 PRAGMA foreign_keys=ON;
@@ -111,10 +114,27 @@ class Database:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._connection = await aiosqlite.connect(self.path)
         self._connection.row_factory = aiosqlite.Row
-        await self._connection.executescript(SCHEMA)
-        await self._connection.execute(
-            "INSERT OR IGNORE INTO schema_version(version) VALUES (1)"
-        )
+        cursor = await self._connection.execute("PRAGMA user_version")
+        version_row = await cursor.fetchone()
+        current_version = int(version_row[0]) if version_row else 0
+        if current_version > LATEST_SCHEMA_VERSION:
+            await self._connection.close()
+            self._connection = None
+            raise RuntimeError(
+                f"Database schema version {current_version} is newer than "
+                f"this JARVIS build supports ({LATEST_SCHEMA_VERSION})."
+            )
+
+        # Version 1 is the original idempotent schema baseline. The event outbox
+        # is created by this same idempotent baseline for existing installations.
+        if current_version < 1:
+            await self._connection.executescript(SCHEMA)
+            await self._connection.execute(
+                "INSERT OR IGNORE INTO schema_version(version) VALUES (1)"
+            )
+            await self._connection.execute("PRAGMA user_version = 1")
+        else:
+            await self._connection.executescript(SCHEMA)
         await self._connection.commit()
 
     async def close(self) -> None:
