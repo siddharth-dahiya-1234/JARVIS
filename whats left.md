@@ -13,15 +13,15 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 ## Current checkpoint
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Browser research, desktop research panel and task cancellation are being developed in this PR.
-- Latest implementation commit with compressed-response hardening: `b864c5c937010c4ae518efd502c045264dca8791`.
-- Backend CI and Desktop Frontend CI passed on that implementation commit; Native Desktop CI was still running at last check.
-- A documentation follow-up records the compressed-response policy. CI for the latest documentation head is pending.
-- Keep PR draft/unmerged until all checks pass on the exact latest head and the security review is complete.
+- Latest implementation head before this tracker update: `a11657a8aed57de6a1680f1a2dcb539c7789e4da`.
+- Backend CI passed on that head (run `52266173008`); Desktop Frontend CI passed (run `52266173009`); secret and artifact scanning passed (run `52266173002`).
+- Python dependency audit and frontend dependency/license audit passed on that head; Rust dependency/license audit was still running. Native Desktop CI was also still running on that exact head.
+- This tracker-only commit triggers a fresh CI cycle. Recheck all workflows on its new exact head before treating the branch as green.
+- Keep PR draft/unmerged until all checks pass on the exact latest head, repository protection is verified and the security review is complete.
 
 ## Existing foundations (present; not full system acceptance)
 These are already represented in the codebase. They are foundations, not claims that the corresponding system is complete:
-- Tauri 2 + React/TypeScript desktop shell and FastAPI backend.
+- Tauri 2 + React/TypeScript desktop shell and FastAPI backend, with pinned Windows-first toolchain baseline (see `docs/architecture/PLATFORM_SUPPORT.md`).
 - OpenAI, Anthropic, Google Gemini and Ollama provider adapters.
 - Provider-backed chat and persistent conversations with history/resume, titles and deletion.
 - SQLite local memories with create/search/edit/delete foundation and per-request memory context opt-in.
@@ -34,24 +34,26 @@ These are already represented in the codebase. They are foundations, not claims 
 - Push-to-talk audio upload, optional faster-whisper transcription and system voice playback.
 - Native Credential Manager bridge and development backend process/log lifecycle.
 - DNS-pinned public HTTPS research fetch foundation with TLS hostname verification, redirect/size/time limits, HTML extraction and source URL propagation.
-- Desktop security console, memory manager, voice controls, task view and research panel foundations.
+- Desktop security console, memory manager, voice controls, task view, research panel and workspace storage-analysis panel foundations.
+- Versioned API/tool manifest, shared TypeScript health/event/settings/diagnostics contracts, and authenticated durable task event stream.
+- Transactional SQLite schema migration registry, validated secret-safe settings import/export, explicit health reason codes, structured JSON request logs and bounded process-local metrics.
 
 ## Outstanding work
 
 ### 0. Foundation and engineering
-- [ ] Pin supported Windows builds and exact Python, Node, Rust, .NET and WebView2 versions.
-- [ ] Inventory target PC CPU, RAM, GPU/VRAM, storage and audio hardware; define supported hardware tiers.
-- [ ] Review and pin production dependencies, versions, licenses, Windows support and security advisories; maintain lockfiles.
-- [ ] Add secret/dependency/license scanning and artifact checks to CI.
-- [ ] Protect release/main branches and enforce required CI checks.
-- [ ] Finish versioned API/tool contracts and shared/generated frontend types.
-- [ ] Add versioned database migrations, schema compatibility checks and migration tests.
-- [ ] Finish typed configuration, validation, import/export and safe defaults.
-- [ ] Implement truthful service registry/health reasons for every planned service.
-- [ ] Complete structured logs, correlation IDs, redaction, traces, metrics and privacy-safe diagnostic export.
-- [ ] Implement authenticated WebSocket events and durable outbox.
-- [ ] Add global CPU/RAM/GPU/disk/network/provider budgets, bounded queues and backpressure.
-- [ ] Complete accessibility, keyboard navigation, screen-reader, high-contrast and reduced-motion support.
+- [x] Pin supported Windows client baseline (Windows 11 25H2 build 26200+, x64), exact Python 3.14.11, Node 26.15.1, Rust 1.101.0 and .NET SDK 10.0.405; document WebView2 Evergreen auto-servicing policy.
+- [ ] Inventory target PC CPU, RAM, GPU/VRAM, storage and audio hardware; define supported hardware tiers. **Provisional tiers and a sanitized PowerShell collector exist; the target PC report has not been collected or benchmarked.**
+- [ ] Review and pin production dependencies, versions, licenses, Windows support and security advisories; maintain committed lockfiles. **Python/npm/Rust audit workflow and Dependabot exist; committed Python/npm/Cargo lockfiles and complete Windows dependency qualification remain outstanding.**
+- [ ] Add secret/dependency/license scanning and artifact checks to CI. **Gitleaks and artifact checks passed; Python and npm audits passed on the latest implementation head; Rust audit/license inventory is still pending.**
+- [ ] Protect release/main branches and enforce required CI checks. **Instructions are documented in `docs/BRANCH_PROTECTION.md`; GitHub administrator access was unavailable, so actual protection is unverified.**
+- [ ] Finish versioned API/tool contracts and shared/generated frontend types. **Version manifest, tool contract versions and shared TypeScript types exist; generated coverage for the complete OpenAPI surface is outstanding.**
+- [x] Add versioned database migrations, schema compatibility checks and migration tests.
+- [x] Finish typed configuration, validation, import/export and safe defaults for the exposed runtime settings; exports exclude secrets.
+- [x] Implement truthful service registry/health reasons for all 21 roadmap systems, including explicit NOT_CONFIGURED states.
+- [ ] Complete structured logs, correlation IDs, redaction, traces, metrics and privacy-safe diagnostic export. **Structured JSON request logs, validated correlation IDs, bounded route metrics and sanitized diagnostics exist; distributed trace spans and full worker tracing remain outstanding.**
+- [x] Implement authenticated WebSocket task events and durable SQLite outbox with bounded first-frame auth and at-least-once delivery.
+- [ ] Add global CPU/RAM/GPU/disk/network/provider budgets, bounded queues and backpressure. **Provider/local-inference, network and CPU-worker concurrency; task admission, event outbox and workspace hash limits exist. RAM/GPU/disk telemetry and hard budgets/rate limits remain outstanding.**
+- [ ] Complete accessibility, keyboard navigation, screen-reader, high-contrast and reduced-motion support. **Keyboard skip navigation, focus visibility, ARIA status/labels, high-contrast and reduced-motion baselines exist; screen-reader and end-to-end accessibility audits remain outstanding.**
 
 ### 1. Central AI brain
 - [ ] Finish streaming multi-turn conversation, interruption, context management and summarization.
@@ -329,3 +331,11 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - 2026-12-28 — Hardened the public research fetcher against HTTP decompression bombs: explicitly request identity encoding, reject compressed response encodings, and consume bounded raw response bytes. Added a regression test that verifies the response body is not read and the response is closed when compression is rejected. Backend CI and frontend CI passed on implementation commit `b864c5c`; native CI was still running at the time of this update.
 - 2026-12-28 — Updated ADR 0011 to document the compressed-response policy and its validation evidence.
 - 2026-12-28 — Added authenticated, read-only workspace storage analysis: file inventory totals, extension breakdown, largest files, and exact duplicate groups using chunked SHA-256 hashing with file-count/hash-byte budgets and change-during-scan checks. Added backend unit/API authorization tests and a desktop analysis panel. Exact-duplicate analysis is complete; near-duplicate detection, cleanup recommendations, indexing, and reversible file operations remain outstanding.
+- 2026-12-28 — Added a pinned Windows-first platform baseline: Windows 11 25H2 build 26200+ x64; Python 3.14.11; Node 26.15.1; Rust 1.101.0; .NET SDK 10.0.405; WebView2 Evergreen servicing policy. CI now targets `windows-2025`. Added provisional hardware tiers and `eng/collect-hardware-inventory.ps1`; actual target-machine inventory and qualification are still pending.
+- 2026-12-28 — Added Security and Supply Chain CI with Gitleaks, tracked-artifact checks, Python pip-audit/license inventory, npm audit/license inventory, RustSec audit and Cargo license metadata inventory. Added weekly Dependabot updates. On implementation head `a11657a8`, Gitleaks/artifact scan and Python/npm audits passed; Rust audit/license scan was still running. No committed dependency lockfiles have been added yet.
+- 2026-12-28 — Added append-only transactional SQLite migration registry with PRAGMA user_version, schema compatibility rejection and migration/data-preservation tests.
+- 2026-12-28 — Added authenticated runtime settings GET/PATCH/import/export with strict Pydantic schemas, SQLite persistence, versioned bundles and explicit secret exclusion.
+- 2026-12-28 — Expanded service health reporting with stable reason codes and explicit unavailable reasons for unimplemented roadmap modules; added authenticated sanitized diagnostics and bounded process-local request metrics.
+- 2026-12-28 — Added authenticated first-frame WebSocket handshake, task lifecycle events persisted to SQLite outbox, at-least-once delivery, heartbeat/disconnect detection, atomic queue admission and event backpressure.
+- 2026-12-28 — Added provider/local-inference, network, CPU-worker, active-task, event-outbox and workspace-hashing limits; RAM/GPU/disk telemetry and hard resource budgets remain open.
+- 2026-12-28 — Added desktop accessibility baseline (skip link, keyboard focus, ARIA alerts/labels, high-contrast and reduced-motion styles); full screen-reader and real-Windows accessibility acceptance remains open.
