@@ -151,6 +151,10 @@ function App() {
         }
       };
       socket.onclose = () => {
+        if (pingTimer !== undefined) {
+          window.clearInterval(pingTimer);
+          pingTimer = undefined;
+        }
         if (!stopped) retryTimer = window.setTimeout(connect, 2000);
       };
       socket.onerror = () => socket?.close();
