@@ -170,3 +170,34 @@ def test_workspace_csv_analysis_marks_truncated_data(tmp_path: Path):
     report = service.analyze_csv("many.csv", max_rows=2)
     assert report["row_count"] == 2
     assert report["truncated"] is True
+
+
+def test_workspace_reads_docx_text_without_executing_embedded_content(tmp_path: Path):
+    import zipfile
+
+    service = WorkspaceFileService(tmp_path)
+    document = tmp_path / "brief.docx"
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:body><w:p><w:r><w:t>JARVIS project brief</w:t></w:r></w:p>'
+        '<w:p><w:r><w:t>Second paragraph</w:t></w:r></w:p></w:body></w:document>'
+    )
+    with zipfile.ZipFile(document, "w") as archive:
+        archive.writestr("word/document.xml", xml)
+    result = service.read_document("brief.docx")
+    assert result["format"] == "docx"
+    assert result["text"] == "JARVIS project brief\nSecond paragraph"
+    assert result["read_only"] is True
+
+
+def test_workspace_document_reader_rejects_unsupported_or_invalid_files(tmp_path: Path):
+    service = WorkspaceFileService(tmp_path)
+    (tmp_path / "malware.exe").write_bytes(b"not a document")
+    (tmp_path / "broken.docx").write_bytes(b"not a zip")
+    with pytest.raises(ValueError, match="Supported document formats"):
+        service.read_document("malware.exe")
+    with pytest.raises(ValueError, match="invalid"):
+        service.read_document("broken.docx")
+    with pytest.raises(FileScopeError):
+        service.read_document("../outside.docx")

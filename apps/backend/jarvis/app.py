@@ -39,6 +39,7 @@ from .models import (
     FileSearch,
     FileContentSearch,
     CSVAnalysisRequest,
+    DocumentReadRequest,
     HealthResponse,
     MemoryCreate,
     MemorySearch,
@@ -313,6 +314,18 @@ tool_registry.register(
         allowed_arguments=frozenset({"query", "limit"}),
     ),
     lambda arguments: {"matches": app.state.files.search(arguments["query"], limit=arguments.get("limit", 50))},
+)
+tool_registry.register(
+    ToolDefinition(
+        tool_id="workspace.read_document",
+        description="Extract bounded text from TXT, Markdown, CSV, JSON, YAML, XML or DOCX files in the read-only workspace.",
+        permission=PermissionClass.PUBLIC_READ,
+        required_arguments=frozenset({"path"}),
+        allowed_arguments=frozenset({"path", "max_characters"}),
+    ),
+    lambda arguments: app.state.files.read_document(
+        arguments["path"], max_characters=arguments.get("max_characters", 50000)
+    ),
 )
 tool_registry.register(
     ToolDefinition(
@@ -1764,6 +1777,19 @@ async def analyze_workspace_storage(request: Request):
 async def list_workspace_files(request: Request):
     _require_local_session(request)
     return {"files": app.state.files.list_files()}
+
+
+@app.post("/api/v1/files/read-document")
+async def read_workspace_document(payload: DocumentReadRequest, request: Request):
+    _require_local_session(request)
+    try:
+        return app.state.files.read_document(payload.path, payload.max_characters)
+    except FileScopeError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/v1/files/analyze-csv")

@@ -700,7 +700,7 @@ def test_versioned_api_manifest_exposes_tool_contract_versions():
         manifest = response.json()
         assert manifest["api_contract_version"] == "1.1.0"
         assert manifest["event_protocol_version"] == "1.0.0"
-        assert manifest["database_schema_version"] == 3
+        assert manifest["database_schema_version"] == 4
         assert manifest["tools"]
         assert all(tool["contract_version"] == "1.0.0" for tool in manifest["tools"])
 
@@ -1123,3 +1123,38 @@ def test_research_report_requires_a_fetched_source(monkeypatch):
             json={"provider": "openai"},
         )
         assert response.status_code == 409
+
+
+def test_document_read_api_is_session_protected_and_reads_docx(monkeypatch):
+    import zipfile
+    from jarvis import app as app_module
+
+    monkeypatch.setattr(app_module.settings, "local_token", "document-test-token")
+    with TestClient(app) as client:
+        app.state.files.root.mkdir(parents=True, exist_ok=True)
+        document = app.state.files.root / "brief.docx"
+        xml = (
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            '<w:body><w:p><w:r><w:t>Document API test</w:t></w:r></w:p></w:body></w:document>'
+        )
+        with zipfile.ZipFile(document, "w") as archive:
+            archive.writestr("word/document.xml", xml)
+        denied = client.post("/api/v1/files/read-document", json={"path": "brief.docx"})
+        assert denied.status_code == 401
+        response = client.post(
+            "/api/v1/files/read-document",
+            headers={"X-Jarvis-Session": "document-test-token"},
+            json={"path": "brief.docx"},
+        )
+        assert response.status_code == 200
+        assert response.json()["text"] == "Document API test"
+
+
+def test_documents_agent_has_scoped_document_reader_tool():
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/agents/documents/tools/workspace.read_document/execute",
+            json={"arguments": {"path": "brief.docx"}},
+        )
+        assert response.status_code == 200
+        assert response.json()["result"]["format"] == "docx"

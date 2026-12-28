@@ -228,3 +228,8 @@ class ResearchSessionCreate(BaseModel):
 class ResearchReportRequest(BaseModel):
     provider: Literal["openai", "anthropic", "google", "ollama"] = "openai"
     model: str | None = Field(default=None, max_length=120)
+
+
+class DocumentReadRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=1024)
+    max_characters: int = Field(default=50000, ge=1000, le=100000)

@@ -1,6 +1,8 @@
 import csv
 import hashlib
 import io
+import zipfile
+import xml.etree.ElementTree as ET
 import math
 from collections import Counter, defaultdict
 from pathlib import Path, PureWindowsPath
@@ -141,6 +143,60 @@ class WorkspaceFileService:
                         break
         return matches
 
+
+
+    def read_document(self, relative_path: str, max_characters: int = 50000) -> dict:
+        """Extract bounded text from common text files and DOCX without executing content."""
+        if not 1000 <= max_characters <= 100000:
+            raise ValueError("Document text limit must be between 1000 and 100000 characters.")
+        path = self._resolve(relative_path)
+        if not path.is_file():
+            raise FileNotFoundError("Document not found.")
+        suffix = path.suffix.lower()
+        supported_text = {".txt", ".md", ".rst", ".csv", ".json", ".yaml", ".yml", ".xml"}
+        if suffix not in supported_text | {".docx"}:
+            raise ValueError("Supported document formats are TXT, Markdown, CSV, JSON, YAML, XML and DOCX.")
+        with path.open("rb") as source:
+            payload = source.read(5_000_001)
+        if len(payload) > 5_000_000:
+            raise ValueError("Document exceeds the 5 MB extraction limit.")
+        if suffix == ".docx":
+            try:
+                with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+                    entries = archive.infolist()
+                    if len(entries) > 2000 or sum(item.file_size for item in entries) > 10_000_000:
+                        raise ValueError("DOCX archive exceeds the safe extraction limits.")
+                    document = archive.getinfo("word/document.xml")
+                    if document.file_size > 2_000_000:
+                        raise ValueError("DOCX document XML exceeds the safe extraction limit.")
+                    xml_payload = archive.read(document)
+                if b"<!DOCTYPE" in xml_payload.upper() or b"<!ENTITY" in xml_payload.upper():
+                    raise ValueError("DOCX document contains a prohibited XML declaration.")
+                root = ET.fromstring(xml_payload)
+                namespace = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+                paragraphs = []
+                for paragraph in root.findall(".//w:p", namespace):
+                    text = "".join(node.text or "" for node in paragraph.findall(".//w:t", namespace))
+                    if text.strip():
+                        paragraphs.append(text)
+                extracted = "\n".join(paragraphs)
+                document_format = "docx"
+            except (zipfile.BadZipFile, KeyError, ET.ParseError) as exc:
+                raise ValueError("DOCX file is invalid or could not be parsed.") from exc
+        else:
+            try:
+                extracted = payload.decode("utf-8-sig")
+            except UnicodeDecodeError as exc:
+                raise ValueError("Document is not valid UTF-8 text.") from exc
+            document_format = suffix.lstrip(".")
+        return {
+            "path": relative_path,
+            "format": document_format,
+            "text": extracted[:max_characters],
+            "character_count": len(extracted),
+            "truncated": len(extracted) > max_characters,
+            "read_only": True,
+        }
 
     def analyze_csv(self, relative_path: str, max_rows: int = 10000) -> dict:
         """Analyze a bounded CSV without executing formulas or modifying the source."""

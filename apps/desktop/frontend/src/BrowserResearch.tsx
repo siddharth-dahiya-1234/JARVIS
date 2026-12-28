@@ -19,7 +19,7 @@ export default function BrowserResearch({ sessionToken }: Props) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const headers = useCallback(() => sessionToken ? { "X-Jarvis-Session": sessionToken } : {}, [sessionToken]);
+  const headers = useCallback((): Record<string, string> => sessionToken ? { "X-Jarvis-Session": sessionToken } : {}, [sessionToken]);
 
   const loadSessions = useCallback(async () => {
     if (!sessionToken) { setSessions([]); setActiveSession(null); return; }
