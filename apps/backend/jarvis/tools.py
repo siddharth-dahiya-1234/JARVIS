@@ -33,6 +33,12 @@ class ToolRegistry:
             ToolPolicy(tool_id=definition.tool_id, permission=definition.permission)
         )
 
+    def requires_approval(self, tool_id: str) -> bool:
+        definition = self._definitions.get(tool_id)
+        if definition is None:
+            raise KeyError("Tool is not registered.")
+        return definition.permission >= PermissionClass.EXTERNAL_SIDE_EFFECT
+
     def list_tools(self) -> list[dict[str, str]]:
         return [
             {
