@@ -1,26 +1,35 @@
 # Local Windows development
 
-This guide runs the JARVIS desktop shell and Python backend together from a Windows development checkout. The native desktop app starts the backend process, writes its stdout/stderr to a local log, and stops a backend process it owns when the app exits.
+This guide runs the JARVIS Tauri desktop shell and its managed Python backend from a source checkout. The desktop shell starts the backend on loopback, records backend logs, and stops only the backend process it started.
 
-## Prerequisites
+## Supported development baseline
 
-- Windows 10/11
-- Python 3.12 (64-bit recommended for local speech models)
-- Node.js 22 and npm
-- Stable Rust toolchain
-- Microsoft C++ Build Tools and WebView2 runtime for Tauri development
+- Windows 11 25H2 (build 26200) or later, x64. Windows 10 and ARM64 are not qualified release targets.
+- Python 3.14.11 (see `.python-version`).
+- Node.js 26.15.1 and npm (see `.nvmrc`).
+- Rust 1.101.0 stable (see `rust-toolchain.toml`).
+- .NET SDK 10.0.405 (see `global.json`).
+- Microsoft C++ Build Tools and the Microsoft Edge WebView2 Evergreen Runtime.
+- `uv` for locked Python dependency installation.
 
-## Prepare the backend
+Use the exact versions in the repository's version files. Open a new PowerShell terminal after installing or updating the toolchains.
 
-From the repository root in PowerShell:
+## Install dependencies
+
+Run from the repository root in PowerShell:
 
 ```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -e ".\apps\backend[dev,voice]"
+uv sync --project apps/backend --locked --extra dev --extra ai --extra voice --extra pdf
+Push-Location apps/desktop/frontend
+npm ci
+Pop-Location
 ```
 
-Generate a local session token and configure the backend environment. The token protects provider credential changes, workspace file access, approvals and the audit API.
+The voice extra installs local faster-whisper dependencies and may require a substantial first-time model download when transcription is first used. If you want a smaller initial setup, omit `--extra voice`; push-to-talk transcription will remain unavailable until the extra is installed. The AI extra enables supported provider SDKs. Provider credentials are configured separately inside JARVIS.
+
+## Configure a local session
+
+Generate a fresh random session token for this PowerShell session. Do not commit it or paste it into source files.
 
 ```powershell
 $bytes = New-Object byte[] 32
@@ -30,62 +39,69 @@ $rng.Dispose()
 $env:JARVIS_LOCAL_TOKEN = ([BitConverter]::ToString($bytes) -replace '-', '').ToLower()
 
 $env:JARVIS_BACKEND_DIR = (Resolve-Path ".\apps\backend").Path
-$env:JARVIS_PYTHON_EXECUTABLE = (Resolve-Path ".\.venv\Scripts\python.exe").Path
+$env:JARVIS_PYTHON_EXECUTABLE = (Resolve-Path ".\apps\backend\.venv\Scripts\python.exe").Path
 $env:JARVIS_DATA_DIR = Join-Path $env:LOCALAPPDATA "JARVIS\data"
 $env:JARVIS_LOG_DIR = Join-Path $env:LOCALAPPDATA "JARVIS\logs"
 ```
 
-Optional public-web search provider configuration:
+Keep this terminal open while running the desktop app; the backend child process inherits these environment variables. Enter the generated token in JARVIS's Security Console when prompted. The app stores local data under the configured data directory and logs under the configured log directory.
+
+Optional query-based web research requires a Brave Search API key:
 
 ```powershell
 $env:JARVIS_BRAVE_SEARCH_API_KEY = "<your Brave Search API key>"
 ```
 
-This enables query-based research in the desktop Research panel. The key is read from the process environment and is not written to SQLite settings exports. If it is absent, direct HTTPS page reading still works, but search-by-query reports that the provider is not configured. Never commit the key to the repository.
+Without this key, direct public HTTPS page reading remains available, but query-based search is not configured. Never commit the key.
 
-Keep this PowerShell session open. The desktop app's backend child process inherits these variables. The token must be entered into the Security Console; optionally save its desktop copy in Windows Credential Manager.
+## Run JARVIS in development
+
+In the same PowerShell session, from the repository root:
+
+```powershell
+Push-Location apps/desktop/frontend
+npm run tauri:dev
+Pop-Location
+```
+
+The Tauri desktop shell starts the backend on `127.0.0.1:8765`. Backend logs are written to `%LOCALAPPDATA%\JARVIS\logs\backend.log`. If a backend is already listening on the port, the desktop app reuses it rather than starting a second copy. It only stops a process it owns.
+
+For a frontend-only iteration, use `npm run dev` from `apps/desktop/frontend`; that does not provide the complete native desktop/backend lifecycle.
 
 ## Voice setup
 
-The desktop chat panel includes push-to-talk recording. It records locally in the WebView, sends the recording to the loopback backend using the unlocked local session, and transcribes it with faster-whisper on the PC. The first transcription downloads the configured Whisper model; the default is `base`, which balances quality and CPU use. Model files are cached by faster-whisper and are not added to the repository.
+Push-to-talk recording runs in the desktop WebView and submits a bounded audio upload to the authenticated loopback backend. The local faster-whisper model is downloaded on first use and cached outside the repository. The default model is `base`.
 
-Optional settings:
+Optional environment settings:
 
 ```powershell
 $env:JARVIS_VOICE_MODEL = "base"       # tiny, base, small, medium, large-v3
 $env:JARVIS_MAX_VOICE_UPLOAD_MB = "20"
 ```
 
-The voice endpoint accepts WAV, MP3, M4A/MP4, WebM, OGG and FLAC recordings, caps upload size, requires the local session token and deletes its temporary upload after processing. Assistant responses can be read aloud using the Windows WebView's installed system voices. This is push-to-talk, not an always-listening wake-word system.
-
-If voice dependencies are already installed without the optional extra, run:
+The current implementation is push-to-talk with system-voice playback, not an always-listening wake-word or barge-in system. If the voice extra was omitted during initial setup, install it with:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install "faster-whisper>=1.1"
+uv sync --project apps/backend --locked --extra dev --extra ai --extra voice --extra pdf
 ```
 
-## Start the desktop app
+## Build the Windows installer
 
-In the same PowerShell session:
+On a supported Windows machine with all pinned toolchains installed, from the repository root:
 
 ```powershell
-Push-Location ".\apps\desktop\frontend"
-npm install
-npm run tauri:dev
+./scripts/build-backend.ps1
+Push-Location apps/desktop/frontend
+npm ci
+npm run tauri:build
 Pop-Location
 ```
 
-The native bridge starts `python -m uvicorn jarvis.app:app --host 127.0.0.1 --port 8765` from the configured backend directory. The backend log is written to `%LOCALAPPDATA%\JARVIS\logs\backend.log`. The app polls the real health endpoint and provides a Restart backend control.
+The NSIS installer is emitted under `apps/desktop/src-tauri/target/release/bundle/nsis/`. The release workflow also runs `scripts/smoke-backend.ps1` against the packaged backend before building the installer. A successful CI artifact still needs clean-machine installation, launch, upgrade, uninstall and persistent-data acceptance before it can be called release-qualified.
 
-If the backend is already listening on port 8765, JARVIS will use that service instead of starting a second copy. The desktop app only stops a process it started itself.
+## Data, credentials and logs
 
-## Important packaging limitation
-
-The development launcher can run from the source checkout. A distributable installer still needs a packaged backend executable and release-resource configuration. For a packaged backend, set `JARVIS_BACKEND_EXE` to the executable path or complete the future bundled-resource integration. Do not treat the current development launcher as a production installer.
-
-## Data and logs
-
-- Database and workspace are local under the configured data directory and its sibling `workspace` folder.
-- Backend process logs are stored separately in the configured log directory.
+- SQLite database and workspace files live under the configured data directory and its sibling workspace folder.
+- Backend logs are stored separately under the configured log directory.
 - Provider API keys are stored through the operating-system credential vault, not in SQLite.
-- Never commit `.env`, local tokens, databases, logs, workspace content or provider credentials.
+- Never commit local tokens, `.env` files, databases, logs, workspace content, model caches or provider credentials.
