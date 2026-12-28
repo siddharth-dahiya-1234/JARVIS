@@ -20,7 +20,7 @@ The desktop UI keeps the active token in React memory. If you select **Remember 
 
 ## Provider credential management
 
-After unlocking the Security Console, the AI provider section can save or remove OpenAI, Anthropic and Google Gemini API keys. The backend stores these credentials through the operating-system keyring adapter and only returns configured/not-configured status. The entered key is cleared from the form after a successful save and is never written to the JARVIS SQLite database. Ollama is local and does not use this API-key form.
+After unlocking the Security Console, the AI provider section can save or remove OpenAI, Anthropic and Google Gemini API keys. The backend stores these credentials through the operating-system keyring adapter and only returns configured/not-configured status. The console can run a user-triggered connection test for each provider; it sends a fixed prompt and returns model/latency metadata, never the API key. The entered key is cleared from the form after a successful save and is never written to the JARVIS SQLite database. Ollama is local and does not use this API-key form.
 
 ## Approval semantics
 
@@ -34,4 +34,4 @@ The local session now also protects private task, conversation, memory, agent, t
 
 The unlocked console also provides read-only workspace file listing, filename search and text preview. The backend enforces the local session token and canonical workspace boundary for these routes. Browser requests carrying an Origin header are restricted to the configured Tauri and local development origins.
 
-Do not expose the backend port beyond loopback or share the local session token. The token is a local administrative credential, not an AI-provider API key.
+Do not expose the backend port beyond loopback or share the local session token. The token is a local administrative credential, not an AI-provider API key. Saved memory entries are not automatically sent to model providers; the chat panel has an explicit per-request opt-in. When enabled, up to five relevant saved entries are included as untrusted context in the selected provider request.
