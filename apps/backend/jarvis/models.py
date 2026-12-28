@@ -96,6 +96,7 @@ class ChatRequest(BaseModel):
     provider: str = Field(default="openai", pattern="^(openai|anthropic|google|ollama)$")
     model: str | None = Field(default=None, max_length=120)
     include_memories: bool = False
+    idempotency_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:-]{8,128}$")
     messages: list[ChatMessage] = Field(min_length=1, max_length=80)
 
 
@@ -105,6 +106,13 @@ class ChatResponse(BaseModel):
     model: str
     text: str
     usage: dict
+    intent: dict = Field(default_factory=dict)
+    provenance: list[dict] = Field(default_factory=list)
+    context_tokens_estimate: int = 0
+    latency_ms: float = 0
+    estimated_cost_usd: float | None = None
+    fallback_used: bool = False
+    verified: bool = False
 
 
 class MemoryCreate(BaseModel):
@@ -137,6 +145,7 @@ class ApprovalCreate(BaseModel):
 class ToolExecute(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
     approval_id: str | None = Field(default=None, max_length=80)
+    idempotency_key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:-]{8,128}$")
 
 
 class FileSearch(BaseModel):
