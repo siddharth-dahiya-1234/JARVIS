@@ -62,11 +62,11 @@ Start here:
 |---|---|
 | Product scope | Defined |
 | Architecture baseline | Documented |
-| Security model | Default-deny tool policies, single-use approvals, redacted audit trail and authenticated audit access implemented; dedicated adapters still pending |
+| Security model | Default-deny tool policies, single-use approvals, redacted audit trail, authenticated approval/audit API, and in-memory desktop approval console implemented; dedicated adapters still pending |
 | Service contracts | To be implemented in Phase 1–2 |
 | Application code | Desktop/backend vertical slice plus background task and multi-agent orchestration layers committed |
 | Windows frontend build | Production frontend build verified by CI; task orchestration and expandable specialist-step details added |
-| Backend lint/tests | Backend lint and all tests passing in CI, including orchestration and approval-security coverage |
+| Backend lint/tests | Backend lint and all tests passing in CI, including orchestration and approval-security coverage and desktop approval/audit console |
 | Model providers | OpenAI, Anthropic, Gemini and Ollama adapters implemented; credentials remain user-supplied |
 | Memory | Local SQLite storage, FTS search and deletion endpoints implemented |
 | Agents/tools | Specialist-agent reasoning orchestration, persisted task steps, and single-use approval-gated tool execution foundation implemented |
