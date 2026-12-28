@@ -39,7 +39,7 @@ class AgentOrchestrator:
             if item["enabled"] and item["agent_id"] not in {"main", "security"}
         ]
         urls = list(dict.fromkeys(
-            match.rstrip(".,;:!?\"\'") for match in re.findall(r"https://[^\\s<>()]+", goal)
+            match.rstrip(".,;:!?\"\'") for match in re.findall(r"https://[^\s<>()]+", goal)
         ))[:3]
         browser_sources: list[dict[str, Any]] = []
         for url in urls:
