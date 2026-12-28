@@ -151,11 +151,21 @@ class ModelRouter:
             for attempt in range(2):
                 emitted = False
                 try:
-                    async for delta in self._stream_provider(candidate, messages, model if candidate == provider else None):
-                        if not isinstance(delta, str) or not delta:
-                            continue
-                        emitted = True
-                        yield {"provider": candidate, "model": (model if candidate == provider and model else MODEL_CAPABILITIES[candidate].default_model), "delta": delta, "fallback_used": candidate != provider}
+                    await self._request_limiter.acquire(candidate)
+                    async with self._provider_slots:
+                        if candidate == "ollama":
+                            async with self._local_model_slots:
+                                async for delta in self._stream_provider(candidate, messages, model if candidate == provider else None):
+                                    if not isinstance(delta, str) or not delta:
+                                        continue
+                                    emitted = True
+                                    yield {"provider": candidate, "model": (model if candidate == provider and model else MODEL_CAPABILITIES[candidate].default_model), "delta": delta, "fallback_used": candidate != provider}
+                        else:
+                            async for delta in self._stream_provider(candidate, messages, model if candidate == provider else None):
+                                if not isinstance(delta, str) or not delta:
+                                    continue
+                                emitted = True
+                                yield {"provider": candidate, "model": (model if candidate == provider and model else MODEL_CAPABILITIES[candidate].default_model), "delta": delta, "fallback_used": candidate != provider}
                     return
                 except (httpx.HTTPError, ModelUnavailable, ValueError) as exc:
                     failures.append(f"{candidate}:{type(exc).__name__}")
