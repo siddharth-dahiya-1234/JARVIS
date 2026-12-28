@@ -49,7 +49,7 @@ def test_orchestrator_rejects_invalid_plan():
         AgentOrchestrator._parse_plan('{"steps": []}')
 
 
-def test_orchestrator_rejects_unknown_agent_at_runtime(tmp_path):
+def test_plan_parser_leaves_agent_catalog_validation_to_orchestrator():
     plan = AgentOrchestrator._parse_plan(
         '{"steps":[{"agent_id":"unknown","instruction":"Do something"}]}'
     )
