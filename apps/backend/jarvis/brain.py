@@ -192,14 +192,7 @@ class CentralAIBrain:
         result = await self.model_router.complete_resilient(provider, assembled, model)
         elapsed_ms = round((perf_counter() - started) * 1000, 2)
         text = result.get("text")
-        if not isinstance(text, str) or not text.strip() or len(text) > self.limits.output_characters:
-            raise ValueError("Model returned an empty or out-of-contract response.")
-        if re.search(
-            r"\\b(?:i|we)(?:'ve| have)?\\s+(?:sent|emailed|deleted|installed|launched|opened|closed|booked|purchased|transferred|changed|updated|saved|uploaded|downloaded)\\b|\\b(?:email|message|payment|file) successfully (?:sent|transferred|deleted|uploaded)\\b",
-            text,
-            re.IGNORECASE,
-        ):
-            raise ValueError("Model output contains an unverified external-action completion claim.")
+        text = self.validate_output(text, self.limits.output_characters)
         usage = result.get("usage") if isinstance(result.get("usage"), dict) else {}
         return {
             **result,
@@ -218,6 +211,18 @@ class CentralAIBrain:
             ),
             "verified": False,
         }
+
+    @staticmethod
+    def validate_output(text: Any, max_characters: int = 30000) -> str:
+        if not isinstance(text, str) or not text.strip() or len(text) > max_characters:
+            raise ValueError("Model returned an empty or out-of-contract response.")
+        if re.search(
+            r"\\b(?:i|we)(?:'ve| have)?\\s+(?:sent|emailed|deleted|installed|launched|opened|closed|booked|purchased|transferred|changed|updated|saved|uploaded|downloaded)\\b|\\b(?:email|message|payment|file) successfully (?:sent|transferred|deleted|uploaded)\\b",
+            text,
+            re.IGNORECASE,
+        ):
+            raise ValueError("Model output contains an unverified external-action completion claim.")
+        return text.strip()
 
     @staticmethod
     def _token_count(usage: dict[str, Any], direction: str) -> int | None:
