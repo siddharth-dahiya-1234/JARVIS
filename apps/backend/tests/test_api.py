@@ -623,10 +623,14 @@ def test_authenticated_websocket_delivers_durable_events(monkeypatch):
             websocket.send_json({"type": "auth", "token": token})
             ready = websocket.receive_json()
             assert ready["type"] == "connection.ready"
-            event = websocket.receive_json()
-            assert event["type"] == "task.created"
-            assert event["payload"]["task_id"] == task_id
-            assert event["event_id"]
+            matching_event = None
+            for _ in range(100):
+                event = websocket.receive_json()
+                if event.get("type") == "task.created" and event.get("payload", {}).get("task_id") == task_id:
+                    matching_event = event
+                    break
+            assert matching_event is not None
+            assert matching_event["event_id"]
 
 
 def test_websocket_rejects_invalid_session(monkeypatch):
@@ -644,8 +648,10 @@ def test_websocket_rejects_invalid_session(monkeypatch):
 def test_task_queue_rejects_work_beyond_configured_limit(monkeypatch):
     from jarvis.app import settings
 
-    monkeypatch.setattr(settings, "max_active_tasks", 1)
     with TestClient(app) as client:
+        existing = client.get("/api/v1/tasks").json()["tasks"]
+        active_count = sum(task["status"] in {"QUEUED", "RUNNING"} for task in existing)
+        monkeypatch.setattr(settings, "max_active_tasks", active_count + 1)
         first = client.post("/api/v1/tasks", json={"goal": "Queue slot one"})
         assert first.status_code == 202
         second = client.post("/api/v1/tasks", json={"goal": "Queue slot two"})
