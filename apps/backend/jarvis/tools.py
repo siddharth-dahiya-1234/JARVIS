@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable
 
-from .security import AuthorizationService, PermissionClass
+from .security import AuthorizationService, PermissionClass, ToolPolicy
 
 
 ToolHandler = Callable[[dict[str, Any]], Any | Awaitable[Any]]
@@ -29,10 +29,7 @@ class ToolRegistry:
         self._definitions[definition.tool_id] = definition
         self._handlers[definition.tool_id] = handler
         self.authorization.register(
-            __import__("jarvis.security", fromlist=["ToolPolicy"]).ToolPolicy(
-                tool_id=definition.tool_id,
-                permission=definition.permission,
-            )
+            ToolPolicy(tool_id=definition.tool_id, permission=definition.permission)
         )
 
     def list_tools(self) -> list[dict[str, str]]:
