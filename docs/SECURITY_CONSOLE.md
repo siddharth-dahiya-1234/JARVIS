@@ -32,6 +32,8 @@ After unlocking the Security Console, the AI provider section can save or remove
 
 The local session now also protects private task, conversation, memory, agent, tool and voice-transcription APIs. The desktop app passes the unlocked session header to these routes. In production, protected APIs fail closed if `JARVIS_LOCAL_TOKEN` is not configured. The default `development` environment intentionally permits loopback development access without a token; set `JARVIS_ENV=production` when testing the production security boundary.
 
+The console also provides an authenticated manual SQLite backup action. It uses SQLite's online backup API, writes a temporary file, checks `PRAGMA integrity_check`, and only then atomically publishes the backup under `data/Backups`. Restore/rollback is not yet implemented; keep independent copies of important data until restore tests and recovery tooling are available.
+
 The unlocked console also provides read-only workspace file listing, filename search and text preview. The backend enforces the local session token and canonical workspace boundary for these routes. Browser requests carrying an Origin header are restricted to the configured Tauri and local development origins.
 
 Do not expose the backend port beyond loopback or share the local session token. The token is a local administrative credential, not an AI-provider API key. Saved memory entries are not automatically sent to model providers; the chat panel has an explicit per-request opt-in. When enabled, up to five relevant saved entries are included as untrusted context in the selected provider request.
