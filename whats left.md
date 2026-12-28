@@ -13,11 +13,12 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 ## Current checkpoint
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Latest verified PR head before this tracker update: `991dc90c5256416fc1fb22cc2ade0378b6616084`.
-- The four required CI workflows on that exact head (Backend, Desktop Frontend, Native Desktop and Security/Supply Chain) are marked `action_required`; GitHub returned no jobs, so their steps have not started and no pass/fail claim is made.
-- Three committed lockfiles now exist: `apps/backend/uv.lock`, `apps/desktop/frontend/package-lock.json` and `apps/desktop/src-tauri/Cargo.lock`. The Python lock is scoped to the supported Windows platform.
-- Complete generated OpenAPI TypeScript declarations are committed at `apps/desktop/frontend/src/openapi.generated.d.ts`; the export/generation workflow is in place.
-- Keep PR draft/unmerged until the action-required workflows are approved and pass on the exact latest head, repository protection is verified, and security review is complete.
+- Latest PR head before this tracker update: `dbd0b5fb27cfde649f081cd64b3bc51ba7141833`.
+- On that head, Backend CI passed (run `52271618860`) and Desktop Frontend CI passed, including keyboard navigation and axe-core WCAG A/AA checks (run `52271618734`).
+- Native Desktop CI is still running (run `52271618726`). Security/Supply Chain run `52271618730`: secret/artifact scan passed; Windows Python/npm audit and Linux RustSec/license audit are still running.
+- Three committed lockfiles exist: `apps/backend/uv.lock`, `apps/desktop/frontend/package-lock.json` and `apps/desktop/src-tauri/Cargo.lock`. Python lock resolution is scoped to the supported Windows platform.
+- Complete generated OpenAPI TypeScript declarations are committed at `apps/desktop/frontend/src/openapi.generated.d.ts`; generation workflow passed on the previous implementation head and the schema is unchanged since.
+- Keep PR draft/unmerged until Native Desktop and Security/Supply Chain pass on the exact latest head, repository protection is verified, and security review is complete.
 
 ## Existing foundations (present; not full system acceptance)
 These are already represented in the codebase. They are foundations, not claims that the corresponding system is complete:
@@ -47,16 +48,16 @@ These are already represented in the codebase. They are foundations, not claims 
 - [x] Pin supported Windows client baseline (Windows 11 25H2 build 26200+, x64), exact Python 3.14.11, Node 26.15.1, Rust 1.101.0 and .NET SDK 10.0.405; document WebView2 Evergreen auto-servicing policy.
 - [ ] Inventory target PC CPU, RAM, GPU/VRAM, storage and audio hardware; define supported hardware tiers. **Provisional tiers and a sanitized PowerShell collector exist; the target PC report has not been collected or benchmarked.**
 - [ ] Review and pin production dependencies, versions, licenses, Windows support and security advisories; maintain committed lockfiles. **Committed `uv.lock`, `package-lock.json` and `Cargo.lock`; Python resolution is scoped to win32 and CI uses locked installs. Exact-head audits and complete optional-dependency/Windows qualification still need CI approval and review.**
-- [ ] Add secret/dependency/license scanning and artifact checks to CI. **Gitleaks, artifact, Python, npm and Rust audit/license jobs are wired into CI. Earlier Gitleaks/artifact and Python/npm checks passed before lockfile enforcement; the exact current locked audit is awaiting GitHub workflow approval.**
+- [ ] Add secret/dependency/license scanning and artifact checks to CI. **Gitleaks and artifact scans passed on the latest head; locked Python/npm audits and the separate Linux RustSec/license job are running on that head.**
 - [ ] Protect release/main branches and enforce required CI checks. **Instructions are documented in `docs/BRANCH_PROTECTION.md`; GitHub administrator access was unavailable, so actual protection is unverified.**
-- [ ] Finish versioned API/tool contracts and shared/generated frontend types. **Version manifest, tool contract versions, shared TypeScript types, OpenAPI export script and committed full generated declarations now exist; exact-head CI validation is awaiting workflow approval.**
+- [x] Finish versioned API/tool contracts and shared/generated frontend types. **Version manifest, tool contract versions, shared TypeScript types, OpenAPI export script and committed full generated declarations cover the complete OpenAPI surface.**
 - [x] Add versioned database migrations, schema compatibility checks and migration tests.
 - [x] Finish typed configuration, validation, import/export and safe defaults for the exposed runtime settings; exports exclude secrets.
 - [x] Implement truthful service registry/health reasons for all 21 roadmap systems, including explicit NOT_CONFIGURED states.
 - [ ] Complete structured logs, correlation IDs, redaction, traces, metrics and privacy-safe diagnostic export. **JSON logs redact sensitive fields and inline credentials; request/correlation IDs propagate; bounded HTTP and background-worker spans, route metrics and sanitized diagnostics are implemented. Orchestrator/agent/provider child spans, cross-process distributed tracing and OTLP export remain outstanding.**
 - [x] Implement authenticated WebSocket task events and durable SQLite outbox with bounded first-frame auth and at-least-once delivery.
 - [ ] Add global CPU/RAM/GPU/disk/network/provider budgets, bounded queues and backpressure. **CPU, process/system memory, disk and optional NVIDIA VRAM telemetry now feed admission gates for chat, provider tests, tasks and voice; provider and public-research sliding-window rate limits plus existing concurrency/queue/outbox/hash caps are implemented. OS-level CPU quotas, per-worker memory/VRAM reservations, non-NVIDIA GPU telemetry and rate limits for future network adapters remain outstanding.**
-- [ ] Complete accessibility, keyboard navigation, screen-reader, high-contrast and reduced-motion support. **Keyboard skip-link smoke test and axe-core WCAG A/AA browser audit are now in Windows CI; focus, ARIA, high-contrast and reduced-motion baselines exist. Manual Windows Narrator/NVDA and real-device end-to-end acceptance remain outstanding.**
+- [ ] Complete accessibility, keyboard navigation, screen-reader, high-contrast and reduced-motion support. **Keyboard skip-link smoke test and axe-core WCAG A/AA browser audit passed on the latest frontend head after muted-text contrast fixes; focus, ARIA, high-contrast and reduced-motion baselines exist. Manual Windows Narrator/NVDA and real-device end-to-end acceptance remain outstanding.**
 
 ### 1. Central AI brain
 - [ ] Finish streaming multi-turn conversation, interruption, context management and summarization.
@@ -349,3 +350,5 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - 2026-12-28 — Added deterministic FastAPI OpenAPI export and committed generated TypeScript declarations for the full OpenAPI surface.
 - 2026-12-28 — Added Playwright keyboard navigation and axe-core WCAG A/AA accessibility checks to Windows frontend CI; manual Narrator/NVDA acceptance remains open.
 - 2026-12-28 — Latest PR head `991dc90c`: Backend, Frontend, Native and Security workflows are `action_required` with no jobs started; repository-side approval is needed before CI evidence can be recorded.
+- 2026-12-28 — Verified Backend CI and Desktop Frontend CI pass on `dbd0b5f`; automated keyboard and WCAG A/AA accessibility checks pass. Native Desktop and locked security/license audit jobs are still running.
+- 2026-12-28 — Moved RustSec audit to a separate Ubuntu job to avoid compiling the pinned audit tool on the Windows dependency-audit runner; Rust dependency auditing still targets the committed Tauri Cargo.lock. Updated required branch-protection checks accordingly.
