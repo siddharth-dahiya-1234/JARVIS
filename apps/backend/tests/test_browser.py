@@ -137,7 +137,7 @@ async def test_fetch_enforces_response_size_and_content_type(monkeypatch):
             "resolved_addresses": ["93.184.216.34"],
         }
 
-    async def oversized(url, host, address, timeout):
+    async def oversized(url, host, address, timeout, max_response_bytes):
         return 200, {"content-type": "text/html"}, b"x" * 2048
 
     monkeypatch.setattr(browser, "validate_public_https_url", validation)
@@ -147,7 +147,7 @@ async def test_fetch_enforces_response_size_and_content_type(monkeypatch):
             "https://example.com", max_response_bytes=1024
         )
 
-    async def unsupported(url, host, address, timeout):
+    async def unsupported(url, host, address, timeout, max_response_bytes):
         return 200, {"content-type": "application/pdf"}, b"%PDF"
 
     monkeypatch.setattr(browser, "_request_pinned", unsupported)
