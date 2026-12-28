@@ -1,6 +1,6 @@
 # JARVIS API and Tool Contracts
 
-This document describes the implemented versioned contract baseline and the remaining planned surface. API contract version: `1.1.0`; event protocol version: `1.0.0`; SQLite schema version: `1`. `GET /api/v1/contracts` publishes the runtime manifest and registered tool contract versions. Shared TypeScript interfaces live in `apps/desktop/frontend/src/api-contracts.ts`.
+This document describes the implemented versioned contract baseline and the remaining planned surface. API contract version: `1.1.0`; event protocol version: `1.0.0`; SQLite schema version: `3`. `GET /api/v1/contracts` publishes the runtime manifest and registered tool contract versions. Shared TypeScript interfaces live in `apps/desktop/frontend/src/api-contracts.ts`.
 
 ## API conventions
 - Bind service API to 127.0.0.1 only.
@@ -173,4 +173,4 @@ The full OpenAPI schema is exported from the FastAPI application using `scripts/
 - `POST /api/v1/brain/route` exposes deterministic intent routing without performing side effects.
 - `GET /api/v1/models` reports model capability and provider health. Streaming is advertised only where the adapter exists; native model tool calling and vision are not advertised.
 - Chat responses include intent, provenance, context-token estimates, latency, normalized token usage when provider-reported, fallback status and an explicit pricing-estimate status. Cost remains unavailable until reviewed model price data is configured.
-- Schema v2 adds persistent conversation summaries, typed plan dependency/checkpoint/budget fields and idempotency records.
+- Schema v2 adds persistent conversation summaries, typed plan dependency/checkpoint/budget fields and idempotency records. Schema v3 adds structured project-scoped memory records, provenance, expiry, supersession and rebuildable local vector indexes.
