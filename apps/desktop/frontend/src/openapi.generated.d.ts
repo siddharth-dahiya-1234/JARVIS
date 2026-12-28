@@ -1220,6 +1220,27 @@ export interface components {
              */
             max_characters: number;
         };
+        /** DocumentReadResponse */
+        DocumentReadResponse: {
+            /** Path */
+            path: string;
+            /** Format */
+            format: string;
+            /** Page Count */
+            page_count?: number | null;
+            /** Text */
+            text: string;
+            /** Character Count */
+            character_count: number;
+            /** Truncated */
+            truncated: boolean;
+            /**
+             * Read Only
+             * @default true
+             * @constant
+             */
+            read_only: true;
+        };
         /** FileContentSearch */
         FileContentSearch: {
             /** Query */
@@ -3554,7 +3575,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DocumentReadResponse"];
                 };
             };
             /** @description Validation Error */
