@@ -698,9 +698,9 @@ def test_versioned_api_manifest_exposes_tool_contract_versions():
         response = client.get("/api/v1/contracts")
         assert response.status_code == 200
         manifest = response.json()
-        assert manifest["api_contract_version"] == "1.0.0"
+        assert manifest["api_contract_version"] == "1.1.0"
         assert manifest["event_protocol_version"] == "1.0.0"
-        assert manifest["database_schema_version"] == 1
+        assert manifest["database_schema_version"] == 2
         assert manifest["tools"]
         assert all(tool["contract_version"] == "1.0.0" for tool in manifest["tools"])
 
