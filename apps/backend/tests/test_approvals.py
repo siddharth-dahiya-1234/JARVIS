@@ -21,6 +21,12 @@ async def test_approval_is_bound_to_tool_and_exact_arguments(tmp_path):
                 "files.delete",
                 {"path": "workspace/important.txt"},
             )
+        with pytest.raises(ApprovalError, match="this tool"):
+            await approvals.consume(
+                request["id"],
+                "files.rename",
+                {"path": "workspace/old.txt"},
+            )
         await approvals.consume(
             request["id"],
             "files.delete",
@@ -32,6 +38,11 @@ async def test_approval_is_bound_to_tool_and_exact_arguments(tmp_path):
                 "files.delete",
                 {"path": "workspace/old.txt"},
             )
+        events = await database.list_audit_events()
+        decisions = [event["decision"] for event in events]
+        assert "DENIED_ARGUMENT_MISMATCH" in decisions
+        assert "DENIED_TOOL_MISMATCH" in decisions
+        assert "DENIED_REPLAY_OR_EXPIRED" in decisions
     finally:
         await database.close()
 
