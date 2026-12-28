@@ -1,6 +1,6 @@
 # JARVIS API and Tool Contracts
 
-This document describes the implemented versioned contract baseline and the remaining planned surface. API contract version: `1.0.0`; event protocol version: `1.0.0`; SQLite schema version: `1`. `GET /api/v1/contracts` publishes the runtime manifest and registered tool contract versions. Shared TypeScript interfaces live in `apps/desktop/frontend/src/api-contracts.ts`.
+This document describes the implemented versioned contract baseline and the remaining planned surface. API contract version: `1.1.0`; event protocol version: `1.0.0`; SQLite schema version: `1`. `GET /api/v1/contracts` publishes the runtime manifest and registered tool contract versions. Shared TypeScript interfaces live in `apps/desktop/frontend/src/api-contracts.ts`.
 
 ## API conventions
 - Bind service API to 127.0.0.1 only.
@@ -165,3 +165,12 @@ The full OpenAPI schema is exported from the FastAPI application using `scripts/
 - `GET /api/v1/metrics` remains a process-local HTTP aggregate.
 - Resource thresholds and admission behaviour are documented in `docs/architecture/RESOURCE_BUDGETS.md`.
 - Diagnostics never include credentials, request bodies, host names, serial numbers or filesystem paths.
+
+
+## Central AI brain additions (API 1.1.0)
+
+- `POST /api/v1/chat/stream` provides provider-native Server-Sent Event deltas with `meta`, `delta`, `done` and `error` events. Client disconnect cancels generation; partial responses are not persisted. Idempotency keys support safe replay.
+- `POST /api/v1/brain/route` exposes deterministic intent routing without performing side effects.
+- `GET /api/v1/models` reports model capability and provider health. Streaming is advertised only where the adapter exists; native model tool calling and vision are not advertised.
+- Chat responses include intent, provenance, context-token estimates, latency, normalized token usage when provider-reported, fallback status and an explicit pricing-estimate status. Cost remains unavailable until reviewed model price data is configured.
+- Schema v2 adds persistent conversation summaries, typed plan dependency/checkpoint/budget fields and idempotency records.
