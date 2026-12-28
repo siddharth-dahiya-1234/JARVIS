@@ -19,7 +19,7 @@ AGENT_DEFINITIONS = (
     AgentDefinition("coding", "Coding Agent", "Project-scoped software development.", ("workspace.list", "workspace.search", "workspace.read_text", "workspace.create_text")),
     AgentDefinition("documents", "Documents Agent", "Document analysis and generation.", ("workspace.list", "workspace.search", "workspace.read_text", "workspace.read_document")),
     AgentDefinition("data_analyst", "Data Analyst", "Data cleaning, analysis and visualization.", ("workspace.list", "workspace.search", "workspace.read_text", "workspace.analyze_csv")),
-    AgentDefinition("personal", "Personal Agent", "Tasks, reminders and calendar assistance.", ("tasks.list",)),
+    AgentDefinition("personal", "Personal Agent", "Tasks, reminders and calendar assistance.", ("tasks.list", "reminders.list", "reminders.create", "reminders.complete")),
     AgentDefinition("communication", "Communication Agent", "Email and messaging workflows.", ()),
     AgentDefinition("system", "System Agent", "System diagnostics and safe maintenance.", ("system.get_time", "system.get_overview", "workspace.list")),
     AgentDefinition("media", "Media Agent", "Music, video and local media control.", ()),
