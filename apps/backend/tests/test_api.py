@@ -517,3 +517,39 @@ def test_browser_research_tool_is_registered_and_returns_citations(monkeypatch):
         )
         assert response.status_code == 200
         assert response.json()["result"]["source_url"] == "https://example.com"
+
+
+def test_task_cancellation_endpoint_is_authenticated_and_terminal(monkeypatch):
+    from jarvis.app import settings
+
+    token = "task-cancellation-session-token-123456"
+    monkeypatch.setattr(settings, "local_token", token)
+    headers = {"X-Jarvis-Session": token}
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/v1/tasks",
+            headers=headers,
+            json={"goal": "Cancel this queued task", "priority": 5},
+        )
+        assert created.status_code == 202
+        task_id = created.json()["id"]
+
+        denied = client.post(f"/api/v1/tasks/{task_id}/cancel")
+        assert denied.status_code == 401
+
+        cancelled = client.post(
+            f"/api/v1/tasks/{task_id}/cancel",
+            headers=headers,
+        )
+        assert cancelled.status_code == 200
+        assert cancelled.json() == {"task_id": task_id, "status": "CANCELLED"}
+
+        stored = client.get(f"/api/v1/tasks/{task_id}", headers=headers)
+        assert stored.status_code == 200
+        assert stored.json()["status"] == "CANCELLED"
+
+        repeated = client.post(
+            f"/api/v1/tasks/{task_id}/cancel",
+            headers=headers,
+        )
+        assert repeated.status_code == 409
