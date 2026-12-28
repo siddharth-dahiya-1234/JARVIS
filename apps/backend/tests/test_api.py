@@ -793,3 +793,33 @@ def test_brain_route_is_deterministic_and_never_executes_side_effects():
         assert body["decision"]["intent"] == "tool"
         assert body["execution_policy"] == "approval_required"
         assert body["automatic_side_effects"] is False
+
+
+def test_streaming_chat_emits_deltas_and_persists_only_completed_turn(monkeypatch):
+    async def fake_stream(provider, messages, model=None):
+        yield {"provider": provider, "model": "test-stream-model", "delta": "Hello ", "fallback_used": False}
+        yield {"provider": provider, "model": "test-stream-model", "delta": "stream.", "fallback_used": False}
+
+    monkeypatch.setattr("jarvis.app.model_router.stream_resilient", fake_stream)
+    with TestClient(app) as client:
+        payload = {
+            "provider": "openai",
+            "idempotency_key": "stream-retry-0001",
+            "messages": [{"role": "user", "content": "Say hello"}],
+        }
+        response = client.post("/api/v1/chat/stream", json=payload)
+        assert response.status_code == 200
+        assert "event: delta" in response.text
+        assert '"text": "Hello "' in response.text
+        assert '"text": "stream."' in response.text
+        assert "event: done" in response.text
+        conversation_id = __import__("json").loads(
+            next(line[6:] for line in response.text.splitlines() if line.startswith("data: ") and '"conversation_id"' in line)
+        )["conversation_id"]
+        messages = client.get(f"/api/v1/conversations/{conversation_id}/messages")
+        assert len(messages.json()["messages"]) == 2
+
+        replay = client.post("/api/v1/chat/stream", json=payload)
+        assert replay.status_code == 200
+        assert "event: done" in replay.text
+        assert "Hello stream." in replay.text
