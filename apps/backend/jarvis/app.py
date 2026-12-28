@@ -28,6 +28,7 @@ from .llm import ModelRouter, ModelUnavailable
 from .orchestrator import AgentOrchestrator, OrchestrationError
 from .models import (
     BrowserURLRequest,
+    ResearchSearchRequest,
     BrainRouteRequest,
     ApprovalCreate,
     ChatRequest,
@@ -54,7 +55,7 @@ from .security import AuthorizationService, CredentialVault, PermissionClass
 from .tools import ToolDefinition, ToolRegistry, register_builtin_tools
 from .voice import VoiceService, VoiceUnavailable, VoiceTranscriptionError
 from .browser import BrowserFetchError, BrowserURLPolicyError, validate_public_https_url
-from .research import research_page
+from .research import research_page, search_web, ResearchProviderUnavailable
 from .observability import RequestMetrics, TraceStore, configure_logging
 from .resource_budget import ResourceBudget
 from .rate_limit import SlidingWindowRateLimiter
@@ -1496,6 +1497,26 @@ async def validate_browser_destination(payload: BrowserURLRequest, request: Requ
     try:
         return await validate_public_https_url(payload.url)
     except BrowserURLPolicyError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/research/search")
+async def search_research_sources(payload: ResearchSearchRequest, request: Request):
+    """Search public web sources; each result must be fetched through the safe reader."""
+    _require_local_session(request)
+    try:
+        await network_rate_limiter.acquire("public_research")
+        async with network_semaphore:
+            return await search_web(
+                payload.query,
+                payload.limit,
+                settings.brave_search_api_key.get_secret_value()
+                if settings.brave_search_api_key
+                else None,
+            )
+    except ResearchProviderUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 

@@ -15,7 +15,8 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
 - Latest inspected branch/PR head: `9622a0261f6134c49bfa101056cd0e9a90dc55eb`.
 - Backend CI on the earlier head `5220ecce504c4676e7db8f160f86a75a5bba777b` exposed 3 failures (174 passed): stop-word-only memory retrieval returned a zero-score vector candidate; approved ingestion returned HTTP 200 despite its declared 201 contract; and migration-version assertions expected 2 after migration 3. The schema-version assertions have since been corrected in commits `b506388` and `9622a02`.
-- Stop-word retrieval and explicit ingestion response status are the remaining fixes in this pass. Re-run all workflows on the resulting exact head; do not use older-head results as evidence.
+- Commit `13d42b0` is now verified: Backend, Native Desktop, Frontend, Security/Supply Chain and API TypeScript contract generation all passed on that exact SHA.
+- Feature-first implementation is now the active phase. Build vertical slices end-to-end before scheduling the full regression/security qualification pass.
 - Three committed lockfiles exist: `apps/backend/uv.lock`, `apps/desktop/frontend/package-lock.json` and `apps/desktop/src-tauri/Cargo.lock`. Python lock resolution is scoped to the supported Windows platform.
 - Complete generated OpenAPI TypeScript declarations are committed at `apps/desktop/frontend/src/openapi.generated.d.ts`; generation workflow passed on the previous implementation head and the schema is unchanged since.
 - Keep PR draft/unmerged until Native Desktop and Security/Supply Chain pass on the exact latest head, repository protection is verified, and security review is complete.
@@ -120,8 +121,8 @@ Evidence: `apps/backend/jarvis/database.py`, `apps/backend/jarvis/models.py`, `a
 - [ ] Acceptance: specialists execute real permitted work, persist traceable steps and recover/cancel safely.
 
 ### 4. Autonomous research
-- [ ] Add configurable search-provider adapters, ranking, timestamps and deduplication.
-- [ ] Support research queries without requiring user-supplied URLs.
+- [x] Add configurable search-provider adapter, ranking, result timestamps and URL deduplication. **Brave Search API adapter added; requires user-configured `JARVIS_BRAVE_SEARCH_API_KEY`.**
+- [x] Support research queries without requiring user-supplied URLs. **Desktop search UI now lists sources and routes selected URLs through the SSRF-resistant page reader.**
 - [ ] Add safe PDF/document reading with page/section citations.
 - [ ] Add source-quality evaluation, primary-source preference and date/freshness handling.
 - [ ] Map claims to sources with verifiable locators and citation validation.
@@ -384,4 +385,5 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - 2026-12-28 — Latest PR head `991dc90c`: Backend, Frontend, Native and Security workflows are `action_required` with no jobs started; repository-side approval is needed before CI evidence can be recorded.
 - 2026-12-28 — Verified Backend CI and Desktop Frontend CI pass on `dbd0b5f`; automated keyboard and WCAG A/AA accessibility checks pass. Native Desktop and locked security/license audit jobs are still running.
 - 2026-12-28 — Moved RustSec audit to a separate Ubuntu job to avoid compiling the pinned audit tool on the Windows dependency-audit runner; Rust dependency auditing still targets the committed Tauri Cargo.lock. Updated required branch-protection checks accordingly.
-- 2026-12-28 — Exact-head Backend CI on `5220ecce` exposed memory stop-word and ingestion status regressions; schema-version assertions were corrected in follow-up commits `b506388` and `9622a02`; retrieval and response fixes remain under verification.
+- 2026-12-28 — Exact-head Backend CI on `5220ecce` exposed memory stop-word and ingestion status regressions; schema-version assertions were corrected in follow-up commits `b506388` and `9622a02`; all five CI workflows subsequently passed on `13d42b0`.
+- 2026-12-28 — Added the first end-to-end autonomous-research search slice: configurable Brave Search API adapter, bounded ranked/deduplicated results, authenticated query endpoint and desktop search-to-safe-page-reading flow. Requires `JARVIS_BRAVE_SEARCH_API_KEY`; new feature tests and full CI are pending.

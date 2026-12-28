@@ -911,3 +911,45 @@ def test_structured_memory_api_approval_export_rebuild_and_project_delete():
         listed = client.get("/api/v1/memory?project_id=project-alpha")
         assert listed.status_code == 200
         assert listed.json()["memories"] == []
+
+
+def test_research_search_requires_session_and_returns_ranked_sources(monkeypatch):
+    from jarvis import app as app_module
+
+    async def fake_search(query, limit, api_key):
+        assert query == "latest AI safety research"
+        assert limit == 5
+        assert api_key == "test-search-key"
+        return {
+            "query": query,
+            "provider": "brave",
+            "results": [{"rank": 1, "title": "Research", "url": "https://example.com/report", "description": "A report", "age": "1 day ago"}],
+        }
+
+    monkeypatch.setattr(app_module, "search_web", fake_search)
+    monkeypatch.setattr(app_module.settings, "brave_search_api_key", type("Key", (), {"get_secret_value": lambda self: "test-search-key"})())
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/research/search",
+            json={"query": "latest AI safety research", "limit": 5},
+        )
+        assert response.status_code == 200
+        assert response.json()["provider"] == "brave"
+        assert response.json()["results"][0]["url"] == "https://example.com/report"
+
+
+def test_research_search_reports_unconfigured_provider(monkeypatch):
+    from jarvis import app as app_module
+    from jarvis.research import ResearchProviderUnavailable
+
+    async def unavailable(*_args, **_kwargs):
+        raise ResearchProviderUnavailable("Web search is not configured.")
+
+    monkeypatch.setattr(app_module, "search_web", unavailable)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/research/search",
+            json={"query": "a topic"},
+        )
+        assert response.status_code == 503
+        assert "not configured" in response.json()["detail"]

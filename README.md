@@ -77,6 +77,7 @@ Start here:
 | Memory | Structured SQLite memory schema, provenance/confidence/sensitivity/expiry, project scope, FTS5 + rebuildable local vector index, approved ingestion endpoint, conflict/supersession history, retention cleanup, export/delete APIs and desktop export/delete controls implemented; model-based semantic embeddings and native file/integration connectors remain outstanding |
 | Agents/tools | Specialist-agent reasoning orchestration, persisted task steps, and single-use approval-gated tool execution foundation implemented |
 | Engineering foundation | Python 3.12.16, Node 26.15.1 LTS, Rust 1.101.0, .NET 10.0.405 and Windows 11 25H2+ x64 baseline pinned; secret/dependency/license/artifact scan workflow and Dependabot added. Target PC inventory, committed dependency lockfiles and GitHub branch protection still require owner/device action. |
+| Autonomous research | Authenticated Brave Search API adapter with ranked/deduplicated results and desktop search-to-safe-page-reading flow; requires `JARVIS_BRAVE_SEARCH_API_KEY`. Direct page reading retains DNS-pinned SSRF protections. |
 | Voice/desktop/browser agents | Local push-to-talk speech-to-text API using optional faster-whisper, authenticated bounded audio uploads, microphone recording UI and system-voice playback added; continuous wake-word, browser automation and Windows UI automation remain outstanding. Native backend process management is implemented for development; packaged backend distribution remains unfinished |
 
 ## Principles
@@ -97,6 +98,10 @@ Architecture-changing decisions must be recorded as an ADR under `docs/decisions
 ## License
 
 No license has been selected yet. Until a license is added, all rights are reserved by default.
+
+## Web search setup
+
+Set `JARVIS_BRAVE_SEARCH_API_KEY` in the backend environment to enable query-based public-web search. The key is read from the process environment and is not included in user settings exports or API responses. Search results are untrusted metadata; selected URLs are passed through the existing DNS-pinned HTTPS reader before page content is extracted.
 
 ## Browser research security foundation
 

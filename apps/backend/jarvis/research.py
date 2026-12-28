@@ -42,3 +42,81 @@ async def research_page(url: str) -> dict:
         "truncated": extracted["truncated"],
         "redirect_count": page["redirect_count"],
     }
+
+
+class ResearchProviderUnavailable(RuntimeError):
+    """Raised when a configured web-search provider cannot serve a query."""
+
+
+async def search_web(query: str, limit: int = 8, api_key: str | None = None) -> dict:
+    """Search the public web through Brave Search; credentials are never persisted here."""
+    cleaned = " ".join(query.split())
+    if not cleaned or len(cleaned) > 500:
+        raise ValueError("Search query must contain between 1 and 500 characters.")
+    if not 1 <= limit <= 10:
+        raise ValueError("Search result limit must be between 1 and 10.")
+    if not api_key:
+        raise ResearchProviderUnavailable(
+            "Web search is not configured. Add JARVIS_BRAVE_SEARCH_API_KEY to the backend environment."
+        )
+    import httpx
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(12.0),
+            follow_redirects=False,
+            trust_env=False,
+            headers={
+                "Accept": "application/json",
+                "X-Subscription-Token": api_key,
+                "User-Agent": "JARVISResearch/1.0",
+            },
+        ) as client:
+            response = await client.get(
+                "https://api.search.brave.com/res/v1/web/search",
+                params={
+                    "q": cleaned,
+                    "count": limit,
+                    "safesearch": "moderate",
+                    "text_decorations": "false",
+                },
+            )
+    except httpx.TimeoutException as exc:
+        raise ResearchProviderUnavailable("The web-search provider timed out.") from exc
+    except httpx.HTTPError as exc:
+        raise ResearchProviderUnavailable("The web-search provider could not be reached.") from exc
+
+    if response.status_code in {401, 403}:
+        raise ResearchProviderUnavailable("The web-search provider rejected its configured API key.")
+    if response.status_code == 429:
+        raise ResearchProviderUnavailable("The web-search provider rate limit was reached.")
+    if response.status_code >= 500:
+        raise ResearchProviderUnavailable("The web-search provider is temporarily unavailable.")
+    if response.status_code != 200:
+        raise ResearchProviderUnavailable("The web-search provider returned an unexpected response.")
+
+    try:
+        payload = response.json()
+        raw_results = payload.get("web", {}).get("results", [])
+        results = []
+        seen = set()
+        for item in raw_results:
+            url = item.get("url")
+            title = item.get("title")
+            if not isinstance(url, str) or not isinstance(title, str):
+                continue
+            if not url.startswith("https://") or url in seen:
+                continue
+            seen.add(url)
+            results.append({
+                "rank": len(results) + 1,
+                "title": title[:500],
+                "url": url[:2048],
+                "description": str(item.get("description") or "")[:2000],
+                "age": str(item.get("age") or "")[:80],
+            })
+            if len(results) >= limit:
+                break
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ResearchProviderUnavailable("The web-search provider returned invalid result data.") from exc
+    return {"query": cleaned, "provider": "brave", "results": results}

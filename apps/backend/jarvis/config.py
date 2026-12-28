@@ -5,7 +5,7 @@ from pathlib import Path
 from ipaddress import ip_address
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     min_free_gpu_mb: int = Field(default=512, ge=0, le=65536)
     max_cpu_percent: float = Field(default=95.0, ge=50.0, le=100.0)
     model_pricing_json: str = "{}"
+    brave_search_api_key: SecretStr | None = None
     max_provider_requests_per_minute: int = Field(default=60, ge=1, le=600)
     max_network_requests_per_minute: int = Field(default=120, ge=1, le=1200)
 
