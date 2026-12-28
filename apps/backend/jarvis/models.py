@@ -166,3 +166,7 @@ class BrowserURLRequest(BaseModel):
 
 class BrowserResearchRequest(BaseModel):
     url: str = Field(min_length=1, max_length=2048)
+
+
+class BrainRouteRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
