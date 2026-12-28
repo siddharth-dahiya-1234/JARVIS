@@ -208,7 +208,7 @@ def test_multi_agent_task_route_runs_and_exposes_steps(monkeypatch):
             json={"provider": "openai"},
         )
         assert started.status_code == 202
-        task = client.get(f"/api/v1/tasks/{task_id}").json()
+        task = wait_for_task_completion(client, task_id)
         assert task["status"] == "COMPLETED"
         assert task["result"]["text"] == "A verified summary."
         steps = client.get(f"/api/v1/tasks/{task_id}/steps")
