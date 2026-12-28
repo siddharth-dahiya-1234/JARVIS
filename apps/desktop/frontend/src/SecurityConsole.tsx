@@ -48,6 +48,8 @@ export default function SecurityConsole({ onSessionToken }: SecurityConsoleProps
   const [providers, setProviders] = useState<Provider[]>([]);
   const [providerKeys, setProviderKeys] = useState<Record<string, string>>({});
   const [providerBusy, setProviderBusy] = useState<string | null>(null);
+  const [providerTestBusy, setProviderTestBusy] = useState<string | null>(null);
+  const [providerTestResults, setProviderTestResults] = useState<Record<string, { success: boolean; latency_ms?: number; model?: string; error?: string }>>({});
   const [workspaceFiles, setWorkspaceFiles] = useState<WorkspaceFile[]>([]);
   const [workspaceQuery, setWorkspaceQuery] = useState("");
   const [workspaceContent, setWorkspaceContent] = useState("");
@@ -188,6 +190,31 @@ export default function SecurityConsole({ onSessionToken }: SecurityConsoleProps
     }
   }
 
+  async function testProviderConnection(providerId: string) {
+    if (!connected || providerTestBusy) return;
+    setProviderTestBusy(providerId);
+    setError("");
+    try {
+      const response = await fetch(`${API}/providers/${providerId}/test`, {
+        method: "POST",
+        headers: { "X-Jarvis-Session": token },
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Provider connection test failed.");
+      setProviderTestResults(current => ({
+        ...current,
+        [providerId]: { success: true, latency_ms: data.latency_ms, model: data.model },
+      }));
+    } catch (err) {
+      setProviderTestResults(current => ({
+        ...current,
+        [providerId]: { success: false, error: err instanceof Error ? err.message : "Connection test failed." },
+      }));
+    } finally {
+      setProviderTestBusy(null);
+    }
+  }
+
   async function updateProviderCredential(providerId: string, action: "save" | "remove") {
     if (!connected || providerBusy) return;
     const secret = (providerKeys[providerId] || "").trim();
@@ -315,13 +342,17 @@ export default function SecurityConsole({ onSessionToken }: SecurityConsoleProps
                     />
                     <button disabled={providerBusy !== null || !(providerKeys[provider.id] || "").trim()} onClick={() => void updateProviderCredential(provider.id, "save")}>{providerBusy === provider.id ? "Saving..." : "Save key"}</button>
                     {status?.configured && <button className="secondary" disabled={providerBusy !== null} onClick={() => void updateProviderCredential(provider.id, "remove")}>Remove</button>}
+                    <button className="secondary" disabled={providerTestBusy !== null} onClick={() => void testProviderConnection(provider.id)}>{providerTestBusy === provider.id ? "Testing..." : "Test connection"}</button>
                   </div>
+                  {providerTestResults[provider.id] && <small className={providerTestResults[provider.id].success ? "provider-test-success" : "provider-test-error"}>{providerTestResults[provider.id].success ? `Connected · ${providerTestResults[provider.id].model || "model"} · ${providerTestResults[provider.id].latency_ms} ms` : providerTestResults[provider.id].error}</small>}
                 </article>
               );
             })}
             <article className="provider-credential">
               <div className="provider-credential-head"><b>Ollama (local)</b><span className="tag">LOCAL PROVIDER</span></div>
               <p className="security-description">No API key is stored for Ollama. Its availability depends on your local Ollama service and downloaded model.</p>
+              <button className="task-run" disabled={providerTestBusy !== null} onClick={() => void testProviderConnection("ollama")}>{providerTestBusy === "ollama" ? "Testing..." : "Test local Ollama"}</button>
+              {providerTestResults.ollama && <small className={providerTestResults.ollama.success ? "provider-test-success" : "provider-test-error"}>{providerTestResults.ollama.success ? `Connected · ${providerTestResults.ollama.model || "model"} · ${providerTestResults.ollama.latency_ms} ms` : providerTestResults.ollama.error}</small>}
             </article>
           </div>
           <div className="security-subhead">Approval requests</div>
