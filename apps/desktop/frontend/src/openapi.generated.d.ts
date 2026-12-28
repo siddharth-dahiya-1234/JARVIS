@@ -511,11 +511,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Memories */
+        get: operations["list_memories_api_v1_memory_get"];
         put?: never;
         /** Create Memory */
         post: operations["create_memory_api_v1_memory_post"];
-        delete?: never;
+        /** Delete All Memories */
+        delete: operations["delete_all_memories_api_v1_memory_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -532,6 +534,92 @@ export interface paths {
         put?: never;
         /** Search Memory */
         post: operations["search_memory_api_v1_memory_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/ingest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ingest Memory */
+        post: operations["ingest_memory_api_v1_memory_ingest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/{memory_id}/relations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Memory Relations */
+        get: operations["list_memory_relations_api_v1_memory__memory_id__relations_get"];
+        put?: never;
+        /** Create Memory Relation */
+        post: operations["create_memory_relation_api_v1_memory__memory_id__relations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Memories */
+        get: operations["export_memories_api_v1_memory_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/source/{source_type}/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Memories For Source */
+        delete: operations["delete_memories_for_source_api_v1_memory_source__source_type___source_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/index/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rebuild Memory Indexes */
+        post: operations["rebuild_memory_indexes_api_v1_memory_index_rebuild_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -949,6 +1037,67 @@ export interface components {
              * @default 1
              */
             confidence: number;
+            /**
+             * Memory Type
+             * @default fact
+             */
+            memory_type: string;
+            /** Project Id */
+            project_id?: string | null;
+            /** Provenance */
+            provenance?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Sensitivity
+             * @default normal
+             */
+            sensitivity: string;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Supersedes Id */
+            supersedes_id?: string | null;
+        };
+        /** MemoryIngest */
+        MemoryIngest: {
+            /** Source Type */
+            source_type: string;
+            /** Source Id */
+            source_id: string;
+            /** Content */
+            content: string;
+            /**
+             * Approved
+             * @default false
+             */
+            approved: boolean;
+            /**
+             * Category
+             * @default ingested
+             */
+            category: string;
+            /** Project Id */
+            project_id?: string | null;
+            /**
+             * Sensitivity
+             * @default normal
+             */
+            sensitivity: string;
+            /** Provenance */
+            provenance?: {
+                [key: string]: unknown;
+            };
+        };
+        /** MemoryRelationCreate */
+        MemoryRelationCreate: {
+            /** Target Memory Id */
+            target_memory_id: string;
+            /** Relation Type */
+            relation_type: string;
+            /** Provenance */
+            provenance?: {
+                [key: string]: unknown;
+            };
         };
         /** MemorySearch */
         MemorySearch: {
@@ -959,6 +1108,8 @@ export interface components {
              * @default 20
              */
             limit: number;
+            /** Project Id */
+            project_id?: string | null;
         };
         /** MemoryUpdate */
         MemoryUpdate: {
@@ -966,6 +1117,16 @@ export interface components {
             category: string;
             /** Content */
             content: string;
+            /** Provenance */
+            provenance?: {
+                [key: string]: unknown;
+            } | null;
+            /** Confidence */
+            confidence?: number | null;
+            /** Sensitivity */
+            sensitivity?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
         };
         /** ServiceHealth */
         ServiceHealth: {
@@ -1996,6 +2157,39 @@ export interface operations {
             };
         };
     };
+    list_memories_api_v1_memory_get: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+                limit?: number;
+                include_history?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_memory_api_v1_memory_post: {
         parameters: {
             query?: never;
@@ -2011,6 +2205,37 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_all_memories_api_v1_memory_delete: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2058,6 +2283,188 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingest_memory_api_v1_memory_ingest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemoryIngest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_memory_relations_api_v1_memory__memory_id__relations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_memory_relation_api_v1_memory__memory_id__relations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemoryRelationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_memories_api_v1_memory_export_get: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_memories_for_source_api_v1_memory_source__source_type___source_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_type: string;
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rebuild_memory_indexes_api_v1_memory_index_rebuild_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
