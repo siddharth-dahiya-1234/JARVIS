@@ -27,13 +27,13 @@ type Conversation = { id: string; title: string; created_at: string; updated_at:
 type ChatHistoryMessage = { role: string; content: string; created_at?: string };
 
 const systems = [
-  ["AI Brain", BrainCircuit], ["Memory", Database], ["Agents", Bot],
-  ["Voice", Headphones], ["Vision", Sparkles], ["Windows Control", Monitor],
-  ["Browser", Network], ["Files", FolderSearch], ["Coding", Layers3],
-  ["Productivity", Workflow], ["Communication", Radio], ["Media", Headphones],
-  ["Live Information", Activity], ["Smart Home", Zap], ["Proactive AI", Gauge],
-  ["System Admin", Cpu], ["Security", ShieldCheck], ["Automation", Workflow],
-  ["Research", FolderSearch], ["Documents", Database], ["JARVIS Core", Bot],
+  ["AI Brain", BrainCircuit, "central_ai_brain"], ["Memory", Database, "memory"], ["Agents", Bot, "multi_agent"],
+  ["Voice", Headphones, "voice"], ["Vision", Sparkles, "vision"], ["Windows Control", Monitor, "desktop_automation"],
+  ["Browser", Network, "browser"], ["Files", FolderSearch, "files_storage"], ["Coding", Layers3, "coding_intelligence"],
+  ["Productivity", Workflow, "productivity"], ["Communication", Radio, "communication"], ["Media", Headphones, "entertainment"],
+  ["Live Information", Activity, "live_information"], ["Smart Home", Zap, "smart_home"], ["Proactive AI", Gauge, "proactive_intelligence"],
+  ["System Admin", Cpu, "system_administration"], ["Security", ShieldCheck, "security_permissions"], ["Automation", Workflow, "workflow_automation"],
+  ["Research", FolderSearch, "browser_research"], ["Documents", Database, "documents"], ["JARVIS Core", Bot, "desktop_interface"],
 ] as const;
 
 function App() {
@@ -470,7 +470,15 @@ function App() {
         </section>
 
         <div className="section-head"><div><div className="eyebrow">CAPABILITY MATRIX</div><h3>21 intelligence systems</h3></div><span className="muted">Full product scope</span></div>
-        <section className="systems" id="capabilities">{systems.map(([name, Icon], index) => <div className="system" key={name}><div className="system-icon"><Icon size={18}/></div><div><b>{name}</b><small>{index < 3 ? "Foundation" : "Planned module"}</small></div><span className="state-dot"/></div>)}</section>
+        <section className="systems" id="capabilities">{systems.map(([name, Icon, serviceId]) => {
+          const service = health?.services.find(item => item.service_id === serviceId);
+          const state = service?.state || "UNKNOWN";
+          return <div className="system" key={name} title={service?.message || "Waiting for service health report."}>
+            <div className="system-icon"><Icon size={18}/></div>
+            <div><b>{name}</b><small>{state.replaceAll("_", " ")}</small></div>
+            <span className={`state-dot ${state.toLowerCase()}`} aria-label={`${name}: ${state}`}/>
+          </div>;
+        })}</section>
 
         <div className="columns" id="diagnostics">
           <section className="panel" id="tasks"><div className="panel-head"><div><div className="eyebrow">TASK INBOX</div><h3>Saved tasks</h3></div><span className="muted">{tasks.length} stored</span></div>{tasks.length ? tasks.slice(0, 6).map(task => (
