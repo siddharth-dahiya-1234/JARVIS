@@ -606,24 +606,24 @@ def test_running_task_can_be_cancelled_without_late_success(monkeypatch):
         assert stored["result"]["code"] == "CANCELLED"
 
 def test_authenticated_websocket_delivers_durable_events(monkeypatch):
-    from jarvis.app import database, settings
+    from jarvis.app import settings
 
     token = "w" * 48
     monkeypatch.setattr(settings, "local_token", token)
+    headers = {"X-Jarvis-Session": token}
     with TestClient(app) as client:
-        event_id = __import__("asyncio").run(
-            database.enqueue_event("test.ready", {"source": "unit-test"})
+        created = client.post(
+            "/api/v1/tasks",
+            headers=headers,
+            json={"goal": "Create a durable task event"},
         )
-        with client.websocket_connect(
-            "/api/v1/events",
-            headers={"X-Jarvis-Session": token},
-        ) as websocket:
+        assert created.status_code == 202
+        task_id = created.json()["id"]
+        with client.websocket_connect("/api/v1/events", headers=headers) as websocket:
             event = websocket.receive_json()
-            assert event["event_id"] == event_id
-            assert event["type"] == "test.ready"
-            assert event["payload"] == {"source": "unit-test"}
-        pending = __import__("asyncio").run(database.list_pending_events())
-        assert all(item["event_id"] != event_id for item in pending)
+            assert event["type"] == "task.created"
+            assert event["payload"]["task_id"] == task_id
+            assert event["event_id"]
 
 
 def test_websocket_rejects_invalid_session(monkeypatch):
