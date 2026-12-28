@@ -245,7 +245,7 @@ export default function SecurityConsole() {
   }
 
   return (
-    <section className="panel security-panel">
+    <section id="security-console" className="panel security-panel">
       <div className="panel-head">
         <div><div className="eyebrow">SECURITY & GOVERNANCE</div><h3>Approval centre & audit trail</h3></div>
         <span className={connected ? "tag ready" : "tag"}>{connected ? "SESSION ACTIVE" : "LOCKED"}</span>
