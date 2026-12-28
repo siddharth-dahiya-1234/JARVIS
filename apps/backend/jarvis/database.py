@@ -768,7 +768,10 @@ class Database:
         terms = set(re.findall(r"[a-z0-9]{3,}", content.casefold()))
         conflicts = []
         for item in candidates:
-            if item["category"] != category or item["content"].casefold() == content.casefold():
+            if item["category"] != category:
+                continue
+            if item["content"].casefold() == content.casefold():
+                conflicts.append({**item, "reason": "exact duplicate; keep the existing record or explicitly supersede it"})
                 continue
             other = set(re.findall(r"[a-z0-9]{3,}", item["content"].casefold()))
             overlap = len(terms & other) / max(1, len(terms | other))
@@ -812,10 +815,11 @@ class Database:
         memories = await self.list_memories(
             project_id=project_id, include_expired=True, limit=500, include_history=True
         )
-        relations = []
+        relation_map = {}
         for item in memories:
-            relations.extend(await self.get_memory_relations(item["id"]))
-        return {"schema_version": 1, "memories": memories, "relations": relations}
+            for relation in await self.get_memory_relations(item["id"]):
+                relation_map[relation["id"]] = relation
+        return {"schema_version": 1, "memories": memories, "relations": list(relation_map.values())}
 
     async def delete_memories_by_source(self, source_type: str, source_id: str) -> int:
         async with self.connection.execute(

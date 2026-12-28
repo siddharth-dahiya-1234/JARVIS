@@ -291,3 +291,18 @@ async def test_deleting_source_conversation_deletes_derived_memory_and_indexes(t
             assert await cursor.fetchone() is None
     finally:
         await database.close()
+
+
+@pytest.mark.asyncio
+async def test_memory_conflict_detection_identifies_exact_duplicates(tmp_path):
+    database = Database(tmp_path / "memory-deduplicate.sqlite3")
+    await database.connect()
+    try:
+        await database.create_memory("preference", "Prefers concise technical answers", "user", 1.0)
+        conflicts = await database.detect_memory_conflicts(
+            "preference", "Prefers concise technical answers"
+        )
+        assert conflicts
+        assert "exact duplicate" in conflicts[0]["reason"]
+    finally:
+        await database.close()

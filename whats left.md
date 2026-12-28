@@ -13,7 +13,7 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 ## Current checkpoint
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Latest PR head before this long-term memory implementation: `12d832ed993192718c06e0986448259da5bfbade`.
+- Latest PR head before the long-term memory implementation and retention fix: `5cc4a83bced9c45dc6b55159b3a45ba34c6be126`.
 - On that head, Backend CI passed (run `52271618860`) and Desktop Frontend CI passed, including keyboard navigation and axe-core WCAG A/AA checks (run `52271618734`).
 - Native Desktop CI is still running (run `52271618726`). Security/Supply Chain run `52271618730`: secret/artifact scan passed; Windows Python/npm audit and Linux RustSec/license audit are still running.
 - Three committed lockfiles exist: `apps/backend/uv.lock`, `apps/desktop/frontend/package-lock.json` and `apps/desktop/src-tauri/Cargo.lock`. Python lock resolution is scoped to the supported Windows platform.
