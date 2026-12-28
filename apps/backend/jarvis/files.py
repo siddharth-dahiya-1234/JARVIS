@@ -16,7 +16,7 @@ class WorkspaceFileService:
     def _resolve(self, relative_path: str) -> Path:
         # Treat both slash styles as separators so Windows paths cannot smuggle
         # traversal components through a backend running on another platform.
-        normalized = relative_path.replace("\\\\", "/")
+        normalized = relative_path.replace("\\", "/")
         requested = Path(normalized)
         if requested.is_absolute() or requested.drive or any(
             part in {"", ".", ".."} for part in requested.parts
