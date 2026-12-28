@@ -1233,6 +1233,13 @@ async def delete_reminder(reminder_id: str, request: Request):
     return {"deleted": True, "reminder_id": reminder_id}
 
 
+@app.post("/api/v1/reminders/due/claim")
+async def claim_due_reminders(request: Request):
+    _require_local_session(request)
+    now_utc = datetime.now(UTC).isoformat()
+    reminders = await database.claim_due_reminders(now_utc, limit=50)
+    return {"reminders": reminders, "claimed_at": now_utc}
+
 @app.get("/api/v1/tasks")
 async def list_tasks(request: Request):
     _require_local_session(request)
