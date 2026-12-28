@@ -56,7 +56,7 @@ def test_orchestrator_rejects_invalid_plan():
 @pytest.mark.asyncio
 async def test_orchestrator_rejects_unknown_agent_before_execution(tmp_path):
     class UnknownAgentRouter:
-        async def complete(self, provider, messages, model=None):
+        async def complete_resilient(self, provider, messages, model=None):
             return {
                 "provider": provider,
                 "model": "test",
