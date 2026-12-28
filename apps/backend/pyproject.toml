@@ -24,7 +24,6 @@ dependencies = [
 [project.optional-dependencies]
 ai = ["openai>=1.60,<3", "openai-agents>=0.0.7"]
 voice = ["openwakeword>=0.6", "faster-whisper>=1.1"]
-pdf = ["pypdf>=5.1,<7"]
 dev = ["pytest>=8.3", "pytest-asyncio>=0.25", "httpx>=0.28", "ruff>=0.9", "mypy>=1.14", "trustme>=1.2,<2"]
 
 [tool.hatch.build.targets.wheel]
