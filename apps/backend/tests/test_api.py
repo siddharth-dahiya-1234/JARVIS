@@ -700,7 +700,7 @@ def test_versioned_api_manifest_exposes_tool_contract_versions():
         manifest = response.json()
         assert manifest["api_contract_version"] == "1.1.0"
         assert manifest["event_protocol_version"] == "1.0.0"
-        assert manifest["database_schema_version"] == 4
+        assert manifest["database_schema_version"] == 5
         assert manifest["tools"]
         assert all(tool["contract_version"] == "1.0.0" for tool in manifest["tools"])
 
