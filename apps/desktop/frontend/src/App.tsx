@@ -29,7 +29,8 @@ function App() {
   const [chatText, setChatText] = useState("");
   const [chatReply, setChatReply] = useState("");
   const [chatProvider, setChatProvider] = useState("openai");
-  const [chatBusy, setChatBusy] = useState(false);\n  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [chatBusy, setChatBusy] = useState(false);
+  const [conversationId, setConversationId] = useState<string | null>(null);
 
   async function refresh() {
     try {
@@ -66,7 +67,8 @@ function App() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Model request failed.");
-      setConversationId(data.conversation_id);\n      setChatReply(data.text);
+      setConversationId(data.conversation_id);
+      setChatReply(data.text);
       setChatText("");
     } catch (err) {
       setChatReply(err instanceof Error ? err.message : "Chat request failed.");
