@@ -1,4 +1,4 @@
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 
 class FileScopeError(PermissionError):
@@ -18,8 +18,13 @@ class WorkspaceFileService:
         # traversal components through a backend running on another platform.
         normalized = relative_path.replace("\\", "/")
         requested = Path(normalized)
-        if requested.is_absolute() or requested.drive or any(
-            part in {"", ".", ".."} for part in requested.parts
+        windows_requested = PureWindowsPath(relative_path)
+        if (
+            requested.is_absolute()
+            or requested.drive
+            or windows_requested.is_absolute()
+            or windows_requested.drive
+            or any(part in {"", ".", ".."} for part in requested.parts)
         ):
             raise FileScopeError("Path must be a relative path inside the JARVIS workspace.")
 
