@@ -119,6 +119,7 @@ export interface Reminder {
   timezone: string;
   completed_at: string | null;
   notified_at: string | null;
+  recurrence: "none" | "daily" | "weekdays" | "weekly" | "monthly";
   created_at: string;
   updated_at: string;
 }
