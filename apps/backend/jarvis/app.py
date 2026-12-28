@@ -154,13 +154,25 @@ async def root():
 
 @app.post("/api/v1/chat", response_model=ChatResponse)
 async def chat(payload: ChatRequest):
+    conversation_id = payload.conversation_id
+    if conversation_id is None:
+        conversation_id = await database.create_conversation()
+    elif not await database.conversation_exists(conversation_id):
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+
+    for message in payload.messages:
+        await database.add_message(conversation_id, message.role, message.content)
+
+    history = await database.get_messages(conversation_id)
+    model_messages = [{"role": item["role"], "content": item["content"]} for item in history]
     try:
         result = await model_router.complete(
             payload.provider,
-            [message.model_dump() for message in payload.messages],
+            model_messages,
             payload.model,
         )
-        return ChatResponse(**result)
+        await database.add_message(conversation_id, "assistant", result["text"])
+        return ChatResponse(conversation_id=conversation_id, **result)
     except ModelUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
