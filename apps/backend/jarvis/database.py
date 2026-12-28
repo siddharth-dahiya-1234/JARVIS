@@ -239,24 +239,34 @@ class Database:
         return result
 
     async def claim_task(self, task_id: str) -> bool:
-        """Atomically claim queued or failed work so concurrent requests cannot double-run it."""
+        """Atomically claim only queued or retryable failed work."""
         cursor = await self.connection.execute(
             "UPDATE tasks SET status = 'RUNNING', result_json = NULL, "
             "updated_at = CURRENT_TIMESTAMP "
-            "WHERE id = ? AND status NOT IN ('RUNNING', 'COMPLETED')",
+            "WHERE id = ? AND status IN ('QUEUED', 'FAILED')",
             (task_id,),
         )
         await self.connection.commit()
         return cursor.rowcount == 1
 
     async def update_task(self, task_id: str, status: str, result: dict | None = None) -> bool:
+        """Apply a compare-and-set task transition; stale workers cannot overwrite terminal state."""
+        if status == "RUNNING":
+            allowed_previous = ("QUEUED", "FAILED")
+        elif status in {"COMPLETED", "FAILED"}:
+            allowed_previous = ("RUNNING",)
+        else:
+            raise ValueError("Unsupported task status transition.")
+
+        placeholders = ", ".join("?" for _ in allowed_previous)
         result_json = json.dumps(result) if result is not None else None
         cursor = await self.connection.execute(
-            "UPDATE tasks SET status = ?, result_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-            (status, result_json, task_id),
+            "UPDATE tasks SET status = ?, result_json = ?, updated_at = CURRENT_TIMESTAMP "
+            f"WHERE id = ? AND status IN ({placeholders})",
+            (status, result_json, task_id, *allowed_previous),
         )
         await self.connection.commit()
-        return cursor.rowcount > 0
+        return cursor.rowcount == 1
 
     async def replace_task_steps(self, task_id: str, steps: list[dict]) -> list[dict]:
         await self.connection.execute("DELETE FROM task_steps WHERE task_id = ?", (task_id,))
