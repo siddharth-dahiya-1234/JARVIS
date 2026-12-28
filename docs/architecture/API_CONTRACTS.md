@@ -91,3 +91,21 @@ The backend validates the schema and authorization before dispatch. A tool canno
 ```
 
 Payloads must be redacted and sized. Durable events are committed to the outbox before UI publication.
+
+## Implemented routes (initial vertical slice)
+
+- `GET /api/v1/health`
+- `GET /api/v1/services`
+- `GET /api/v1/providers`
+- `PUT/DELETE /api/v1/providers/{provider_id}/credential` (requires local session token)
+- `POST /api/v1/chat` (provider-backed, persistent conversation history)
+- `GET/POST /api/v1/tasks`
+- `GET /api/v1/tasks/{task_id}`
+- `GET /api/v1/agents`
+- `GET /api/v1/tools`
+- `POST /api/v1/tools/{tool_id}/execute`
+- `POST /api/v1/memory`
+- `POST /api/v1/memory/search`
+- `DELETE /api/v1/memory/{memory_id}`
+
+The current built-in tool catalog contains a safe UTC-time tool. The agent catalogue defines specialist roles but does not yet provide full autonomous agent execution. Tasks are persisted but not yet run by a background worker.
