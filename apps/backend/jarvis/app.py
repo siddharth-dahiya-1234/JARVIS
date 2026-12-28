@@ -12,9 +12,9 @@ from .llm import ModelRouter, ModelUnavailable
 from .models import (
     ChatRequest,
     ChatResponse,
+    HealthResponse,
     MemoryCreate,
     MemorySearch,
-    HealthResponse,
     ServiceHealth,
     ServiceState,
     TaskCreate,
