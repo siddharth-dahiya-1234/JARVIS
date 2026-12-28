@@ -201,13 +201,17 @@ class WorkspaceFileService:
             raise FileNotFoundError("Document not found.")
         suffix = path.suffix.lower()
         supported_text = {".txt", ".md", ".rst", ".csv", ".json", ".yaml", ".yml", ".xml"}
-        if suffix not in supported_text | {".docx"}:
-            raise ValueError("Supported document formats are TXT, Markdown, CSV, JSON, YAML, XML and DOCX.")
+        if suffix not in supported_text | {".docx", ".pdf"}:
+            raise ValueError("Supported document formats are TXT, Markdown, CSV, JSON, YAML, XML, DOCX and PDF.")
         with path.open("rb") as source:
             payload = source.read(5_000_001)
         if len(payload) > 5_000_000:
             raise ValueError("Document exceeds the 5 MB extraction limit.")
-        if suffix == ".docx":
+        page_count = None
+        if suffix == ".pdf":
+            extracted, page_count = self._extract_pdf(payload)
+            document_format = "pdf"
+        elif suffix == ".docx":
             try:
                 with zipfile.ZipFile(io.BytesIO(payload)) as archive:
                     entries = archive.infolist()
@@ -239,11 +243,44 @@ class WorkspaceFileService:
         return {
             "path": relative_path,
             "format": document_format,
+            "page_count": page_count,
             "text": extracted[:max_characters],
             "character_count": len(extracted),
             "truncated": len(extracted) > max_characters,
             "read_only": True,
         }
+
+
+    @staticmethod
+    def _extract_pdf(payload: bytes) -> tuple[str, int]:
+        """Extract bounded PDF text without executing embedded content."""
+        if not payload.startswith(b"%PDF-"):
+            raise ValueError("PDF file does not have a valid PDF header.")
+        try:
+            from pypdf import PdfReader
+        except ImportError as exc:
+            raise RuntimeError("PDF support is unavailable; install the backend PDF dependency.") from exc
+        try:
+            reader = PdfReader(io.BytesIO(payload), strict=True)
+            if reader.is_encrypted:
+                raise ValueError("Encrypted PDFs are not supported; provide an unlocked copy.")
+            page_count = len(reader.pages)
+            if page_count > 250:
+                raise ValueError("PDF exceeds the 250-page extraction limit.")
+            extracted_pages = []
+            total_characters = 0
+            for index, page in enumerate(reader.pages):
+                page_text = page.extract_text(extraction_mode="plain") or ""
+                total_characters += len(page_text)
+                if total_characters > 2_000_000:
+                    raise ValueError("PDF extracted text exceeds the 2 MB character limit.")
+                if page_text.strip():
+                    extracted_pages.append(f"[Page {index + 1}]\\n{page_text.strip()}")
+            return "\\n\\n".join(extracted_pages), page_count
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise ValueError("PDF is malformed or its text could not be extracted safely.") from exc
 
     def analyze_csv(self, relative_path: str, max_rows: int = 10000) -> dict:
         """Analyze a bounded CSV without executing formulas or modifying the source."""
