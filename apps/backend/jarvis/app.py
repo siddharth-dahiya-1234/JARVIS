@@ -560,7 +560,7 @@ async def stream_events(websocket: WebSocket):
                 client_message = await asyncio.wait_for(websocket.receive_text(), timeout=0.5)
                 if client_message == "ping":
                     await websocket.send_json({"type": "connection.pong"})
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 pass
             events = await database.list_pending_events(limit=100)
             for event in events:
@@ -875,7 +875,7 @@ async def chat(payload: ChatRequest, request: Request):
         *[{"role": item["role"], "content": item["content"]} for item in history],
     ]
     try:
-        result = await _complete_with_budget(
+        result = await model_router.complete(
             payload.provider,
             model_messages,
             payload.model,
