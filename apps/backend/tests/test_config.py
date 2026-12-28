@@ -1,0 +1,30 @@
+import pytest
+from pydantic import ValidationError
+
+from jarvis.config import Settings
+
+
+def test_configuration_defaults_are_safe_and_bounded():
+    settings = Settings(_env_file=None)
+    assert settings.host == "127.0.0.1"
+    assert settings.task_concurrency == 8
+    assert settings.provider_concurrency == 4
+    assert settings.network_concurrency == 4
+    assert settings.cpu_worker_concurrency == 2
+    assert settings.max_active_tasks == 100
+
+
+@pytest.mark.parametrize("host", ["0.0.0.0", "::", "192.168.1.10"])
+def test_configuration_rejects_non_loopback_api_hosts(host):
+    with pytest.raises(ValidationError, match="loopback"):
+        Settings(_env_file=None, host=host)
+
+
+def test_configuration_rejects_short_local_session_tokens():
+    with pytest.raises(ValidationError, match="at least 32"):
+        Settings(_env_file=None, local_token="too-short")
+
+
+def test_configuration_rejects_invalid_resource_budgets():
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, provider_concurrency=0)
