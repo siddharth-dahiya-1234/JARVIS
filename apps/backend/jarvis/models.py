@@ -90,6 +90,11 @@ class MemorySearch(BaseModel):
     limit: int = Field(default=20, ge=1, le=100)
 
 
+class TaskRun(BaseModel):
+    provider: str = Field(default="openai", pattern="^(openai|anthropic|google|ollama)$")
+    model: str | None = Field(default=None, max_length=120)
+
+
 class ToolExecute(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
 
