@@ -138,3 +138,27 @@ def test_workspace_content_search_is_authenticated_and_returns_only_snippets(mon
         assert body["matches"][0]["line"] == 2
         assert "local transcription" in body["matches"][0]["snippet"]
         assert "content" not in body["matches"][0]
+
+
+def test_database_backup_endpoint_requires_session_and_verifies_file(monkeypatch, tmp_path):
+    import sqlite3
+
+    monkeypatch.setattr(settings, "local_token", SESSION)
+    monkeypatch.setattr(settings, "env", "production")
+    monkeypatch.setattr(settings, "data_dir", tmp_path / "data")
+    with TestClient(app) as client:
+        denied = client.post("/api/v1/maintenance/backup")
+        assert denied.status_code == 401
+
+        response = client.post(
+            "/api/v1/maintenance/backup",
+            headers={"X-Jarvis-Session": SESSION},
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["created"] is True
+        assert body["integrity"] == "ok"
+        backup_path = settings.data_dir / "Backups" / body["filename"]
+        assert backup_path.is_file()
+        with sqlite3.connect(backup_path) as backup:
+            assert backup.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
