@@ -39,3 +39,6 @@ target-version = "py314"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 ignore = ["E501", "I001"]
+
+[dependency-groups]
+audit = ["pip-audit==2.9.0", "pip-licenses==5.0.0"]
