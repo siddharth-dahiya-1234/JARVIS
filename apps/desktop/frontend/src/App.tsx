@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import SecurityConsole from "./SecurityConsole";
+import MemoryManager from "./MemoryManager";
 import {
   Activity, Bot, BrainCircuit, Cpu, Database, FolderSearch, Gauge,
   Headphones, Layers3, Monitor, Network, Radio, ShieldCheck,
@@ -266,6 +267,7 @@ function App() {
         </div>
 
         <SecurityConsole />
+        <MemoryManager />
 
         <section className="panel chat-panel">
           <div className="panel-head">
