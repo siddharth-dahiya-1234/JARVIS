@@ -874,6 +874,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/files/analyze-csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Analyze Workspace Csv */
+        post: operations["analyze_workspace_csv_api_v1_files_analyze_csv_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files/search": {
         parameters: {
             query?: never;
@@ -960,6 +977,16 @@ export interface components {
         BrowserURLRequest: {
             /** Url */
             url: string;
+        };
+        /** CSVAnalysisRequest */
+        CSVAnalysisRequest: {
+            /** Path */
+            path: string;
+            /**
+             * Max Rows
+             * @default 5000
+             */
+            max_rows: number;
         };
         /** ChatMessage */
         ChatMessage: {
@@ -2967,6 +2994,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    analyze_workspace_csv_api_v1_files_analyze_csv_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CSVAnalysisRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
