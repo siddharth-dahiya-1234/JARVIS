@@ -704,3 +704,50 @@ def test_versioned_api_manifest_exposes_tool_contract_versions():
         assert manifest["tools"]
         assert all(tool["contract_version"] == "1.0.0" for tool in manifest["tools"])
 
+def test_safe_settings_can_be_updated_exported_and_imported(monkeypatch):
+    from jarvis.app import settings
+
+    token = "s" * 48
+    monkeypatch.setattr(settings, "local_token", token)
+    headers = {"X-Jarvis-Session": token}
+    with TestClient(app) as client:
+        initial = client.get("/api/v1/settings", headers=headers)
+        assert initial.status_code == 200
+        original = initial.json()
+        changed = client.patch(
+            "/api/v1/settings",
+            headers=headers,
+            json={"max_active_tasks": 7, "log_level": "WARNING"},
+        )
+        assert changed.status_code == 200
+        assert changed.json()["max_active_tasks"] == 7
+        assert changed.json()["log_level"] == "WARNING"
+
+        exported = client.get("/api/v1/settings/export", headers=headers)
+        assert exported.status_code == 200
+        bundle = exported.json()
+        assert bundle["schema_version"] == 1
+        assert bundle["secrets_included"] is False
+        assert "local_token" not in bundle["config"]
+
+        imported = client.post(
+            "/api/v1/settings/import",
+            headers=headers,
+            json={"schema_version": 1, "config": original},
+        )
+        assert imported.status_code == 200
+        assert imported.json()["config"] == original
+
+        invalid = client.patch(
+            "/api/v1/settings",
+            headers=headers,
+            json={"max_active_tasks": 0},
+        )
+        assert invalid.status_code == 422
+        unsupported = client.post(
+            "/api/v1/settings/import",
+            headers=headers,
+            json={"schema_version": 2, "config": original},
+        )
+        assert unsupported.status_code == 422
+
