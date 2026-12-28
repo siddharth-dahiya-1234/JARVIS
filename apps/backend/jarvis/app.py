@@ -1253,7 +1253,7 @@ async def stream_chat(payload: ChatRequest, request: Request):
         except ValueError as exc:
             rejected_action_claim = "unverified external-action" in str(exc)
             message = (
-                "Unverified external-action completion claim rejected; no turn was saved."
+                "Rejected unverified external-action completion claim; no turn was saved."
                 if rejected_action_claim
                 else "Model output failed validation; no turn was saved."
             )
