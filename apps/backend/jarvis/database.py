@@ -117,6 +117,30 @@ class Database:
             raise RuntimeError("Database is not connected")
         return self._connection
 
+    async def record_audit_event(
+        self,
+        actor: str,
+        action: str,
+        resource: str,
+        decision: str,
+        correlation_id: str | None = None,
+    ) -> None:
+        await self.connection.execute(
+            "INSERT INTO audit_events(id, actor, action, resource, decision, correlation_id) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (str(uuid4()), actor, action, resource, decision, correlation_id),
+        )
+        await self.connection.commit()
+
+    async def list_audit_events(self, limit: int = 100) -> list[dict]:
+        async with self.connection.execute(
+            "SELECT id, actor, action, resource, decision, correlation_id, created_at "
+            "FROM audit_events ORDER BY created_at DESC, rowid DESC LIMIT ?",
+            (limit,),
+        ) as cursor:
+            rows = await cursor.fetchall()
+        return [dict(row) for row in rows]
+
     async def create_task(self, goal: str, priority: int) -> dict:
         task_id = str(uuid4())
         async with self.connection.execute(
