@@ -110,16 +110,12 @@ The authenticated browser research endpoints validate public HTTPS destinations,
 
 ## PDF extraction status
 
-The Documents Workbench discovers PDF files and the backend contains bounded, page-aware extraction logic. The current dependency manifest does not yet include `pypdf`, so actual extraction returns HTTP 503 until the dependency is restored and the Windows-only committed lockfile is regenerated. OCR, scanned PDFs, and layout/table extraction remain future work.
+The Documents Workbench discovers PDF files and the backend contains bounded, page-aware extraction logic. Install the optional parser with `uv sync --project apps/backend --extra pdf`. Extraction is read-only and bounded; encrypted, malformed, oversized and over-page-limit files are rejected. OCR, scanned PDFs and layout/table extraction remain future work. OCR, scanned PDFs, and layout/table extraction remain future work.
 
 ## Local reminders
 
 JARVIS stores reminders in its local SQLite database. The authenticated `/api/v1/reminders` endpoints support creating, listing, updating/completing, and deleting reminders. Due times are stored in UTC with the selected IANA time-zone identifier retained for display. This release does not yet run a Windows notification scheduler or sync to Google/Outlook calendars.
 
-
-## PDF extraction status
-
-The Documents Workbench discovers PDF files and the backend contains bounded, page-aware extraction logic. The current dependency manifest does not include `pypdf`, so actual extraction returns HTTP 503 until that dependency is restored and the Windows-only committed lockfile is regenerated. The backend bundles IANA timezone data with `tzdata`, so reminder validation does not depend on the host Windows timezone database. OCR, scanned PDFs, and layout/table extraction remain future work.
 
 ## Local reminders
 
