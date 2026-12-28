@@ -35,7 +35,7 @@ Until that inventory and representative benchmarks exist, hardware tiers are **p
 
 ## Official release references
 
-- [Python 3.12 release history](https://www.python.org/doc/versions/)
+- [Python Windows releases](https://www.python.org/doc/versions/)
 - [Node.js release schedule](https://nodejs.org/en/about/previous-releases)
 - [Rust release notes](https://doc.rust-lang.org/releases.html)
 - [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy)
