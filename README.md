@@ -4,7 +4,7 @@
 
 JARVIS is a planned Windows desktop assistant combining natural voice interaction, AI reasoning, persistent memory, specialist agents, browser and desktop automation, multimodal understanding, productivity, communication, media, research, system diagnostics, smart-home integrations, and user-defined workflows.
 
-> This repository is currently in the architecture and foundation stage. The presence of a capability in the roadmap does not mean it is implemented yet.
+> This repository is in active implementation. The presence of a capability in the roadmap does not mean it is implemented yet; see the status table and feature acceptance register for verified scope.
 
 ## Product scope
 
@@ -63,13 +63,13 @@ Start here:
 |---|---|
 | Product scope | Defined |
 | Architecture baseline | Documented |
-| Security model | Default-deny tool policies, single-use approvals, redacted audit trail, authenticated approval/audit API, and desktop approval console implemented; Windows Credential Manager bridge added with native compile CI; broader permission adapters still pending |
+| Security model | Default-deny tool policies, single-use approvals, redacted audit trail, authenticated approval/audit API, provider-key management UI and desktop approval console implemented; Windows Credential Manager bridge added and awaiting native CI verification; broader permission adapters still pending |
 | Service contracts | To be implemented in Phase 1–2 |
-| Application code | Desktop/backend vertical slice plus background task and multi-agent orchestration layers committed |
-| Windows frontend build | Production frontend build verified by CI; task orchestration and expandable specialist-step details added |
+| Application code | Desktop/backend vertical slice, saved/resumable/deletable conversations, editable/deletable local memories, provider credential controls, background task execution and multi-agent reasoning committed |
+| Windows frontend build | Production frontend build verified by CI; task orchestration, specialist-step details, conversation manager and memory manager added |
 | Backend lint/tests | Backend lint and all tests passing in CI, including orchestration and approval-security coverage and desktop approval/audit console |
 | Model providers | OpenAI, Anthropic, Gemini and Ollama adapters implemented; credentials remain user-supplied |
-| Memory | Local SQLite storage, FTS search and deletion endpoints implemented |
+| Memory | Local SQLite storage, full-text search, create/edit/delete API and desktop memory manager implemented |
 | Agents/tools | Specialist-agent reasoning orchestration, persisted task steps, and single-use approval-gated tool execution foundation implemented |
 | Voice/desktop/browser agents | Planned; not yet implemented |
 
