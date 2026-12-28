@@ -11,6 +11,8 @@ const API = "http://127.0.0.1:8765/api/v1";
 type Health = { status: string; version: string; services: { service_id: string; state: string; message: string }[] };
 type Provider = { provider_id: string; display_name: string; configured: boolean; state: string };
 type TaskStep = { id: string; sequence: number; agent_id: string; instruction: string; status: string; result_text?: string | null };
+type Conversation = { id: string; title: string; created_at: string; updated_at: string };
+type ChatHistoryMessage = { role: string; content: string; created_at?: string };
 
 const systems = [
   ["AI Brain", BrainCircuit], ["Memory", Database], ["Agents", Bot],
@@ -36,16 +38,21 @@ function App() {
   const [chatProvider, setChatProvider] = useState("openai");
   const [chatBusy, setChatBusy] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [chatHistory, setChatHistory] = useState<ChatHistoryMessage[]>([]);
+  const [conversationBusy, setConversationBusy] = useState(false);
 
   async function refresh() {
     try {
-      const [h, p, t] = await Promise.all([
-        fetch(`${API}/health`), fetch(`${API}/providers`), fetch(`${API}/tasks`)
+      const [h, p, t, c] = await Promise.all([
+        fetch(`${API}/health`), fetch(`${API}/providers`),
+        fetch(`${API}/tasks`), fetch(`${API}/conversations`)
       ]);
-      if (!h.ok || !p.ok || !t.ok) throw new Error("Backend returned an error");
+      if (!h.ok || !p.ok || !t.ok || !c.ok) throw new Error("Backend returned an error");
       setHealth(await h.json());
       setProviders((await p.json()).providers);
       setTasks((await t.json()).tasks);
+      setConversations((await c.json()).conversations);
       setError("");
     } catch {
       setHealth(null);
@@ -75,11 +82,39 @@ function App() {
       setConversationId(data.conversation_id);
       setChatReply(data.text);
       setChatText("");
+      const historyResponse = await fetch(`${API}/conversations/${data.conversation_id}/messages`);
+      if (historyResponse.ok) setChatHistory((await historyResponse.json()).messages);
+      const conversationResponse = await fetch(`${API}/conversations`);
+      if (conversationResponse.ok) setConversations((await conversationResponse.json()).conversations);
     } catch (err) {
       setChatReply(err instanceof Error ? err.message : "Chat request failed.");
     } finally {
       setChatBusy(false);
     }
+  }
+
+  async function openConversation(id: string) {
+    setConversationBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/conversations/${id}/messages`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not load conversation.");
+      setConversationId(id);
+      setChatHistory(data.messages);
+      setChatReply("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load conversation.");
+    } finally {
+      setConversationBusy(false);
+    }
+  }
+
+  function startNewConversation() {
+    setConversationId(null);
+    setChatHistory([]);
+    setChatReply("");
+    setChatText("");
   }
 
   async function executeTask(taskId: string) {
@@ -219,7 +254,33 @@ function App() {
 
         <SecurityConsole />
 
-        <section className="panel chat-panel"><div className="panel-head"><div><div className="eyebrow">CONVERSATIONAL INTELLIGENCE</div><h3>Talk to JARVIS</h3></div><select value={chatProvider} onChange={e => setChatProvider(e.target.value)}><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Gemini</option><option value="ollama">Ollama local</option></select></div><form className="chat-form" onSubmit={sendChat}><input value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Ask JARVIS something..." /><button disabled={chatBusy}>{chatBusy ? "Thinking..." : "Send"}</button></form>{chatReply && <div className="chat-reply">{chatReply}</div>}<small className="chat-note">Provider credentials must be configured locally. Responses are not streamed yet.</small></section>
+        <section className="panel chat-panel">
+          <div className="panel-head">
+            <div><div className="eyebrow">CONVERSATIONAL INTELLIGENCE</div><h3>Talk to JARVIS</h3></div>
+            <div className="chat-controls">
+              <select aria-label="Saved conversation" value={conversationId || ""} disabled={conversationBusy} onChange={event => event.target.value ? void openConversation(event.target.value) : startNewConversation()}>
+                <option value="">New conversation</option>
+                {conversations.map(item => <option key={item.id} value={item.id}>{item.title || "New conversation"}</option>)}
+              </select>
+              <select aria-label="AI provider" value={chatProvider} onChange={e => setChatProvider(e.target.value)}>
+                <option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Gemini</option><option value="ollama">Ollama local</option>
+              </select>
+              <button className="task-run" type="button" onClick={startNewConversation}>New chat</button>
+            </div>
+          </div>
+          {chatHistory.length > 0 && <div className="chat-history" aria-live="polite">
+            {chatHistory.map((message, index) => <article className={`chat-message ${message.role}`} key={`${message.created_at || "message"}-${index}`}>
+              <b>{message.role === "assistant" ? "JARVIS" : message.role.toUpperCase()}</b>
+              <p>{message.content}</p>
+            </article>)}
+          </div>}
+          <form className="chat-form" onSubmit={sendChat}>
+            <input value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Ask JARVIS something..." />
+            <button disabled={chatBusy}>{chatBusy ? "Thinking..." : "Send"}</button>
+          </form>
+          {!chatHistory.length && chatReply && <div className="chat-reply">{chatReply}</div>}
+          <small className="chat-note">Conversations are stored locally in SQLite. Responses are not streamed yet.</small>
+        </section>
 
         <footer><span>J.A.R.V.I.S. · WINDOWS DESKTOP</span><span>{health?.services.length ?? 0} services reporting · Local-first</span></footer>
       </section>
