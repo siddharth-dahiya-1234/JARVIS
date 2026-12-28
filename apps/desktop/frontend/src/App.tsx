@@ -45,6 +45,7 @@ function App() {
   const [chatHistory, setChatHistory] = useState<ChatHistoryMessage[]>([]);
   const [conversationBusy, setConversationBusy] = useState(false);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [includeMemories, setIncludeMemories] = useState(false);
 
   async function refresh(tokenOverride?: string | null) {
     const activeToken = tokenOverride === undefined ? sessionToken : tokenOverride;
@@ -136,7 +137,7 @@ function App() {
       const response = await fetch(`${API}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(sessionToken ? { "X-Jarvis-Session": sessionToken } : {}) },
-        body: JSON.stringify({ conversation_id: conversationId, provider: chatProvider, messages: [{ role: "user", content: chatText.trim() }] }),
+        body: JSON.stringify({ conversation_id: conversationId, provider: chatProvider, messages: [{ role: "user", content: chatText.trim() }], include_memories: includeMemories }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Model request failed.");
@@ -352,6 +353,11 @@ function App() {
             </article>)}
           </div>}
           <VoiceControls sessionToken={sessionToken} disabled={chatBusy} onTranscript={text => setChatText(current => current ? `${current} ${text}` : text)} />
+          <label className="memory-context-toggle">
+            <input type="checkbox" checked={includeMemories} onChange={event => setIncludeMemories(event.target.checked)} />
+            Include relevant saved memories in this reply
+            <span>When enabled, matching saved facts are sent to the selected model provider.</span>
+          </label>
           <form className="chat-form" onSubmit={sendChat}>
             <input value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Ask JARVIS something..." />
             <button disabled={chatBusy}>{chatBusy ? "Thinking..." : "Send"}</button>
