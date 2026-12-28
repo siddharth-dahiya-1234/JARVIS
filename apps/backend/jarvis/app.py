@@ -40,6 +40,9 @@ from .models import (
     TaskCreate,
     TaskRun,
     ToolExecute,
+    UserSettings,
+    UserSettingsUpdate,
+    SettingsImport,
 )
 from .providers import ProviderRegistry
 from .security import AuthorizationService, CredentialVault, PermissionClass
@@ -105,6 +108,12 @@ def _schedule_task(task_id: str, coroutine) -> asyncio.Task:
 async def lifespan(app: FastAPI):
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     await database.connect()
+    saved_settings = await database.get_user_settings()
+    if saved_settings:
+        validated_settings = UserSettings.model_validate(saved_settings)
+        for key, value in validated_settings.model_dump().items():
+            setattr(settings, key, value)
+        configure_logging(settings.log_level)
     await database.recover_interrupted_tasks()
     app.state.started_at = datetime.now(UTC)
     app.state.database = database
@@ -468,6 +477,63 @@ def _require_local_session(request: Request) -> None:
         raise HTTPException(status_code=503, detail="Protected API access is disabled until JARVIS_LOCAL_TOKEN is configured.")
     if not secrets.compare_digest(supplied_token, configured_token):
         raise HTTPException(status_code=401, detail="A valid local JARVIS session is required.")
+
+
+def _public_settings() -> UserSettings:
+    return UserSettings.model_validate(
+        {
+            "log_level": settings.log_level,
+            "voice_mode": settings.voice_mode,
+            "max_active_tasks": settings.max_active_tasks,
+            "max_pending_events": settings.max_pending_events,
+            "max_workspace_scan_bytes": settings.max_workspace_scan_bytes,
+        }
+    )
+
+
+async def _apply_public_settings(values: UserSettings) -> dict:
+    config = values.model_dump()
+    await database.save_user_settings(config)
+    for key, value in config.items():
+        setattr(settings, key, value)
+    configure_logging(settings.log_level)
+    return config
+
+
+@app.get("/api/v1/settings")
+async def get_runtime_settings(request: Request):
+    _require_local_session(request)
+    return _public_settings().model_dump()
+
+
+@app.patch("/api/v1/settings")
+async def update_runtime_settings(payload: UserSettingsUpdate, request: Request):
+    _require_local_session(request)
+    current = _public_settings().model_dump()
+    changes = payload.model_dump(exclude_unset=True, exclude_none=True)
+    validated = UserSettings.model_validate({**current, **changes})
+    return await _apply_public_settings(validated)
+
+
+@app.get("/api/v1/settings/export")
+async def export_runtime_settings(request: Request):
+    _require_local_session(request)
+    return {
+        "schema_version": 1,
+        "exported_at": datetime.now(UTC),
+        "config": _public_settings().model_dump(),
+        "secrets_included": False,
+    }
+
+
+@app.post("/api/v1/settings/import")
+async def import_runtime_settings(payload: SettingsImport, request: Request):
+    _require_local_session(request)
+    return {
+        "schema_version": payload.schema_version,
+        "config": await _apply_public_settings(payload.config),
+        "secrets_included": False,
+    }
 
 
 @app.websocket("/api/v1/events")
