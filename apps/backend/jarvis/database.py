@@ -198,6 +198,10 @@ MIGRATIONS = (
         );
         CREATE INDEX idx_reminders_due ON reminders(completed_at, due_at);
     """),
+    (6, "reminder_delivery_state", """
+        ALTER TABLE reminders ADD COLUMN notified_at TEXT;
+        CREATE INDEX idx_reminders_delivery ON reminders(completed_at, notified_at, due_at);
+    """),
 )
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1][0]
 
@@ -480,6 +484,29 @@ class Database:
         )
         await self.connection.commit()
         return await self.get_reminder(reminder_id)
+
+    async def claim_due_reminders(self, now_utc: str, limit: int = 50) -> list[dict]:
+        await self.connection.execute("BEGIN IMMEDIATE")
+        try:
+            async with self.connection.execute(
+                "SELECT * FROM reminders WHERE completed_at IS NULL AND notified_at IS NULL "
+                "AND due_at <= ? ORDER BY due_at ASC LIMIT ?",
+                (now_utc, limit),
+            ) as cursor:
+                rows = await cursor.fetchall()
+            if rows:
+                ids = [row["id"] for row in rows]
+                placeholders = ",".join("?" for _ in ids)
+                await self.connection.execute(
+                    f"UPDATE reminders SET notified_at = ?, updated_at = CURRENT_TIMESTAMP "
+                    f"WHERE id IN ({placeholders}) AND notified_at IS NULL",
+                    (now_utc, *ids),
+                )
+            await self.connection.commit()
+            return [{**dict(row), "notified_at": now_utc} for row in rows]
+        except Exception:
+            await self.connection.rollback()
+            raise
 
     async def get_reminder(self, reminder_id: str) -> dict | None:
         async with self.connection.execute(
