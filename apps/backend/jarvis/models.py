@@ -218,3 +218,13 @@ class AgentUpdate(BaseModel):
 class CSVAnalysisRequest(BaseModel):
     path: str = Field(min_length=1, max_length=1024)
     max_rows: int = Field(default=5000, ge=1, le=10000)
+
+
+class ResearchSessionCreate(BaseModel):
+    query: str = Field(min_length=1, max_length=500)
+    limit: int = Field(default=8, ge=1, le=10)
+
+
+class ResearchReportRequest(BaseModel):
+    provider: Literal["openai", "anthropic", "google", "ollama"] = "openai"
+    model: str | None = Field(default=None, max_length=120)

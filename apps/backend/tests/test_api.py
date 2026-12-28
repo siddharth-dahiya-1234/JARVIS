@@ -1037,3 +1037,89 @@ def test_data_analyst_agent_has_scoped_csv_analysis_tool():
         )
         assert response.status_code == 200
         assert response.json()["result"]["read_only"] is True
+
+
+def test_persistent_research_session_reads_sources_and_generates_cited_report(monkeypatch):
+    from jarvis import app as app_module
+
+    async def fake_search(query, limit, api_key):
+        return {
+            "query": query,
+            "provider": "brave",
+            "results": [{
+                "rank": 1, "title": "Example report", "url": "https://example.com/report",
+                "description": "A test source", "age": "today",
+            }],
+        }
+
+    async def fake_page(url):
+        assert url == "https://example.com/report"
+        return {
+            "source_url": url, "status_code": 200, "title": "Example report",
+            "description": "A test source", "content": "Verified source text.",
+            "truncated": False, "redirect_count": 0,
+        }
+
+    async def fake_complete(provider, messages, model):
+        return {
+            "text": "The report is based on the source. https://example.com/report",
+            "provider": provider, "model": model or "test-model",
+        }
+
+    monkeypatch.setattr(app_module, "search_web", fake_search)
+    monkeypatch.setattr(app_module, "_research_page_with_budget", fake_page)
+    monkeypatch.setattr(app_module.model_router, "complete_resilient", fake_complete)
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/v1/research/sessions",
+            json={"query": "test research", "limit": 5},
+        )
+        assert created.status_code == 200
+        session = created.json()
+        assert session["query"] == "test research"
+        assert len(session["sources"]) == 1
+        source_id = session["sources"][0]["id"]
+
+        read = client.post(
+            f"/api/v1/research/sessions/{session['id']}/sources/{source_id}/read"
+        )
+        assert read.status_code == 200
+        assert read.json()["source"]["page_content"] == "Verified source text."
+        assert read.json()["source"]["resolved_url"] == "https://example.com/report"
+
+        report = client.post(
+            f"/api/v1/research/sessions/{session['id']}/report",
+            json={"provider": "openai"},
+        )
+        assert report.status_code == 200
+        assert "https://example.com/report" in report.json()["report"]
+
+        restored = client.get(f"/api/v1/research/sessions/{session['id']}")
+        assert restored.status_code == 200
+        assert restored.json()["status"] == "REPORT_READY"
+        assert restored.json()["sources"][0]["page_content"] == "Verified source text."
+        assert restored.json()["report_text"] == report.json()["report"]
+
+        removed = client.delete(f"/api/v1/research/sessions/{session['id']}")
+        assert removed.status_code == 200
+        assert client.get(f"/api/v1/research/sessions/{session['id']}").status_code == 404
+
+
+def test_research_report_requires_a_fetched_source(monkeypatch):
+    from jarvis import app as app_module
+
+    async def fake_search(query, limit, api_key):
+        return {"query": query, "provider": "brave", "results": []}
+
+    monkeypatch.setattr(app_module, "search_web", fake_search)
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/v1/research/sessions",
+            json={"query": "test research", "limit": 1},
+        )
+        assert created.status_code == 200
+        response = client.post(
+            f"/api/v1/research/sessions/{created.json()['id']}/report",
+            json={"provider": "openai"},
+        )
+        assert response.status_code == 409

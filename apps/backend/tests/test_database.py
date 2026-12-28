@@ -72,11 +72,11 @@ async def test_database_records_schema_version_and_rejects_newer_database(tmp_pa
     await database.connect()
     try:
         row = await database.connection.execute_fetchall("PRAGMA user_version")
-        assert row[0][0] == 3
+        assert row[0][0] == 4
         versions = await database.connection.execute_fetchall(
             "SELECT version FROM schema_version ORDER BY version"
         )
-        assert versions[-1][0] == 3
+        assert versions[-1][0] == 4
     finally:
         await database.close()
 
@@ -106,7 +106,7 @@ async def test_versioned_migrations_are_idempotent_and_preserve_existing_data(tm
         assert row is not None
         assert row["content"] == "preserve me"
         version = await second.connection.execute_fetchall("PRAGMA user_version")
-        assert version[0][0] == 3
+        assert version[0][0] == 4
     finally:
         await second.close()
 
@@ -304,5 +304,38 @@ async def test_memory_conflict_detection_identifies_exact_duplicates(tmp_path):
         )
         assert conflicts
         assert "exact duplicate" in conflicts[0]["reason"]
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+async def test_research_sessions_persist_sources_pages_and_reports(tmp_path):
+    database = Database(tmp_path / "research.sqlite3")
+    await database.connect()
+    try:
+        session = await database.create_research_session(
+            "JARVIS local AI", "brave",
+            [{"rank": 1, "title": "Source", "url": "https://example.com", "description": "A source"}],
+        )
+        assert session["status"] == "SEARCHED"
+        assert len(session["sources"]) == 1
+        source = session["sources"][0]
+        saved = await database.save_research_source_page(
+            session["id"], source["id"],
+            {"content": "verified page text", "status_code": 200, "redirect_count": 1, "truncated": False},
+        )
+        assert saved["page_content"] == "verified page text"
+        assert saved["page_status"] == 200
+        assert saved["redirect_count"] == 1
+        assert await database.save_research_report(session["id"], "Report with https://example.com citation.")
+        listed = await database.list_research_sessions()
+        assert listed[0]["id"] == session["id"]
+        assert listed[0]["source_count"] == 1
+        restored = await database.get_research_session(session["id"])
+        assert restored["status"] == "REPORT_READY"
+        assert restored["report_text"].startswith("Report with")
+        assert restored["sources"][0]["page_content"] == "verified page text"
+        assert await database.delete_research_session(session["id"])
+        assert await database.get_research_session(session["id"]) is None
     finally:
         await database.close()

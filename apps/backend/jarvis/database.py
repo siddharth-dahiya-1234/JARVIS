@@ -155,6 +155,36 @@ MIGRATIONS = (
         );
         CREATE INDEX idx_memory_vectors_encoder ON memory_vectors(encoder);
     """),
+    (4, "persistent_research_sessions_and_sources", """
+        CREATE TABLE research_sessions (
+            id TEXT PRIMARY KEY,
+            query TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'SEARCHED' CHECK(status IN ('SEARCHED', 'REPORT_READY')),
+            report_text TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE research_sources (
+            id TEXT PRIMARY KEY,
+            session_id TEXT NOT NULL REFERENCES research_sessions(id) ON DELETE CASCADE,
+            rank INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            url TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            age TEXT NOT NULL DEFAULT '',
+            page_content TEXT,
+            resolved_url TEXT,
+            page_status INTEGER,
+            redirect_count INTEGER,
+            truncated INTEGER NOT NULL DEFAULT 0,
+            fetched_at TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(session_id, url)
+        );
+        CREATE INDEX idx_research_sessions_updated ON research_sessions(updated_at);
+        CREATE INDEX idx_research_sources_session ON research_sources(session_id, rank);
+    """),
 )
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1][0]
 
@@ -859,6 +889,98 @@ class Database:
             await self.delete_memory(row["id"])
         return len(rows)
 
+
+
+    async def create_research_session(
+        self, query: str, provider: str, sources: list[dict]
+    ) -> dict:
+        if not query.strip() or len(query) > 500 or len(sources) > 10:
+            raise ValueError("Research session query or source count is outside its limit.")
+        session_id = str(uuid4())
+        await self.connection.execute(
+            "INSERT INTO research_sessions(id, query, provider) VALUES (?, ?, ?)",
+            (session_id, query.strip(), provider[:40]),
+        )
+        for source in sources:
+            await self.connection.execute(
+                "INSERT INTO research_sources(id, session_id, rank, title, url, description, age) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    str(uuid4()), session_id, int(source.get("rank", 0)),
+                    str(source.get("title", ""))[:500], str(source.get("url", ""))[:2048],
+                    str(source.get("description", ""))[:2000], str(source.get("age", ""))[:80],
+                ),
+            )
+        await self.connection.commit()
+        return await self.get_research_session(session_id)
+
+    async def get_research_session(self, session_id: str) -> dict | None:
+        async with self.connection.execute(
+            "SELECT * FROM research_sessions WHERE id = ?", (session_id,)
+        ) as cursor:
+            row = await cursor.fetchone()
+        if row is None:
+            return None
+        async with self.connection.execute(
+            "SELECT * FROM research_sources WHERE session_id = ? ORDER BY rank, created_at",
+            (session_id,),
+        ) as cursor:
+            sources = [dict(item) for item in await cursor.fetchall()]
+        return {**dict(row), "sources": sources}
+
+    async def get_research_source(self, session_id: str, source_id: str) -> dict | None:
+        async with self.connection.execute(
+            "SELECT * FROM research_sources WHERE session_id = ? AND id = ?",
+            (session_id, source_id),
+        ) as cursor:
+            row = await cursor.fetchone()
+        return dict(row) if row else None
+
+    async def save_research_source_page(
+        self, session_id: str, source_id: str, page: dict
+    ) -> dict | None:
+        cursor = await self.connection.execute(
+            "UPDATE research_sources SET page_content = ?, resolved_url = ?, page_status = ?, "
+            "redirect_count = ?, truncated = ?, fetched_at = CURRENT_TIMESTAMP "
+            "WHERE session_id = ? AND id = ?",
+            (
+                str(page.get("content", ""))[:30000], str(page.get("source_url", ""))[:2048],
+                int(page.get("status_code", 0)), int(page.get("redirect_count", 0)),
+                int(bool(page.get("truncated", False))), session_id, source_id,
+            ),
+        )
+        await self.connection.commit()
+        if cursor.rowcount != 1:
+            return None
+        return await self.get_research_source(session_id, source_id)
+
+    async def save_research_report(self, session_id: str, report_text: str) -> bool:
+        cursor = await self.connection.execute(
+            "UPDATE research_sessions SET report_text = ?, status = 'REPORT_READY', "
+            "updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (report_text[:30000], session_id),
+        )
+        await self.connection.commit()
+        return cursor.rowcount == 1
+
+    async def list_research_sessions(self, limit: int = 50) -> list[dict]:
+        if not 1 <= limit <= 100:
+            raise ValueError("Research session limit must be between 1 and 100.")
+        async with self.connection.execute(
+            "SELECT s.id, s.query, s.provider, s.status, s.created_at, s.updated_at, "
+            "COUNT(r.id) AS source_count "
+            "FROM research_sessions s LEFT JOIN research_sources r ON r.session_id = s.id "
+            "GROUP BY s.id ORDER BY s.updated_at DESC, s.rowid DESC LIMIT ?",
+            (limit,),
+        ) as cursor:
+            return [dict(row) for row in await cursor.fetchall()]
+
+    async def delete_research_session(self, session_id: str) -> bool:
+        cursor = await self.connection.execute(
+            "DELETE FROM research_sessions WHERE id = ?", (session_id,)
+        )
+        await self.connection.commit()
+        return cursor.rowcount == 1
 
     async def get_conversation_summary(self, conversation_id: str) -> dict:
         async with self.connection.execute(
