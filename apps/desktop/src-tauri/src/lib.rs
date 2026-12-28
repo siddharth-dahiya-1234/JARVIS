@@ -19,6 +19,28 @@ impl Drop for BackendProcess {
     }
 }
 
+fn locate_backend_dir() -> Option<std::path::PathBuf> {
+    if let Some(configured) = std::env::var_os("JARVIS_BACKEND_DIR") {
+        let path = std::path::PathBuf::from(configured);
+        return path.join("jarvis").join("app.py").is_file().then_some(path);
+    }
+
+    let mut current = std::env::current_dir().ok()?;
+    for _ in 0..7 {
+        if current.join("jarvis").join("app.py").is_file() {
+            return Some(current);
+        }
+        let candidate = current.join("apps").join("backend");
+        if candidate.join("jarvis").join("app.py").is_file() {
+            return Some(candidate);
+        }
+        if !current.pop() {
+            break;
+        }
+    }
+    None
+}
+
 fn backend_port_is_open() -> bool {
     TcpStream::connect_timeout(
         &"127.0.0.1:8765".parse().expect("valid loopback socket"),
@@ -54,20 +76,10 @@ fn start_backend(state: State<'_, BackendProcess>) -> Result<String, String> {
     let mut command = if let Some(executable) = std::env::var_os("JARVIS_BACKEND_EXE") {
         Command::new(executable)
     } else {
-        let backend_dir = std::env::var_os("JARVIS_BACKEND_DIR")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| {
-                std::env::current_dir()
-                    .unwrap_or_default()
-                    .join("apps")
-                    .join("backend")
-            });
-        if !backend_dir.join("jarvis").join("app.py").is_file() {
-            return Err(
-                "JARVIS backend source was not found. Set JARVIS_BACKEND_DIR or package JARVIS_BACKEND_EXE."
-                    .into(),
-            );
-        }
+        let backend_dir = locate_backend_dir().ok_or_else(|| {
+            "JARVIS backend source was not found. Set JARVIS_BACKEND_DIR or package JARVIS_BACKEND_EXE."
+                .to_string()
+        })?;
         let python = std::env::var_os("JARVIS_PYTHON_EXECUTABLE")
             .unwrap_or_else(|| "python".into());
         let mut process = Command::new(python);
@@ -85,11 +97,30 @@ fn start_backend(state: State<'_, BackendProcess>) -> Result<String, String> {
         process
     };
 
+    let log_dir = std::env::var_os("JARVIS_LOG_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| {
+            std::env::current_dir()
+                .unwrap_or_default()
+                .join("data")
+                .join("logs")
+        });
+    std::fs::create_dir_all(&log_dir)
+        .map_err(|_| "Could not create the JARVIS backend log directory.".to_string())?;
+    let log_file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_dir.join("backend.log"))
+        .map_err(|_| "Could not open the JARVIS backend log file.".to_string())?;
+    let stderr_log = log_file
+        .try_clone()
+        .map_err(|_| "Could not prepare the JARVIS backend log stream.".to_string())?;
+
     let child = command
         .env("PYTHONUNBUFFERED", "1")
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stdout(Stdio::from(log_file))
+        .stderr(Stdio::from(stderr_log))
         .spawn()
         .map_err(|_| {
             "Could not start the JARVIS backend. Check Python/packaged backend configuration."
