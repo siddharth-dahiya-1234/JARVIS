@@ -103,6 +103,6 @@ def test_cpu_pressure_must_be_sustained_before_admission_is_paused(monkeypatch, 
     budget = ResourceBudget(tmp_path, max_cpu_percent=95)
     admitted, reason, _snapshot = budget.admission()
     assert admitted and reason is None
-    clock[0] += 16.0
+    clock[0] += 31.0
     admitted, reason, _snapshot = budget.admission()
     assert not admitted and reason == "CPU_PRESSURE_TOO_HIGH"
