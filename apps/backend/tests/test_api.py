@@ -93,3 +93,15 @@ def test_chat_persists_conversation_history(monkeypatch):
         )
         assert second.status_code == 200
         assert second.json()["conversation_id"] == conversation_id
+
+
+def test_agent_catalog_and_builtin_tool_execution():
+    with TestClient(app) as client:
+        agents = client.get("/api/v1/agents")
+        assert agents.status_code == 200
+        assert any(item["agent_id"] == "research" for item in agents.json()["agents"])
+        tools = client.get("/api/v1/tools")
+        assert tools.status_code == 200
+        result = client.post("/api/v1/tools/system.get_time/execute", json={"arguments": {}})
+        assert result.status_code == 200
+        assert "utc" in result.json()["result"]
