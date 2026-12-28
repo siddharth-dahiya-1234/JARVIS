@@ -62,13 +62,30 @@ tool_registry.register(
         required_arguments=frozenset({"url"}),
         allowed_arguments=frozenset({"url"}),
     ),
-    lambda arguments: research_page(arguments["url"]),
+    lambda arguments: _research_page_with_budget(arguments["url"]),
 )
 agent_registry = AgentRegistry()
 orchestrator = AgentOrchestrator(database, model_router, agent_registry)
 approval_service = ApprovalService(database)
 voice_service = VoiceService(settings.voice_model, settings.voice_model_dir)
 task_semaphore = asyncio.Semaphore(settings.task_concurrency)
+provider_semaphore = asyncio.Semaphore(settings.provider_concurrency)
+network_semaphore = asyncio.Semaphore(settings.network_concurrency)
+cpu_worker_semaphore = asyncio.Semaphore(settings.cpu_worker_concurrency)
+local_model_semaphore = asyncio.Semaphore(1)
+
+
+async def _complete_with_budget(provider: str, messages: list[dict], model: str | None = None):
+    async with provider_semaphore:
+        if provider == "ollama":
+            async with local_model_semaphore:
+                return await _complete_with_budget(provider, messages, model)
+        return await model_router.complete(provider, messages, model)
+
+
+async def _research_page_with_budget(url: str):
+    async with network_semaphore:
+        return await research_page(url)
 active_task_jobs: dict[str, asyncio.Task] = {}
 task_cancel_reasons: dict[str, str] = {}
 
@@ -332,7 +349,8 @@ async def transcribe_voice(
         ) as temporary:
             temporary.write(payload)
             temporary_path = Path(temporary.name)
-        result = await asyncio.to_thread(voice_service.transcribe, temporary_path, language)
+        async with cpu_worker_semaphore:
+            result = await asyncio.to_thread(voice_service.transcribe, temporary_path, language)
         return result
     except VoiceUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -490,8 +508,13 @@ async def test_provider_connection(provider_id: str, request: Request):
 @app.post("/api/v1/tasks", status_code=status.HTTP_202_ACCEPTED)
 async def create_task(payload: TaskCreate, request: Request):
     _require_local_session(request)
+    if await database.count_active_tasks() >= settings.max_active_tasks:
+        raise HTTPException(
+            status_code=429,
+            detail="JARVIS task queue is full. Wait for active work to finish before adding another task.",
+        )
     task = await database.create_task(payload.goal, payload.priority)
-    await database.enqueue_event("task.created", {"task_id": task["id"], "status": task["status"]})
+    await database.enqueue_event("task.created", {"task_id": task["id"], "status": task["status"]}, max_pending=settings.max_pending_events)
     return task
 
 
@@ -507,7 +530,7 @@ async def _execute_task(task_id: str, goal: str, provider: str, model: str | Non
                 model,
             )
         await database.update_task(task_id, "COMPLETED", result)
-        await database.enqueue_event("task.completed", {"task_id": task_id})
+        await database.enqueue_event("task.completed", {"task_id": task_id}, max_pending=settings.max_pending_events)
     except asyncio.CancelledError:
         if task_cancel_reasons.get(task_id) == "user":
             await database.cancel_task(task_id)
@@ -515,7 +538,7 @@ async def _execute_task(task_id: str, goal: str, provider: str, model: str | Non
     except Exception as exc:
         safe_error = str(exc) if isinstance(exc, ModelUnavailable) else "Task execution failed. Check provider connectivity and backend logs."
         await database.update_task(task_id, "FAILED", {"error": safe_error})
-        await database.enqueue_event("task.failed", {"task_id": task_id})
+        await database.enqueue_event("task.failed", {"task_id": task_id}, max_pending=settings.max_pending_events)
 
 @app.post("/api/v1/tasks/{task_id}/execute", status_code=status.HTTP_202_ACCEPTED)
 async def execute_task(task_id: str, payload: TaskRun, request: Request):
@@ -528,7 +551,7 @@ async def execute_task(task_id: str, payload: TaskRun, request: Request):
             status_code=409,
             detail="Task is already running or has already completed.",
         )
-    await database.enqueue_event("task.started", {"task_id": task_id, "mode": "single_agent"})
+    await database.enqueue_event("task.started", {"task_id": task_id, "mode": "single_agent"}, max_pending=settings.max_pending_events)
     _schedule_task(task_id, _execute_task(task_id, task["goal"], payload.provider, payload.model))
     return {"task_id": task_id, "status": "RUNNING", "provider": payload.provider}
 
@@ -562,7 +585,7 @@ async def orchestrate_task(task_id: str, payload: TaskRun, request: Request):
             status_code=409,
             detail="Task is already running or has already completed.",
         )
-    await database.enqueue_event("task.started", {"task_id": task_id, "mode": "multi_agent"})
+    await database.enqueue_event("task.started", {"task_id": task_id, "mode": "multi_agent"}, max_pending=settings.max_pending_events)
     _schedule_task(
         task_id,
         _orchestrate_task(task_id, task["goal"], payload.provider, payload.model),
@@ -602,7 +625,7 @@ async def cancel_task(task_id: str, request: Request):
             status_code=409,
             detail="Task finished before cancellation could be applied.",
         )
-    await database.enqueue_event("task.cancelled", {"task_id": task_id})
+    await database.enqueue_event("task.cancelled", {"task_id": task_id}, max_pending=settings.max_pending_events)
     return {"task_id": task_id, "status": "CANCELLED"}
 
 
@@ -791,7 +814,7 @@ async def research_browser_page(payload: BrowserURLRequest, request: Request):
     """Fetch a bounded public HTML page and return readable text with source citation."""
     _require_local_session(request)
     try:
-        return await research_page(payload.url)
+        return await _research_page_with_budget(payload.url)
     except BrowserURLPolicyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except BrowserFetchError as exc:
