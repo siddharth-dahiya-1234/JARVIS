@@ -35,3 +35,36 @@ async def test_external_side_effect_requires_approval():
         await registry.execute("test.send", {})
     result = await registry.execute("test.send", {}, approved=True)
     assert result["result"]["sent"] is True
+
+
+def test_side_effect_tool_must_declare_postcondition():
+    registry = ToolRegistry(AuthorizationService())
+    with pytest.raises(ValueError, match="postcondition"):
+        registry.register(
+            ToolDefinition(
+                "test.unsafe",
+                "Unverifiable side effect",
+                PermissionClass.EXTERNAL_SIDE_EFFECT,
+                frozenset(),
+                frozenset(),
+            ),
+            lambda _: {"done": True},
+        )
+
+
+@pytest.mark.asyncio
+async def test_side_effect_tool_does_not_report_success_when_postcondition_fails():
+    registry = ToolRegistry(AuthorizationService())
+    registry.register(
+        ToolDefinition(
+            "test.verify",
+            "Verified side effect",
+            PermissionClass.EXTERNAL_SIDE_EFFECT,
+            frozenset(),
+            frozenset(),
+            postcondition=lambda result: result.get("confirmed") is True,
+        ),
+        lambda _: {"confirmed": False},
+    )
+    with pytest.raises(RuntimeError, match="postcondition"):
+        await registry.execute("test.verify", {}, approved=True)
