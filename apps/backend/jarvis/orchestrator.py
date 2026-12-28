@@ -260,6 +260,18 @@ class AgentOrchestrator:
         }
 
     @staticmethod
+    def _parse_plan(raw: str) -> list[dict[str, Any]]:
+        allowed = {
+            item["agent_id"]
+            for item in AgentRegistry().list_agents()
+            if item["enabled"] and item["agent_id"] not in {"main", "security"}
+        }
+        try:
+            return [step.model_dump() for step in validate_plan(raw, allowed).steps]
+        except ValueError as exc:
+            raise OrchestrationError(str(exc)) from exc
+
+    @staticmethod
     def _validate_citations(text: str, sources: list[dict[str, Any]]) -> None:
         cited = {
             match.rstrip(".,;:!?\\\"'")
