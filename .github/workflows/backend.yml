@@ -24,7 +24,7 @@ jobs:
       - name: Install pinned uv
         run: python -m pip install uv==0.9.18
       - name: Install locked backend dependencies
-        run: uv sync --locked --project . --extra dev
+        run: uv sync --locked --project . --extra dev --extra pdf
       - name: Lint
         run: uv run --locked --project . ruff check .
       - name: Test
