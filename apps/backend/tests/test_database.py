@@ -72,7 +72,7 @@ async def test_database_records_schema_version_and_rejects_newer_database(tmp_pa
     await database.connect()
     try:
         row = await database.connection.execute_fetchall("PRAGMA user_version")
-        assert row[0][0] == 2
+        assert row[0][0] == 3
         versions = await database.connection.execute_fetchall(
             "SELECT version FROM schema_version ORDER BY version"
         )
