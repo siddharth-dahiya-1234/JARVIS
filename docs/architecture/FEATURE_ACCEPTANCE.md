@@ -60,3 +60,5 @@ These are included in scope and must be assigned to owner modules:
 ## Evidence policy
 
 A passing unit test alone does not prove a user-facing capability works. Use integration and end-to-end evidence. Never change status based on a placeholder, mock-only UI, or untested code path.
+
+Current implementation update (2026-12-28): the backend now includes an explicit task execution endpoint and a bounded multi-agent reasoning orchestrator. Specialist plans are limited to five steps, agent IDs are checked against the registry, and step states/results are persisted in SQLite. This does not yet grant agents external tool, browser, or desktop permissions.
