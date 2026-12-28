@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict, deque
-from contextlib import contextmanager
 from contextvars import ContextVar
 import logging
 import re
@@ -22,7 +21,7 @@ _SECRET_ASSIGNMENT = re.compile(
     r"(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)"
     r"(\\s*[:=]\\s*)[^\\s,;]+"
 )
-_trace_context: ContextVar[dict[str, str]] = ContextVar("jarvis_trace_context", default={})
+_trace_context: ContextVar[dict[str, str]] = ContextVar("jarvis_trace_context", default=None)
 
 
 def redact_sensitive(_logger: Any, _method: str, event_dict: dict[str, Any]) -> dict[str, Any]:
@@ -64,7 +63,7 @@ class TraceStore:
         self._spans: deque[dict[str, Any]] = deque(maxlen=capacity)
 
     def start_span(self, name: str, correlation_id: str) -> dict[str, str]:
-        parent = _trace_context.get()
+        parent = _trace_context.get() or {}
         trace_id = parent.get("trace_id") or uuid4().hex
         span_id = uuid4().hex[:16]
         return {
