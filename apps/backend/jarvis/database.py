@@ -310,8 +310,11 @@ class Database:
             (message_id, conversation_id, content),
         )
         await self.connection.execute(
-            "UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-            (conversation_id,),
+            "UPDATE conversations SET "
+            "title = CASE WHEN title = 'New conversation' AND ? = 'user' "
+            "THEN substr(?, 1, 60) ELSE title END, "
+            "updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (role, content, conversation_id),
         )
         await self.connection.commit()
 
@@ -329,6 +332,21 @@ class Database:
         ) as cursor:
             rows = await cursor.fetchall()
         return [dict(row) for row in rows]
+
+    async def delete_conversation(self, conversation_id: str) -> bool:
+        exists = await self.conversation_exists(conversation_id)
+        if not exists:
+            return False
+        await self.connection.execute(
+            "DELETE FROM messages_fts WHERE conversation_id = ?",
+            (conversation_id,),
+        )
+        await self.connection.execute(
+            "DELETE FROM conversations WHERE id = ?",
+            (conversation_id,),
+        )
+        await self.connection.commit()
+        return True
 
     async def list_conversations(self, limit: int = 50) -> list[dict]:
         async with self.connection.execute(
