@@ -1,9 +1,12 @@
+import calendar
 import hashlib
 import json
 import math
 import os
 import re
 import sqlite3
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from uuid import uuid4
 
@@ -201,6 +204,10 @@ MIGRATIONS = (
     (6, "reminder_delivery_state", """
         ALTER TABLE reminders ADD COLUMN notified_at TEXT;
         CREATE INDEX idx_reminders_delivery ON reminders(completed_at, notified_at, due_at);
+    """),
+    (7, "reminder_recurrence", """
+        ALTER TABLE reminders ADD COLUMN recurrence TEXT NOT NULL DEFAULT 'none'
+            CHECK(recurrence IN ('none', 'daily', 'weekdays', 'weekly', 'monthly'));
     """),
 )
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1][0]
@@ -476,11 +483,50 @@ class Database:
         await self.connection.commit()
 
 
-    async def create_reminder(self, title: str, notes: str, due_at: str, timezone: str) -> dict:
+    async def create_reminder(
+        self, title: str, notes: str, due_at: str, timezone: str, recurrence: str = "none"
+    ) -> dict:
+        if recurrence not in {"none", "daily", "weekdays", "weekly", "monthly"}:
+            raise ValueError("Unsupported reminder recurrence.")
         reminder_id = str(uuid4())
         await self.connection.execute(
-            "INSERT INTO reminders(id, title, notes, due_at, timezone) VALUES (?, ?, ?, ?, ?)",
-            (reminder_id, title, notes, due_at, timezone),
+            "INSERT INTO reminders(id, title, notes, due_at, timezone, recurrence) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (reminder_id, title, notes, due_at, timezone, recurrence),
+        )
+        await self.connection.commit()
+        return await self.get_reminder(reminder_id)
+
+    @staticmethod
+    def _next_reminder_occurrence(due_at: str, timezone: str, recurrence: str, now_utc: str) -> str:
+        local_due = datetime.fromisoformat(due_at).astimezone(ZoneInfo(timezone))
+        now = datetime.fromisoformat(now_utc)
+        candidate = local_due
+        for _ in range(5000):
+            if recurrence == "daily":
+                candidate += timedelta(days=1)
+            elif recurrence == "weekdays":
+                candidate += timedelta(days=1)
+                while candidate.weekday() >= 5:
+                    candidate += timedelta(days=1)
+            elif recurrence == "weekly":
+                candidate += timedelta(weeks=1)
+            elif recurrence == "monthly":
+                year = candidate.year + (candidate.month // 12)
+                month = candidate.month % 12 + 1
+                day = min(candidate.day, calendar.monthrange(year, month)[1])
+                candidate = candidate.replace(year=year, month=month, day=day)
+            else:
+                raise ValueError("Unsupported reminder recurrence.")
+            if candidate.astimezone(UTC) > now.astimezone(UTC):
+                return candidate.astimezone(UTC).isoformat()
+        raise RuntimeError("Could not calculate a future reminder occurrence.")
+
+    async def snooze_reminder(self, reminder_id: str, due_at: str) -> dict | None:
+        await self.connection.execute(
+            "UPDATE reminders SET due_at = ?, notified_at = NULL, updated_at = CURRENT_TIMESTAMP "
+            "WHERE id = ? AND completed_at IS NULL",
+            (due_at, reminder_id),
         )
         await self.connection.commit()
         return await self.get_reminder(reminder_id)
@@ -494,16 +540,28 @@ class Database:
                 (now_utc, limit),
             ) as cursor:
                 rows = await cursor.fetchall()
-            if rows:
-                ids = [row["id"] for row in rows]
-                placeholders = ",".join("?" for _ in ids)
-                await self.connection.execute(
-                    f"UPDATE reminders SET notified_at = ?, updated_at = CURRENT_TIMESTAMP "
-                    f"WHERE id IN ({placeholders}) AND notified_at IS NULL",
-                    (now_utc, *ids),
-                )
+            claimed = []
+            for row in rows:
+                item = dict(row)
+                if item.get("recurrence", "none") != "none":
+                    next_due = self._next_reminder_occurrence(
+                        item["due_at"], item["timezone"], item["recurrence"], now_utc
+                    )
+                    await self.connection.execute(
+                        "UPDATE reminders SET due_at = ?, notified_at = NULL, "
+                        "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND notified_at IS NULL",
+                        (next_due, item["id"]),
+                    )
+                else:
+                    await self.connection.execute(
+                        "UPDATE reminders SET notified_at = ?, updated_at = CURRENT_TIMESTAMP "
+                        "WHERE id = ? AND notified_at IS NULL",
+                        (now_utc, item["id"]),
+                    )
+                item["notified_at"] = now_utc
+                claimed.append(item)
             await self.connection.commit()
-            return [{**dict(row), "notified_at": now_utc} for row in rows]
+            return claimed
         except Exception:
             await self.connection.rollback()
             raise
@@ -525,7 +583,7 @@ class Database:
         return [dict(row) for row in rows]
 
     async def update_reminder(self, reminder_id: str, values: dict) -> dict | None:
-        allowed = {"title", "notes", "due_at", "timezone"}
+        allowed = {"title", "notes", "due_at", "timezone", "recurrence"}
         updates = {key: value for key, value in values.items() if key in allowed}
         if values.get("completed") is not None:
             updates["completed_at"] = "CURRENT_TIMESTAMP" if values["completed"] else None
