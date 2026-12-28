@@ -1,5 +1,3 @@
-from typing import Literal
-
 import httpx
 
 from .security import CredentialVault
