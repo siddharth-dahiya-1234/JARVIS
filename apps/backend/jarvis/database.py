@@ -56,6 +56,14 @@ CREATE TABLE IF NOT EXISTS approvals (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS event_outbox (
+    id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    delivered_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_event_outbox_pending ON event_outbox(delivered_at, created_at);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value_json TEXT NOT NULL,
@@ -200,6 +208,49 @@ class Database:
         ) as cursor:
             rows = await cursor.fetchall()
         return [dict(row) for row in rows]
+
+    async def enqueue_event(self, event_type: str, payload: dict) -> str:
+        """Persist a bounded event before it is exposed to connected desktop clients."""
+        if not event_type or len(event_type) > 120:
+            raise ValueError("Event type must contain 1 to 120 characters.")
+        payload_json = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
+        if len(payload_json.encode("utf-8")) > 65536:
+            raise ValueError("Event payload exceeds the 64 KiB limit.")
+        event_id = str(uuid4())
+        await self.connection.execute(
+            "INSERT INTO event_outbox(id, event_type, payload_json) VALUES (?, ?, ?)",
+            (event_id, event_type, payload_json),
+        )
+        await self.connection.commit()
+        return event_id
+
+    async def list_pending_events(self, limit: int = 100) -> list[dict]:
+        if not 1 <= limit <= 500:
+            raise ValueError("Event batch limit must be between 1 and 500.")
+        async with self.connection.execute(
+            "SELECT id, event_type, payload_json, created_at FROM event_outbox "
+            "WHERE delivered_at IS NULL ORDER BY created_at, rowid LIMIT ?",
+            (limit,),
+        ) as cursor:
+            rows = await cursor.fetchall()
+        return [
+            {
+                "event_id": row["id"],
+                "type": row["event_type"],
+                "payload": json.loads(row["payload_json"]),
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
+
+    async def mark_event_delivered(self, event_id: str) -> bool:
+        cursor = await self.connection.execute(
+            "UPDATE event_outbox SET delivered_at = CURRENT_TIMESTAMP "
+            "WHERE id = ? AND delivered_at IS NULL",
+            (event_id,),
+        )
+        await self.connection.commit()
+        return cursor.rowcount == 1
 
     async def create_task(self, goal: str, priority: int) -> dict:
         task_id = str(uuid4())
