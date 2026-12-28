@@ -71,9 +71,9 @@ def normalize_https_url(raw_url: str) -> tuple[str, str, int]:
             or not all(char.isalnum() or char == "-" for char in label)
             for label in labels
         ):
-            raise BrowserURLPolicyError("The hostname is not a valid public DNS name.")
+            raise BrowserURLPolicyError("The hostname is not a valid public DNS name.") from exc
         if all(char.isdigit() or char == "." for char in host):
-            raise BrowserURLPolicyError("Ambiguous numeric hostnames are blocked.")
+            raise BrowserURLPolicyError("Ambiguous numeric hostnames are blocked.") from exc
     else:
         _validate_public_ip(str(literal))
 
