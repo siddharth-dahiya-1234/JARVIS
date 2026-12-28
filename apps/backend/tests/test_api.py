@@ -189,6 +189,9 @@ def test_multi_agent_task_route_runs_and_exposes_steps(monkeypatch):
         )
         steps = await __import__("jarvis.app", fromlist=["database"]).database.list_task_steps(task_id)
         await __import__("jarvis.app", fromlist=["database"]).database.update_task_step(
+            steps[0]["id"], "RUNNING"
+        )
+        await __import__("jarvis.app", fromlist=["database"]).database.update_task_step(
             steps[0]["id"], "COMPLETED", "Verified facts."
         )
         return {
