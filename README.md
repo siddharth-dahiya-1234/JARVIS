@@ -64,15 +64,15 @@ Start here:
 |---|---|
 | Product scope | Defined |
 | Architecture baseline | Documented |
-| Security model | Default-deny tool policies, single-use approvals, redacted audit trail, authenticated approval/audit API, provider-key management UI and desktop approval console implemented; Windows Credential Manager bridge added and awaiting native CI verification; broader permission adapters still pending |
+| Security model | Default-deny tool policies, single-use approvals, redacted audit trail, authenticated approval/audit and workspace APIs, browser-origin filtering, provider-key management UI and desktop approval console implemented; native Windows Credential Manager bridge and backend process lifecycle awaiting native CI verification |
 | Service contracts | To be implemented in Phase 1–2 |
-| Application code | Desktop/backend vertical slice, saved/resumable/deletable conversations, editable/deletable local memories, provider credential controls, background task execution and multi-agent reasoning committed |
+| Application code | Desktop/backend vertical slice, native backend start/stop/restart and logs, saved/resumable/deletable conversations, editable/deletable local memories, provider credential controls, read-only workspace browser, background tasks and multi-agent reasoning committed |
 | Windows frontend build | Production frontend build verified by CI; task orchestration, specialist-step details, conversation manager and memory manager added |
 | Backend lint/tests | Backend lint and all tests passing in CI, including orchestration and approval-security coverage and desktop approval/audit console |
 | Model providers | OpenAI, Anthropic, Gemini and Ollama adapters implemented; credentials remain user-supplied |
-| Memory | Local SQLite storage, full-text search, create/edit/delete API and desktop memory manager implemented |
+| Memory | Local SQLite storage, full-text search, create/edit/delete API, conversation title/history/deletion and desktop memory manager implemented |
 | Agents/tools | Specialist-agent reasoning orchestration, persisted task steps, and single-use approval-gated tool execution foundation implemented |
-| Voice/desktop/browser agents | Planned; not yet implemented |
+| Voice/desktop/browser agents | Voice, browser automation and Windows UI automation remain planned; native backend process management is implemented for development and packaged backend distribution remains unfinished |
 
 ## Principles
 
