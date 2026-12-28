@@ -1,0 +1,322 @@
+# whats left
+
+JARVIS project-completion tracker. Last reviewed: 2026-12-28.
+Target: Windows-first personal AI desktop assistant; all 21 systems remain in scope.
+
+## Rules for this tracker
+- This file is the single list of unfinished project work.
+- A task leaves **Outstanding work** only after implementation, tests, documentation and relevant real-Windows acceptance evidence pass.
+- Move completed tasks to **Completed work log** with a date and evidence reference. Partial work stays outstanding.
+- A system is not complete just because code compiles, a UI exists, or a mock passes.
+- The project is complete only when all 21 systems and all final release gates are verified.
+
+## Current checkpoint
+- Branch: `feat/secure-browser-fetch`
+- Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
+- Browser research, desktop research panel and task cancellation are being developed in this PR.
+- On the previously checked head, frontend CI passed; backend CI failed one asynchronous task test. The test was corrected afterward and needs a fresh run. Native Windows CI was still running at last check.
+- Keep PR draft/unmerged until the latest backend, frontend and native Windows checks pass and the security review is complete.
+
+## Existing foundations (present; not full system acceptance)
+These are already represented in the codebase. They are foundations, not claims that the corresponding system is complete:
+- Tauri 2 + React/TypeScript desktop shell and FastAPI backend.
+- OpenAI, Anthropic, Google Gemini and Ollama provider adapters.
+- Provider-backed chat and persistent conversations with history/resume, titles and deletion.
+- SQLite local memories with create/search/edit/delete foundation and per-request memory context opt-in.
+- Bounded planner/specialist orchestration and persisted task steps.
+- Persistent tasks, atomic claims, restart recovery and user cancellation foundation.
+- Local-session protection for private API routes.
+- Tool registry, default-deny authorization foundation, one-time argument-bound approvals and redacted audit events.
+- OS credential-vault adapter and provider credential management.
+- Read-only workspace file listing, search and text preview.
+- Push-to-talk audio upload, optional faster-whisper transcription and system voice playback.
+- Native Credential Manager bridge and development backend process/log lifecycle.
+- DNS-pinned public HTTPS research fetch foundation with TLS hostname verification, redirect/size/time limits, HTML extraction and source URL propagation.
+- Desktop security console, memory manager, voice controls, task view and research panel foundations.
+
+## Outstanding work
+
+### 0. Foundation and engineering
+- [ ] Pin supported Windows builds and exact Python, Node, Rust, .NET and WebView2 versions.
+- [ ] Inventory target PC CPU, RAM, GPU/VRAM, storage and audio hardware; define supported hardware tiers.
+- [ ] Review and pin production dependencies, versions, licenses, Windows support and security advisories; maintain lockfiles.
+- [ ] Add secret/dependency/license scanning and artifact checks to CI.
+- [ ] Protect release/main branches and enforce required CI checks.
+- [ ] Finish versioned API/tool contracts and shared/generated frontend types.
+- [ ] Add versioned database migrations, schema compatibility checks and migration tests.
+- [ ] Finish typed configuration, validation, import/export and safe defaults.
+- [ ] Implement truthful service registry/health reasons for every planned service.
+- [ ] Complete structured logs, correlation IDs, redaction, traces, metrics and privacy-safe diagnostic export.
+- [ ] Implement authenticated WebSocket events and durable outbox.
+- [ ] Add global CPU/RAM/GPU/disk/network/provider budgets, bounded queues and backpressure.
+- [ ] Complete accessibility, keyboard navigation, screen-reader, high-contrast and reduced-motion support.
+
+### 1. Central AI brain
+- [ ] Finish streaming multi-turn conversation, interruption, context management and summarization.
+- [ ] Add intent classification and deterministic routing between chat, tools, agents and workflows.
+- [ ] Finish typed bounded planning with dependencies, checkpoints, budgets and stop conditions.
+- [ ] Add health-aware provider fallback and model capability registry.
+- [ ] Validate model outputs/tool calls and verify postconditions before reporting success.
+- [ ] Add provenance-aware context assembly and token budgets.
+- [ ] Add safe retry/backoff and idempotency controls.
+- [ ] Build evaluation suites for routing, hallucination, prompt injection and task quality.
+- [ ] Show model usage, latency, tokens and estimated costs.
+- [ ] Acceptance: multi-turn tasks use permitted capabilities, recover from provider errors and report only verified outcomes.
+
+### 2. Long-term memory
+- [ ] Add structured memory types, relationships, provenance, confidence, sensitivity and expiry.
+- [ ] Add semantic/vector retrieval alongside FTS5 with rebuildable indexes.
+- [ ] Add user-approved ingestion from conversations, files and integrations.
+- [ ] Add conflict detection, correction, superseding facts and deduplication.
+- [ ] Add retention controls, export and full deletion from source/derived indexes.
+- [ ] Add project-scoped memory and privacy-safe retrieval.
+- [ ] Test relevance, provenance, restart, index rebuild and deletion.
+- [ ] Acceptance: user can inspect, correct, export and delete memory and derived records.
+
+### 3. Multi-agent intelligence
+- [ ] Add versioned agent lifecycle/configuration and enable/disable controls.
+- [ ] Give specialists narrow typed tools and scoped permissions; model-only reasoning is not full acceptance.
+- [ ] Add dependency-aware task graphs, safe parallelism, handoffs and result contracts.
+- [ ] Add per-agent budgets, timeouts, cancellation and worker isolation.
+- [ ] Add safe checkpoints, resume and interrupted-step recovery.
+- [ ] Add agent trace view with handoffs, tools, outputs, cost, timing and failures.
+- [ ] Test prompt injection, permission escalation, conflicting results and untrusted agent output.
+- [ ] Acceptance: specialists execute real permitted work, persist traceable steps and recover/cancel safely.
+
+### 4. Autonomous research
+- [ ] Add configurable search-provider adapters, ranking, timestamps and deduplication.
+- [ ] Support research queries without requiring user-supplied URLs.
+- [ ] Add safe PDF/document reading with page/section citations.
+- [ ] Add source-quality evaluation, primary-source preference and date/freshness handling.
+- [ ] Map claims to sources with verifiable locators and citation validation.
+- [ ] Compare conflicting sources and report uncertainty.
+- [ ] Harden HTML parsing against malformed/hostile input, encoding and resource exhaustion.
+- [ ] Test DNS rebinding, mixed public/private DNS, IPv4/IPv6, redirect loops, TLS mismatch, proxy bypass, compressed/oversized bodies and timeouts.
+- [ ] Persist research sessions and add a user-facing source/report viewer.
+- [ ] Acceptance: user can ask a question and receive a current, balanced, verifiable cited report.
+
+### 5. Advanced voice
+- [ ] Add microphone/speaker enumeration, device selection, hot-plug and recovery.
+- [ ] Add local VAD and bounded voice-session manager.
+- [ ] Add local wake-word worker, sensitivity controls and false-trigger feedback.
+- [ ] Add realtime provider adapter and streaming audio.
+- [ ] Add barge-in that immediately interrupts TTS.
+- [ ] Add persistent mic privacy indicator, hardware mute and clear standby/active states.
+- [ ] Add audio/transcript retention and cloud-audio consent controls.
+- [ ] Add reconnect/fallback and device-loss recovery.
+- [ ] Benchmark latency, transcription quality, CPU/RAM and false activations on target hardware.
+- [ ] Acceptance: wake, listen, respond, interrupt, mute and recover; no cloud audio before activation.
+
+### 6. Computer vision
+- [ ] Add bounded image/screenshot ingestion and OCR/layout extraction with confidence.
+- [ ] Add scene/object understanding grounded to regions/coordinates.
+- [ ] Add timestamped video frame sampling and summaries.
+- [ ] Add visual action feedback and uncertainty fallback.
+- [ ] Add camera/screenshot privacy and retention controls.
+- [ ] Acceptance: representative images/screenshots/video are understood with grounded references and safe failure states.
+
+### 7. Multimodal understanding
+- [ ] Unify mixed text/audio/image/video/document inputs.
+- [ ] Add modality adapters and capability-aware model routing.
+- [ ] Preserve timestamps, page/frame locators and source provenance.
+- [ ] Add cross-modal reasoning and source-grounded summaries.
+- [ ] Add upload, decompression, malware-safe parsing and cancellation limits.
+- [ ] Acceptance: mixed-modality tasks work end-to-end with traceable references.
+
+### 8. Windows computer control
+- [ ] Build dedicated .NET UI Automation helper with strict authenticated typed IPC.
+- [ ] Add window/process discovery and safe focus management.
+- [ ] Add UIA-first element discovery and actions.
+- [ ] Add scoped keyboard/mouse/clipboard/display/volume controls.
+- [ ] Add screenshot/OCR fallback with confidence checks.
+- [ ] Add safe process/service controls; no arbitrary command pass-through or silent elevation.
+- [ ] Add post-action verification, evidence and recovery.
+- [ ] Add approvals for consequential actions.
+- [ ] Test real Windows apps, DPI scaling, multiple monitors and permission boundaries.
+- [ ] Acceptance: multi-step desktop tasks have verified postconditions and no unapproved privileged actions.
+
+### 9. Browser agent
+- [ ] Implement isolated Playwright worker and browser lifecycle.
+- [ ] Add isolated profiles/contexts and explicit user login handoff; never extract cookies/passwords.
+- [ ] Add DOM/accessibility-first navigation, tabs and page interaction.
+- [ ] Add safe forms, uploads and downloads with preview/quarantine/type checks.
+- [ ] Add domain/navigation policies and download-directory boundaries.
+- [ ] Pause for MFA/CAPTCHA; do not bypass human verification.
+- [ ] Defend against page/DOM/screenshot/download prompt injection.
+- [ ] Add approval, action trace and post-action verification.
+- [ ] Test session isolation, malicious pages, downloads, file access and browser crashes.
+- [ ] Acceptance: real browser workflows run in isolation and pause for authentication/sensitive side effects.
+
+### 10. Files and storage
+- [ ] Add indexed catalogue for explicitly approved roots.
+- [ ] Add safe content extraction/indexing for common file types.
+- [ ] Add duplicate and near-duplicate detection.
+- [ ] Add copy/move/rename/organize with dry-run and preview.
+- [ ] Add delete-to-trash/staging, undo and recovery.
+- [ ] Add explainable storage analysis and cleanup suggestions.
+- [ ] Test canonical paths, symlinks/reparse points, traversal and race conditions.
+- [ ] Add index freshness and ignored-folder controls.
+- [ ] Acceptance: approved roots can be searched/organized reversibly without escaping scope.
+
+### 11. Software development intelligence
+- [ ] Add project/workspace registration and repository boundaries.
+- [ ] Add coding agent with codebase indexing and task planning.
+- [ ] Add low-privilege execution sandbox with restricted filesystem/network/resources.
+- [ ] Add dependency/license/security inspection and install policy.
+- [ ] Add test/lint/build runners with output capture and cancellation.
+- [ ] Add Git status/diff/branch/commit workflows with approval for writes/pushes.
+- [ ] Add patch review, rollback and generated-code provenance.
+- [ ] Test sandbox isolation and malicious dependency handling.
+- [ ] Acceptance: coding tasks edit isolated workspaces, run tests, show diffs and remain sandboxed.
+
+### 12. Personal productivity
+- [ ] Add durable tasks/reminders, recurrence, priorities, deadlines and completion.
+- [ ] Add calendar adapters and event search/create/update/delete.
+- [ ] Support IANA time zones, DST, recurrence exceptions and missed-run policy.
+- [ ] Add daily/weekly briefings and user-configurable prioritization.
+- [ ] Add notifications, quiet hours, snooze and delivery preferences.
+- [ ] Require approval for calendar changes/invitations.
+- [ ] Acceptance: reminders/calendar operations survive restart and handle time zones correctly.
+
+### 13. Communication manager
+- [ ] Add scoped OAuth, connect/disconnect and token revocation.
+- [ ] Add mailbox search, thread reading and safe attachment preview.
+- [ ] Add draft creation/editing with recipient/content/attachment preview.
+- [ ] Send only after explicit approval of exact recipients/content/attachments.
+- [ ] Add reversible inbox organization and idempotent send verification.
+- [ ] Add email/attachment retention and redaction controls.
+- [ ] Acceptance: search/read/draft work and external sending always requires explicit approval.
+
+### 14. Entertainment and media
+- [ ] Add independent Spotify, YouTube and local media adapters.
+- [ ] Add search, playback, pause/resume, queue, volume and device selection.
+- [ ] Add scoped OAuth and connect/disconnect.
+- [ ] Add privacy controls for history/recommendations.
+- [ ] Handle unavailable/region-restricted content and provider outages.
+- [ ] Acceptance: media works across supported providers without exposing credentials.
+
+### 15. Live information
+- [ ] Add weather, news, maps/routes, traffic, sports, time and currency adapters.
+- [ ] Include source, timestamp, timezone and freshness in live results.
+- [ ] Add location permission and location selection.
+- [ ] Add route/map display and travel-mode preferences.
+- [ ] Add attribution, stale-data handling, fallback and rate limits.
+- [ ] Acceptance: live answers are sourced/timestamped and identify stale or unavailable data.
+
+### 16. Smart home and IoT
+- [ ] Add Home Assistant/MQTT adapters.
+- [ ] Add device discovery, registry, capabilities, state subscriptions and health.
+- [ ] Add device/capability allowlists.
+- [ ] Require strong approval for locks, alarms, cameras and other sensitive devices.
+- [ ] Verify commands against device state.
+- [ ] Add network/auth/credential protections and disconnect controls.
+- [ ] Acceptance: only allowed devices are controlled and sensitive actions are confirmed and verified.
+
+### 17. Proactive intelligence
+- [ ] Add user-defined time/event/task/service triggers.
+- [ ] Add quiet hours, rate limits, notification priorities and anti-spam.
+- [ ] Explain why each alert/suggestion was generated.
+- [ ] Add per-rule pause/disable/edit/delete.
+- [ ] Require approval for sensitive/high-impact actions.
+- [ ] Add durable trigger state, deduplication and restart recovery.
+- [ ] Acceptance: every proactive rule is inspectable and easy to disable.
+
+### 18. System administration
+- [ ] Add accurate CPU/RAM/disk/GPU/network/process telemetry.
+- [ ] Add diagnostics for backend, DB, workers, providers, audio and native helper.
+- [ ] Add safe maintenance recommendations with impact explanations.
+- [ ] Add cleanup actions with dry-run, preview and approval.
+- [ ] Add crash detection and privacy-safe diagnostic bundle.
+- [ ] Add safe mode and emergency stop.
+- [ ] Acceptance: telemetry is accurate and maintenance never performs unapproved privileged/destructive actions.
+
+### 19. Security and permissions
+- [ ] Complete server-side default-deny authorization for every API/tool.
+- [ ] Complete P0–P5 policy and resource-scoped grants.
+- [ ] Complete exact-argument, single-use, expiring approvals and side-effect audit.
+- [ ] Add emergency stop and independent agent/tool/provider disable.
+- [ ] Complete loopback IPC authentication, origin/CSRF protection and minimal Tauri capabilities.
+- [ ] Complete OS secret storage, rotation/revocation and secret scanning.
+- [ ] Add security suites for path escape, SSRF/DNS rebinding, prompt injection, replay and sandbox boundaries.
+- [ ] Add safe download/document handling and OAuth scope review.
+- [ ] Review threat model for every new tool, worker, integration and data flow.
+- [ ] Complete independent security review and resolve all critical/high findings.
+- [ ] Acceptance: threat-model scenarios pass; no unresolved critical/high findings.
+
+### 20. Workflow automation
+- [ ] Add workflow builder for triggers, conditions, actions and branches.
+- [ ] Add durable scheduler, time zones, recurrence and missed-run policy.
+- [ ] Add workflow versioning, validation, dry-run and preview.
+- [ ] Add approval gates and scoped credentials.
+- [ ] Add durable state, retries, cancellation, checkpoints and recovery.
+- [ ] Add history, step logs, notifications and disable controls.
+- [ ] Acceptance: users can create/inspect/pause/resume/cancel workflows safely.
+
+### 21. Desktop interface and experience
+- [ ] Complete dashboard with truthful service/provider/task/worker/resource status.
+- [ ] Complete streaming conversation, history, context controls and interruption.
+- [ ] Complete task monitor with live progress, step trace, cancellation and recovery.
+- [ ] Add HUD/compact mode and configurable layouts.
+- [ ] Complete settings for models, privacy, voice, integrations and budgets.
+- [ ] Add plugin/integration manager with scopes, health, connect/disconnect/revoke.
+- [ ] Add notification center and proactive controls.
+- [ ] Complete accessibility and localization-ready UI.
+- [ ] Add error boundaries, offline/degraded states and recovery actions.
+- [ ] Acceptance: capabilities are discoverable, understandable and controllable from the desktop UI.
+
+### Cross-system capabilities
+- [ ] Custom commands and user-defined agents/tools/workflows.
+- [ ] Plugin/integration management and application-specific automation profiles.
+- [ ] Voice personalization and device settings.
+- [ ] Project workspaces and system-wide search.
+- [ ] Conversation export/deletion including derived data.
+- [ ] Backup, restore, rollback and migration recovery.
+- [ ] Model usage/cost budgets, benchmarking and capability registry.
+- [ ] Configuration import/export with secret-safe behavior.
+- [ ] Notification routing, quiet hours and privacy/retention center.
+
+### Reliability, operations and quality
+- [ ] Finish graceful startup/shutdown and worker lifecycle.
+- [ ] Add crash recovery and NEEDS_USER states for ambiguous side effects.
+- [ ] Complete database backup/restore, integrity and rollback tests.
+- [ ] Add scheduled backups to user-selected protected destinations.
+- [ ] Add bounded queues, rate limits, backpressure and concurrency controls.
+- [ ] Add resource-aware model loading/unloading and low-resource mode.
+- [ ] Benchmark startup, memory, CPU/GPU, voice latency and task throughput.
+- [ ] Add soak, crash/restart, corruption and recovery tests.
+- [ ] Add real-Windows end-to-end tests for critical journeys.
+- [ ] Complete safe-mode/emergency-stop acceptance and operational runbooks.
+- [ ] Verify no secrets, user data, runtime databases, model binaries or browser profiles are tracked.
+
+### Windows packaging and release
+- [ ] Build reproducible production artifacts for desktop, backend and native helper.
+- [ ] Bundle backend executable and required runtime resources.
+- [ ] Complete installer, first-run setup and dependency checks.
+- [ ] Test clean install, upgrade, repair, uninstall and reinstall on supported Windows versions.
+- [ ] Define user-data retention/deletion during uninstall.
+- [ ] Add signed update verification, key custody and rollback.
+- [ ] Back up user data before schema migrations during upgrades.
+- [ ] Add model download manager with checksums, disk checks, pause/resume and cleanup.
+- [ ] Complete hardware/audio setup wizard.
+- [ ] Add release notes, versioning, license notices, SBOM and provenance.
+- [ ] Select and add a project license after dependency review.
+- [ ] Sign and verify installer/update artifacts.
+- [ ] Complete clean-machine install and final smoke test.
+
+## Final release gates
+- [ ] All 21 systems are **Verified** in `docs/architecture/FEATURE_ACCEPTANCE.md`.
+- [ ] Every cross-system capability is implemented or removed from scope with user approval.
+- [ ] All CI workflows pass on the exact release commit.
+- [ ] Unit, contract, integration, end-to-end, security and performance suites pass.
+- [ ] Independent security review has no unresolved critical/high findings.
+- [ ] Windows clean install, upgrade, rollback, uninstall and recovery are verified.
+- [ ] Backup/restore works on a clean test profile.
+- [ ] No unresolved data-loss, privilege-escalation, secret-leakage or unapproved-side-effect defects.
+- [ ] Documentation, runbooks, release notes, license and SBOM are complete.
+- [ ] Final user acceptance test passes on the target Windows PC.
+
+## Completed work log
+Move tasks here only after acceptance evidence is recorded. This log does not replace full system verification.
+
+- 2026-12-28 — Created this tracker from the 21-system roadmap, feature acceptance register, architecture, threat model, data model, API contracts, operations guide and service registry.
+- 2026-12-28 — Inventoried existing implementation foundations above; they are not counted as complete systems.
