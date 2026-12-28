@@ -1170,6 +1170,7 @@ async def stream_chat(payload: ChatRequest, request: Request):
         import time
 
         completed = False
+        chunks = []
         started = time.perf_counter()
 
         def event(name: str, data: dict) -> str:
@@ -1189,13 +1190,14 @@ async def stream_chat(payload: ChatRequest, request: Request):
                 yield event("done", cached_response)
                 return
 
-            chunks = []
             selected_provider = payload.provider
+            selected_model = payload.model or "" 
             fallback_used = False
             async for item in model_router.stream_resilient(
                 payload.provider, assembled, payload.model
             ):
                 selected_provider = item["provider"]
+                selected_model = item.get("model", selected_model)
                 fallback_used = fallback_used or item.get("fallback_used", False)
                 chunks.append(item["delta"])
                 yield event("delta", {"text": item["delta"]})
@@ -1207,7 +1209,7 @@ async def stream_chat(payload: ChatRequest, request: Request):
             response_data = {
                 "conversation_id": conversation_id,
                 "provider": selected_provider,
-                "model": payload.model or "",
+                "model": selected_model,
                 "text": answer,
                 "usage": {"prompt_tokens_estimate": token_estimate, "completion_tokens_estimate": output_tokens},
                 "intent": intent,
@@ -1231,7 +1233,7 @@ async def stream_chat(payload: ChatRequest, request: Request):
         except asyncio.CancelledError:
             raise
         except ModelUnavailable as exc:
-            yield event("error", {"code": "PROVIDER_UNAVAILABLE", "message": str(exc), "partial": False})
+            yield event("error", {"code": "PROVIDER_UNAVAILABLE", "message": str(exc), "partial": bool(chunks)})
         except Exception:
             logger.warning("streaming_chat_failed", conversation_id=conversation_id)
             yield event("error", {"code": "STREAM_FAILED", "message": "The response stream failed. No partial assistant message was saved.", "partial": False})
