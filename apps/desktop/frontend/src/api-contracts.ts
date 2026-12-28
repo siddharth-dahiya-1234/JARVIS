@@ -1,5 +1,5 @@
 /** Shared client contracts for the versioned JARVIS HTTP and event APIs. */
-export const API_CONTRACT_VERSION = "1.0.0" as const;
+export const API_CONTRACT_VERSION = "1.1.0" as const;
 
 export type ServiceState =
   | "NOT_CONFIGURED"
