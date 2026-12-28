@@ -192,3 +192,72 @@ def test_multi_agent_task_route_runs_and_exposes_steps(monkeypatch):
         steps = client.get(f"/api/v1/tasks/{task_id}/steps")
         assert steps.status_code == 200
         assert steps.json()["steps"][0]["status"] == "COMPLETED"
+
+
+def test_provider_credentials_can_be_saved_and_removed_with_local_session(monkeypatch):
+    from jarvis.app import providers, settings
+
+    saved = {}
+    monkeypatch.setattr(settings, "local_token", "a" * 48)
+    monkeypatch.setattr(providers.vault, "set_secret", lambda provider, secret: saved.__setitem__(provider, secret))
+    monkeypatch.setattr(providers.vault, "delete_secret", lambda provider: saved.pop(provider, None))
+
+    with TestClient(app) as client:
+        headers = {"X-Jarvis-Session": "a" * 48}
+        stored = client.put(
+            "/api/v1/providers/openai/credential",
+            headers=headers,
+            json={"api_key": "test-provider-key-123"},
+        )
+        assert stored.status_code == 200
+        assert stored.json()["configured"] is True
+        assert saved["openai"] == "test-provider-key-123"
+
+        removed = client.delete("/api/v1/providers/openai/credential", headers=headers)
+        assert removed.status_code == 200
+        assert removed.json()["configured"] is False
+        assert "openai" not in saved
+
+
+def test_provider_credentials_reject_invalid_or_wrong_session(monkeypatch):
+    from jarvis.app import settings
+
+    monkeypatch.setattr(settings, "local_token", "b" * 48)
+    with TestClient(app) as client:
+        invalid = client.put(
+            "/api/v1/providers/openai/credential",
+            headers={"X-Jarvis-Session": "b" * 48},
+            json={"api_key": "short"},
+        )
+        assert invalid.status_code == 422
+
+        denied = client.put(
+            "/api/v1/providers/openai/credential",
+            headers={"X-Jarvis-Session": "wrong"},
+            json={"api_key": "test-provider-key-123"},
+        )
+        assert denied.status_code == 401
+
+
+def test_service_registry_reports_unconfigured_capabilities():
+    with TestClient(app) as client:
+        response = client.get("/api/v1/services")
+        assert response.status_code == 200
+        services = {item["service_id"]: item for item in response.json()["services"]}
+        assert services["database"]["state"] == "READY"
+        assert services["voice"]["state"] == "NOT_CONFIGURED"
+        assert services["browser"]["state"] == "NOT_CONFIGURED"
+
+
+def test_task_cannot_be_started_twice_after_completion(monkeypatch):
+    async def fake_complete(provider, messages, model=None):
+        return {"provider": provider, "model": "test-model", "text": "Finished.", "usage": {}}
+
+    monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
+    with TestClient(app) as client:
+        created = client.post("/api/v1/tasks", json={"goal": "Execute exactly once"})
+        task_id = created.json()["id"]
+        first = client.post(f"/api/v1/tasks/{task_id}/execute", json={"provider": "openai"})
+        second = client.post(f"/api/v1/tasks/{task_id}/execute", json={"provider": "openai"})
+        assert first.status_code == 202
+        assert second.status_code == 409
