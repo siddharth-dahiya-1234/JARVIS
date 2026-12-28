@@ -114,6 +114,10 @@ The Documents Workbench discovers workspace documents and supports bounded, read
 
 Local reminders are stored in SQLite with timezone-aware due times. The authenticated API supports create, list, update, delete and snooze. Daily, weekday, weekly and monthly recurrence is persisted and advanced in the reminder time zone when a due occurrence is claimed. Due reminders are atomically claimed to prevent duplicate delivery. The desktop notification option displays due alerts while JARVIS is running and Windows/WebView notifications are allowed. Quiet hours, missed-alert recovery after app shutdown, OS-level scheduling independent of the running UI and external calendar sync remain future work.
 
+## Live weather
+
+The authenticated Weather Workbench resolves a city and displays current conditions plus a three-day forecast using fixed Open-Meteo geocoding and forecast endpoints. No API key is required. Requests use bounded timeouts, do not follow redirects, disable ambient proxy configuration, and accept only a city name rather than a caller-supplied URL. News, maps, sports and other live-information adapters remain future work.
+
 ## Windows installer status
 
 The Windows Release Bundle workflow builds the backend executable and Tauri NSIS installer. A successful installer artifact exists for commit `bcb4bb6`; the newer Part 3 head still needs a fresh bundle and installation acceptance on a clean Windows machine. See [the release workflow](https://github.com/siddharth-dahiya-1234/JARVIS/actions/workflows/windows-release.yml) and [Part 3 draft PR](https://github.com/siddharth-dahiya-1234/JARVIS/pull/2).
