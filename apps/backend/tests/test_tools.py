@@ -28,7 +28,7 @@ async def test_tool_rejects_unknown_arguments():
 async def test_external_side_effect_requires_approval():
     registry = ToolRegistry(AuthorizationService())
     registry.register(
-        ToolDefinition("test.send", "Test", PermissionClass.EXTERNAL_SIDE_EFFECT, frozenset(), frozenset()),
+        ToolDefinition("test.send", "Test", PermissionClass.EXTERNAL_SIDE_EFFECT, frozenset(), frozenset(), postcondition=lambda result: result.get("sent") is True),
         lambda _: {"sent": True},
     )
     with pytest.raises(PermissionError):
