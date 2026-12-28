@@ -127,10 +127,10 @@ class _PinnedBackend(httpx.AsyncHTTPTransport):
         original_url = request.url
         original_host = request.headers.get("host")
         original_extensions = dict(request.extensions)
-        request.url = original_url.copy_with(host=self._address)
+        pinned_host = f"[{self._address}]" if ":" in self._address else self._address
+        request.url = original_url.copy_with(host=pinned_host)
         request.headers["host"] = original_host or self._hostname
         request.extensions["sni_hostname"] = self._hostname.encode("ascii")
-        request.extensions["server_hostname"] = self._hostname
         try:
             return await super().handle_async_request(request)
         finally:
