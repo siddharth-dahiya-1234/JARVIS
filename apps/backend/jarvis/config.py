@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     local_token: str | None = None
 
     @property
+    def workspace_dir(self) -> Path:
+        return self.data_dir.parent / "workspace"
+
+    @property
     def database_path(self) -> Path:
         return self.data_dir / "database" / "jarvis.sqlite3"
 
