@@ -152,10 +152,10 @@ These are already represented in the codebase. They are foundations, not claims 
 ### 10. Files and storage
 - [ ] Add indexed catalogue for explicitly approved roots.
 - [ ] Add safe content extraction/indexing for common file types.
-- [ ] Add duplicate and near-duplicate detection.
+- [ ] Add near-duplicate detection; exact duplicate detection is implemented with bounded SHA-256 hashing and remains read-only.
 - [ ] Add copy/move/rename/organize with dry-run and preview.
 - [ ] Add delete-to-trash/staging, undo and recovery.
-- [ ] Add explainable storage analysis and cleanup suggestions.
+- [ ] Add cleanup suggestions and reversible cleanup workflows; bounded read-only storage analysis is implemented.
 - [ ] Test canonical paths, symlinks/reparse points, traversal and race conditions.
 - [ ] Add index freshness and ignored-folder controls.
 - [ ] Acceptance: approved roots can be searched/organized reversibly without escaping scope.
@@ -328,3 +328,4 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 
 - 2026-12-28 — Hardened the public research fetcher against HTTP decompression bombs: explicitly request identity encoding, reject compressed response encodings, and consume bounded raw response bytes. Added a regression test that verifies the response body is not read and the response is closed when compression is rejected. Backend CI and frontend CI passed on implementation commit `b864c5c`; native CI was still running at the time of this update.
 - 2026-12-28 — Updated ADR 0011 to document the compressed-response policy and its validation evidence.
+- 2026-12-28 — Added authenticated, read-only workspace storage analysis: file inventory totals, extension breakdown, largest files, and exact duplicate groups using chunked SHA-256 hashing with file-count/hash-byte budgets and change-during-scan checks. Added backend unit/API authorization tests and a desktop analysis panel. Exact-duplicate analysis is complete; near-duplicate detection, cleanup recommendations, indexing, and reversible file operations remain outstanding.
