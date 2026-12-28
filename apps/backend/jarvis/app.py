@@ -51,6 +51,8 @@ from .voice import VoiceService, VoiceUnavailable, VoiceTranscriptionError
 from .browser import BrowserFetchError, BrowserURLPolicyError, validate_public_https_url
 from .research import research_page
 from .observability import RequestMetrics, TraceStore, configure_logging
+from .resource_budget import ResourceBudget
+from .rate_limit import SlidingWindowRateLimiter
 
 settings = get_settings()
 configure_logging(settings.log_level)
@@ -60,7 +62,11 @@ trace_store = TraceStore()
 database = Database(settings.database_path)
 vault = CredentialVault()
 providers = ProviderRegistry(vault)
-model_router = ModelRouter(vault, max_concurrency=settings.provider_concurrency)
+model_router = ModelRouter(
+    vault,
+    max_concurrency=settings.provider_concurrency,
+    requests_per_minute=settings.max_provider_requests_per_minute,
+)
 authorization = AuthorizationService()
 tool_registry = ToolRegistry(authorization)
 register_builtin_tools(tool_registry)
@@ -81,9 +87,18 @@ voice_service = VoiceService(settings.voice_model, settings.voice_model_dir)
 task_semaphore = asyncio.Semaphore(settings.task_concurrency)
 network_semaphore = asyncio.Semaphore(settings.network_concurrency)
 cpu_worker_semaphore = asyncio.Semaphore(settings.cpu_worker_concurrency)
+network_rate_limiter = SlidingWindowRateLimiter(settings.max_network_requests_per_minute)
+resource_budget = ResourceBudget(
+    settings.data_dir,
+    max_process_memory_mb=settings.max_process_memory_mb,
+    min_free_disk_mb=settings.min_free_disk_mb,
+    min_free_gpu_mb=settings.min_free_gpu_mb,
+    max_cpu_percent=settings.max_cpu_percent,
+)
 
 
 async def _research_page_with_budget(url: str):
+    await network_rate_limiter.acquire("public_research")
     async with network_semaphore:
         return await research_page(url)
 active_task_jobs: dict[str, asyncio.Task] = {}
@@ -413,6 +428,9 @@ async def export_safe_diagnostics(request: Request):
             "max_pending_events": settings.max_pending_events,
         },
         "http_metrics": request_metrics.snapshot(),
+        "resource_metrics": resource_budget.snapshot(),
+        "provider_rate_usage": await model_router._request_limiter.snapshot(),
+        "network_rate_usage": await network_rate_limiter.snapshot(),
         "traces": trace_store.snapshot(),
         "privacy": {
             "trace_payloads_included": False,
@@ -477,6 +495,13 @@ async def transcribe_voice(
     ):
         raise HTTPException(status_code=422, detail="Invalid language code.")
 
+    admitted, reason_code, _snapshot = resource_budget.admission()
+    if not admitted:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Voice processing paused by resource budget: {reason_code}.",
+            headers={"Retry-After": "30"},
+        )
     maximum_bytes = settings.max_voice_upload_mb * 1024 * 1024
     payload = await audio.read(maximum_bytes + 1)
     if not payload:
@@ -723,6 +748,13 @@ async def test_provider_connection(provider_id: str, request: Request):
 @app.post("/api/v1/tasks", status_code=status.HTTP_202_ACCEPTED)
 async def create_task(payload: TaskCreate, request: Request):
     _require_local_session(request)
+    admitted, reason_code, _snapshot = resource_budget.admission()
+    if not admitted:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Task admission paused by resource budget: {reason_code}.",
+            headers={"Retry-After": "30"},
+        )
     try:
         task = await database.create_task(
             payload.goal,
