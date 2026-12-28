@@ -156,9 +156,15 @@ class ContextAssembler:
 class CentralAIBrain:
     """Policy-aware coordinator for routing, bounded context and truthful response validation."""
 
-    def __init__(self, model_router: Any, limits: BrainLimits | None = None):
+    def __init__(
+        self,
+        model_router: Any,
+        limits: BrainLimits | None = None,
+        pricing: dict[str, dict[str, float]] | None = None,
+    ):
         self.model_router = model_router
         self.limits = limits or BrainLimits()
+        self.pricing = pricing or {}
         self.intent_router = IntentRouter()
         self.context_assembler = ContextAssembler(self.limits)
 
@@ -204,25 +210,38 @@ class CentralAIBrain:
             "latency_ms": elapsed_ms,
             "input_tokens": self._token_count(usage, "input"),
             "output_tokens": self._token_count(usage, "output"),
-            "estimated_cost_usd": self._estimate_cost(result.get("provider", provider), result.get("model", model), usage),
-            "cost_estimate_status": "pricing_not_configured",
+            "estimated_cost_usd": self.estimate_cost(result.get("provider", provider), result.get("model", model), usage),
+            "cost_estimate_status": (
+                "estimated_from_configured_rates"
+                if self.estimate_cost(result.get("provider", provider), result.get("model", model), usage) is not None
+                else "pricing_not_configured"
+            ),
             "verified": False,
         }
 
     @staticmethod
     def _token_count(usage: dict[str, Any], direction: str) -> int | None:
-        keys = ("prompt_tokens", "input_tokens", "prompt_eval_count") if direction == "input" else ("completion_tokens", "output_tokens", "candidates_token_count", "eval_count")
+        keys = ("prompt_tokens", "input_tokens", "prompt_eval_count", "promptTokenCount") if direction == "input" else ("completion_tokens", "output_tokens", "candidates_token_count", "candidatesTokenCount", "eval_count")
         for key in keys:
             value = usage.get(key)
             if isinstance(value, int) and value >= 0:
                 return value
         return None
 
-    @staticmethod
-    def _estimate_cost(provider: str, model: str | None, usage: dict[str, Any]) -> float | None:
-        # No fabricated pricing. Only calculate when a provider returns billable token counts
-        # and a reviewed per-model price entry is available.
-        return None
+    def estimate_cost(self, provider: str, model: str | None, usage: dict[str, Any]) -> float | None:
+        # No fabricated pricing. Only calculate when explicit reviewed rates and token counts exist.
+        rates = self.pricing.get(model or "") or self.pricing.get(provider)
+        if not rates:
+            return None
+        input_tokens = self._token_count(usage, "input")
+        output_tokens = self._token_count(usage, "output")
+        if input_tokens is None or output_tokens is None:
+            return None
+        amount = (
+            input_tokens * float(rates["input_per_million_usd"])
+            + output_tokens * float(rates["output_per_million_usd"])
+        ) / 1_000_000
+        return round(amount, 8)
 
 
 def validate_plan(raw: str, allowed_agents: set[str]) -> BrainPlan:
