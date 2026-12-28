@@ -61,6 +61,12 @@ def test_workspace_rejects_windows_style_path_traversal(tmp_path: Path):
         service.read_text(r"..\\outside.txt")
 
 
+def test_workspace_rejects_windows_drive_paths_on_non_windows_hosts(tmp_path: Path):
+    service = WorkspaceFileService(tmp_path / "workspace")
+    with pytest.raises(FileScopeError):
+        service.read_text(r"C:\\Windows\\win.ini")
+
+
 def test_workspace_rejects_symlink_access(tmp_path: Path):
     root = tmp_path / "workspace"
     root.mkdir()
