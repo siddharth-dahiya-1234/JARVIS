@@ -233,3 +233,15 @@ async def execute_tool(tool_id: str, payload: ToolExecute):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/conversations")
+async def list_conversations():
+    return {"conversations": await database.list_conversations()}
+
+
+@app.get("/api/v1/conversations/{conversation_id}/messages")
+async def list_conversation_messages(conversation_id: str):
+    if not await database.conversation_exists(conversation_id):
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return {"conversation_id": conversation_id, "messages": await database.get_messages(conversation_id)}
