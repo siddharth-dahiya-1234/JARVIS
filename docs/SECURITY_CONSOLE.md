@@ -30,6 +30,8 @@ After unlocking the Security Console, the AI provider section can save or remove
 - The current built-in tool catalogue contains only a safe time utility. No external-action tool is enabled by default.
 - Audit records intentionally omit raw tool arguments and secret values.
 
+The local session now also protects private task, conversation, memory, agent, tool and voice-transcription APIs. The desktop app passes the unlocked session header to these routes. In production, protected APIs fail closed if `JARVIS_LOCAL_TOKEN` is not configured. The default `development` environment intentionally permits loopback development access without a token; set `JARVIS_ENV=production` when testing the production security boundary.
+
 The unlocked console also provides read-only workspace file listing, filename search and text preview. The backend enforces the local session token and canonical workspace boundary for these routes. Browser requests carrying an Origin header are restricted to the configured Tauri and local development origins.
 
 Do not expose the backend port beyond loopback or share the local session token. The token is a local administrative credential, not an AI-provider API key.
