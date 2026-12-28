@@ -11,7 +11,7 @@ type Approval = {
   created_at: string;
 };
 type AuditEvent = {
-  id: number;
+  id: string;
   actor: string;
   action: string;
   resource: string;
