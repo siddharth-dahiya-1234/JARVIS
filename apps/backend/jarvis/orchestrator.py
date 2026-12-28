@@ -31,7 +31,7 @@ class AgentOrchestrator:
         model: str | None = None,
     ) -> dict[str, Any]:
         catalog = [
-            {"agent_id": item.agent_id, "purpose": item.purpose}
+            {"agent_id": item["agent_id"], "purpose": item["purpose"]}
             for item in self.agents.list_agents()
             if item["enabled"] and item["agent_id"] not in {"main", "security"}
         ]
