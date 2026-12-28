@@ -90,6 +90,8 @@ async def test_rejected_approval_cannot_be_consumed(tmp_path):
         request = await approvals.create_request("mail.send", {"to": "user@example.com"})
         rejected = await approvals.reject(request["id"])
         assert rejected["status"] == "REJECTED"
+        events = await database.list_audit_events()
+        assert events[0]["action"] == "approval.reject"
         with pytest.raises(ApprovalError):
             await approvals.consume(
                 request["id"],
@@ -111,6 +113,8 @@ async def test_expired_approval_is_marked_and_cannot_be_approved(tmp_path):
             await approvals.approve(request["id"])
         listed = await approvals.list_requests()
         assert listed[0]["status"] == "EXPIRED"
+        events = await database.list_audit_events()
+        assert events[0]["action"] == "approval.expire"
     finally:
         await database.close()
 
