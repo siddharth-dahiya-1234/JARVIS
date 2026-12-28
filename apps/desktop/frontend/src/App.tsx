@@ -1,0 +1,112 @@
+import { useEffect, useState } from "react";
+import {
+  Activity, Bot, BrainCircuit, Cpu, Database, FolderSearch, Gauge,
+  Headphones, Layers3, Mic, Monitor, Network, Radio, ShieldCheck,
+  Sparkles, Workflow, Zap
+} from "lucide-react";
+
+const API = "http://127.0.0.1:8765/api/v1";
+
+type Health = { status: string; version: string; services: { service_id: string; state: string; message: string }[] };
+type Provider = { provider_id: string; display_name: string; configured: boolean; state: string };
+
+const systems = [
+  ["AI Brain", BrainCircuit], ["Memory", Database], ["Agents", Bot],
+  ["Voice", Headphones], ["Vision", Sparkles], ["Windows Control", Monitor],
+  ["Browser", Network], ["Files", FolderSearch], ["Coding", Layers3],
+  ["Productivity", Workflow], ["Communication", Radio], ["Media", Headphones],
+  ["Live Information", Activity], ["Smart Home", Zap], ["Proactive AI", Gauge],
+  ["System Admin", Cpu], ["Security", ShieldCheck], ["Automation", Workflow],
+  ["Research", FolderSearch], ["Documents", Database], ["JARVIS Core", Bot],
+] as const;
+
+function App() {
+  const [health, setHealth] = useState<Health | null>(null);
+  const [providers, setProviders] = useState<Provider[]>([]);
+  const [tasks, setTasks] = useState<{ id: string; goal: string; status: string }[]>([]);
+  const [goal, setGoal] = useState("");
+  const [error, setError] = useState("");
+
+  async function refresh() {
+    try {
+      const [h, p, t] = await Promise.all([
+        fetch(`${API}/health`), fetch(`${API}/providers`), fetch(`${API}/tasks`)
+      ]);
+      if (!h.ok || !p.ok || !t.ok) throw new Error("Backend returned an error");
+      setHealth(await h.json());
+      setProviders((await p.json()).providers);
+      setTasks((await t.json()).tasks);
+      setError("");
+    } catch {
+      setHealth(null);
+      setError("Backend unavailable. Start the JARVIS backend service.");
+    }
+  }
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 5000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  async function createTask(event: React.FormEvent) {
+    event.preventDefault();
+    if (!goal.trim()) return;
+    const response = await fetch(`${API}/tasks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ goal: goal.trim() }),
+    });
+    if (!response.ok) {
+      setError("Could not create task.");
+      return;
+    }
+    setGoal("");
+    await refresh();
+  }
+
+  return (
+    <main className="shell">
+      <aside className="sidebar">
+        <div className="brand"><div className="brand-orb"><BrainCircuit size={24}/></div><div><b>J.A.R.V.I.S.</b><small>PERSONAL AI SYSTEM</small></div></div>
+        <div className="nav-label">COMMAND</div>
+        <button className="nav active"><Activity size={17}/> Overview</button>
+        <button className="nav"><Bot size={17}/> Agents <span>21</span></button>
+        <button className="nav"><Workflow size={17}/> Workflows</button>
+        <button className="nav"><Database size={17}/> Memory</button>
+        <button className="nav"><FolderSearch size={17}/> Research & Files</button>
+        <div className="nav-label">SYSTEM</div>
+        <button className="nav"><ShieldCheck size={17}/> Security</button>
+        <button className="nav"><Network size={17}/> Integrations</button>
+        <button className="nav"><Gauge size={17}/> Diagnostics</button>
+        <div className="sidebar-bottom"><span className={health ? "pulse" : "pulse off"}/><div><b>{health ? "CORE ONLINE" : "CORE OFFLINE"}</b><small>LOCAL INSTANCE</small></div></div>
+      </aside>
+
+      <section className="main">
+        <header className="topbar">
+          <div><div className="eyebrow">PERSONAL INTELLIGENCE SYSTEM</div><h1>Command overview</h1></div>
+          <div className="top-status"><span className={health ? "pulse" : "pulse off"}/>{health ? "SYSTEM CONNECTED" : "CONNECTING"}<span className="version">v0.1.0</span></div>
+        </header>
+
+        {error && <div className="alert">{error}</div>}
+
+        <section className="hero">
+          <div className="hero-copy"><div className="eyebrow cyan">JARVIS INTELLIGENCE</div><h2>At your command.</h2><p>Your desktop intelligence system is initializing. Core services and connected providers will appear here as they come online.</p><form className="command" onSubmit={createTask}><Sparkles size={18}/><input value={goal} onChange={e => setGoal(e.target.value)} placeholder="Create a task or describe what you need..." /><button type="submit">Queue task</button></form></div>
+          <div className="core-visual"><div className="ring ring-a"/><div className="ring ring-b"/><div className="core"><BrainCircuit size={48}/></div><div className="orbit-dot"/></div>
+        </section>
+
+        <div className="section-head"><div><div className="eyebrow">CAPABILITY MATRIX</div><h3>21 intelligence systems</h3></div><span className="muted">Full product scope</span></div>
+        <section className="systems">{systems.map(([name, Icon], index) => <div className="system" key={name}><div className="system-icon"><Icon size={18}/></div><div><b>{name}</b><small>{index < 3 ? "Foundation" : "Planned module"}</small></div><span className="state-dot"/></div>)}</section>
+
+        <div className="columns">
+          <section className="panel"><div className="panel-head"><div><div className="eyebrow">EXECUTION ENGINE</div><h3>Recent tasks</h3></div><span className="muted">{tasks.length} stored</span></div>{tasks.length ? tasks.slice(0, 6).map(task => <div className="task" key={task.id}><span className="task-icon"><Workflow size={16}/></span><div><b>{task.goal}</b><small>{task.status}</small></div></div>) : <div className="empty">No tasks queued yet.</div>}</section>
+          <section className="panel"><div className="panel-head"><div><div className="eyebrow">PROVIDER LAYER</div><h3>AI connections</h3></div></div>{providers.map(provider => <div className="provider" key={provider.provider_id}><span>{provider.display_name}</span><span className={provider.configured ? "tag ready" : "tag"}>{provider.state}</span></div>)}</section>
+        </div>
+
+        <footer><span>J.A.R.V.I.S. · WINDOWS DESKTOP</span><span>{health?.services.length ?? 0} services reporting · Local-first</span></footer>
+      </section>
+    </main>
+  );
+}
+
+export default App;
