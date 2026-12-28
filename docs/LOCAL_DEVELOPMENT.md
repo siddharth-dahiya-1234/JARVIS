@@ -17,7 +17,7 @@ From the repository root in PowerShell:
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -e ".\apps\backend[dev]"
+.\.venv\Scripts\python.exe -m pip install -e ".\apps\backend[dev,voice]"
 ```
 
 Generate a local session token and configure the backend environment. The token protects provider credential changes, workspace file access, approvals and the audit API.
