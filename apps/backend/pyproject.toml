@@ -17,7 +17,8 @@ dependencies = [
   "httpx>=0.28,<1",
   "structlog>=25,<26",
   "python-multipart>=0.0.20,<1",
-  "beautifulsoup4>=4.12,<5",\n  "psutil>=6,<8"
+  "beautifulsoup4>=4.12,<5",
+  "psutil>=6,<8"
 ]
 
 [project.optional-dependencies]
