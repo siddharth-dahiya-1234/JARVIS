@@ -75,6 +75,16 @@ class TraceStore:
             "name": name[:120],
         }
 
+    def activate(self, span: dict[str, str]):
+        return _trace_context.set({
+            "trace_id": span["trace_id"],
+            "span_id": span["span_id"],
+        })
+
+    @staticmethod
+    def deactivate(token) -> None:
+        _trace_context.reset(token)
+
     def finish_span(
         self,
         span: dict[str, str],
