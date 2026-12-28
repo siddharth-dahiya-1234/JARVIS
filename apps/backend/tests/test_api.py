@@ -137,3 +137,23 @@ def test_task_execution_rejects_unknown_task():
             json={"provider": "openai"},
         )
         assert response.status_code == 404
+
+
+def test_task_execution_persists_provider_failure(monkeypatch):
+    from jarvis.llm import ModelUnavailable
+
+    async def unavailable(provider, messages, model=None):
+        raise ModelUnavailable("OpenAI is not configured.")
+
+    monkeypatch.setattr("jarvis.app.model_router.complete", unavailable)
+    with TestClient(app) as client:
+        created = client.post("/api/v1/tasks", json={"goal": "Run without credentials"})
+        task_id = created.json()["id"]
+        started = client.post(
+            f"/api/v1/tasks/{task_id}/execute",
+            json={"provider": "openai"},
+        )
+        assert started.status_code == 202
+        task = client.get(f"/api/v1/tasks/{task_id}").json()
+        assert task["status"] == "FAILED"
+        assert "not configured" in task["result"]["error"]
