@@ -1313,7 +1313,7 @@ async def search_memory(payload: MemorySearch, request: Request):
     return {"memories": await database.search_memories(payload.query, payload.limit, payload.project_id)}
 
 
-@app.post("/api/v1/memory/ingest")
+@app.post("/api/v1/memory/ingest", status_code=status.HTTP_201_CREATED)
 async def ingest_memory(payload: MemoryIngest, request: Request):
     _require_local_session(request)
     if not payload.approved:
