@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import SecurityConsole from "./SecurityConsole";
 import MemoryManager from "./MemoryManager";
 import {
@@ -62,10 +63,30 @@ function App() {
   }
 
   useEffect(() => {
-    void refresh();
+    let active = true;
+    void invoke<string>("start_backend")
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) void refresh();
+      });
     const timer = window.setInterval(() => void refresh(), 5000);
-    return () => window.clearInterval(timer);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, []);
+
+  async function restartBackend() {
+    setError("");
+    try {
+      await invoke("stop_backend");
+      await invoke("start_backend");
+      await new Promise(resolve => window.setTimeout(resolve, 900));
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not restart the backend.");
+    }
+  }
 
   async function sendChat(event: FormEvent) {
     event.preventDefault();
@@ -218,7 +239,7 @@ function App() {
       <section className="main">
         <header className="topbar">
           <div><div className="eyebrow">PERSONAL INTELLIGENCE SYSTEM</div><h1>Command overview</h1></div>
-          <div className="top-status"><span className={health ? "pulse" : "pulse off"}/>{health ? "SYSTEM CONNECTED" : "CONNECTING"}<span className="version">v0.1.0</span></div>
+          <div className="top-status"><span className={health ? "pulse" : "pulse off"}/>{health ? "SYSTEM CONNECTED" : "CONNECTING"}<button className="task-run" onClick={() => void restartBackend()}>Restart backend</button><span className="version">v0.1.0</span></div>
         </header>
 
         {error && <div className="alert">{error}</div>}
