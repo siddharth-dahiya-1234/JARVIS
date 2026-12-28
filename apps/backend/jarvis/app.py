@@ -41,6 +41,7 @@ from .models import (
     CSVAnalysisRequest,
     DocumentReadRequest,
     ReminderCreate,
+    DocumentReadResponse,
     ReminderUpdate,
     HealthResponse,
     MemoryCreate,
@@ -2001,7 +2002,7 @@ async def list_workspace_files(request: Request):
     return {"files": app.state.files.list_files()}
 
 
-@app.post("/api/v1/files/read-document")
+@app.post("/api/v1/files/read-document", response_model=DocumentReadResponse)
 async def read_workspace_document(payload: DocumentReadRequest, request: Request):
     _require_local_session(request)
     try:
