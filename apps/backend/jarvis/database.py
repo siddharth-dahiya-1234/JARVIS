@@ -314,6 +314,24 @@ class Database:
             row = await cursor.fetchone()
         return int(row[0]) if row else 0
 
+    async def get_user_settings(self) -> dict:
+        async with self.connection.execute(
+            "SELECT key, value_json FROM settings ORDER BY key"
+        ) as cursor:
+            rows = await cursor.fetchall()
+        return {row["key"]: json.loads(row["value_json"]) for row in rows}
+
+    async def save_user_settings(self, values: dict) -> None:
+        for key, value in values.items():
+            await self.connection.execute(
+                "INSERT INTO settings(key, value_json, updated_at) "
+                "VALUES (?, ?, CURRENT_TIMESTAMP) "
+                "ON CONFLICT(key) DO UPDATE SET "
+                "value_json = excluded.value_json, updated_at = CURRENT_TIMESTAMP",
+                (key, json.dumps(value, separators=(",", ":"), ensure_ascii=False)),
+            )
+        await self.connection.commit()
+
     async def create_task(
         self, goal: str, priority: int, max_active: int | None = None
     ) -> dict:
