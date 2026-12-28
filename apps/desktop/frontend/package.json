@@ -10,7 +10,8 @@
     "tauri": "tauri --config ../src-tauri/tauri.conf.json",
     "tauri:dev": "tauri --config ../src-tauri/tauri.conf.json dev",
     "tauri:build": "tauri --config ../src-tauri/tauri.conf.json build",
-    "generate:api-types": "openapi-typescript openapi.json -o src/openapi.generated.d.ts"
+    "generate:api-types": "openapi-typescript openapi.json -o src/openapi.generated.d.ts",
+    "test:a11y": "playwright test"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.2.0",
@@ -25,7 +26,9 @@
     "@vitejs/plugin-react": "^4.3.4",
     "typescript": "~5.7.2",
     "vite": "^6.0.5",
-    "openapi-typescript": "7.6.1"
+    "openapi-typescript": "7.6.1",
+    "@axe-core/playwright": "4.10.2",
+    "@playwright/test": "1.56.1"
   },
   "engines": {
     "node": "26.15.1"
