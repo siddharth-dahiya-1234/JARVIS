@@ -49,8 +49,24 @@ def test_orchestrator_rejects_invalid_plan():
         AgentOrchestrator._parse_plan('{"steps": []}')
 
 
-def test_plan_parser_leaves_agent_catalog_validation_to_orchestrator():
-    plan = AgentOrchestrator._parse_plan(
-        '{"steps":[{"agent_id":"unknown","instruction":"Do something"}]}'
-    )
-    assert plan[0]["agent_id"] == "unknown"
+@pytest.mark.asyncio
+async def test_orchestrator_rejects_unknown_agent_before_execution(tmp_path):
+    class UnknownAgentRouter:
+        async def complete(self, provider, messages, model=None):
+            return {
+                "provider": provider,
+                "model": "test",
+                "text": '{"steps":[{"agent_id":"unknown","instruction":"Do something"}]}',
+                "usage": {},
+            }
+
+    database = Database(tmp_path / "jarvis.sqlite3")
+    await database.connect()
+    try:
+        task = await database.create_task("Test unknown agent", 5)
+        orchestrator = AgentOrchestrator(database, UnknownAgentRouter(), AgentRegistry())
+        with pytest.raises(OrchestrationError):
+            await orchestrator.run(task["id"], task["goal"], "openai")
+        assert await database.list_task_steps(task["id"]) == []
+    finally:
+        await database.close()
