@@ -1,3 +1,4 @@
+import asyncio
 import secrets
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -37,6 +38,7 @@ authorization = AuthorizationService()
 tool_registry = ToolRegistry(authorization)
 register_builtin_tools(tool_registry)
 agent_registry = AgentRegistry()
+task_semaphore = asyncio.Semaphore(settings.task_concurrency)
 
 
 @asynccontextmanager
@@ -147,14 +149,15 @@ async def create_task(payload: TaskCreate):
 
 async def _execute_task(task_id: str, goal: str, provider: str, model: str | None) -> None:
     try:
-        result = await model_router.complete(
+        async with task_semaphore:
+            result = await model_router.complete(
             provider,
             [
                 {"role": "system", "content": "You are JARVIS Task Engine. Complete the user's task carefully. State assumptions, provide actionable results, and never claim external actions were performed unless verified."},
-                {"role": "user", "content": goal},
-            ],
-            model,
-        )
+                    {"role": "user", "content": goal},
+                ],
+                model,
+            )
         await database.update_task(task_id, "COMPLETED", result)
     except Exception as exc:
         safe_error = str(exc) if isinstance(exc, ModelUnavailable) else "Task execution failed. Check provider connectivity and backend logs."
