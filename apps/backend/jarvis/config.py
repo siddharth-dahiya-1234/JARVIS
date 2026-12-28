@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     enable_telemetry: bool = False
     voice_mode: str = "push_to_talk"
     local_token: str | None = None
+    task_concurrency: int = Field(default=8, ge=1, le=64)
 
     @property
     def workspace_dir(self) -> Path:
