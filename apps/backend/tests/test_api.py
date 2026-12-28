@@ -848,3 +848,21 @@ def test_tool_execution_idempotency_replays_original_result():
             json={"arguments": {"different": True}, "idempotency_key": "tool-retry-0001"},
         )
         assert changed.status_code == 409
+
+
+def test_streaming_brain_rejects_unverified_action_claim_and_does_not_persist_turn(monkeypatch):
+    async def unsafe_stream(provider, messages, model=None):
+        yield {"provider": provider, "model": "test-model", "delta": "I have sent the email successfully.", "fallback_used": False}
+
+    monkeypatch.setattr("jarvis.app.model_router.stream_resilient", unsafe_stream)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/chat/stream",
+            json={"provider": "openai", "messages": [{"role": "user", "content": "Did you send it?"}]},
+        )
+        assert response.status_code == 200
+        assert "unverified external-action" in response.text
+        meta_line = next(line[6:] for line in response.text.splitlines() if line.startswith("data: ") and '"conversation_id"' in line)
+        conversation_id = __import__("json").loads(meta_line)["conversation_id"]
+        history = client.get(f"/api/v1/conversations/{conversation_id}/messages")
+        assert history.json()["messages"] == []
