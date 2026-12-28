@@ -1,0 +1,50 @@
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class AgentDefinition:
+    agent_id: str
+    display_name: str
+    purpose: str
+    allowed_tools: tuple[str, ...]
+    enabled: bool = True
+
+
+AGENT_DEFINITIONS = (
+    AgentDefinition("main", "Main Assistant", "Conversation and task coordination.", ("system.get_time",)),
+    AgentDefinition("research", "Research Agent", "Web research, evidence comparison and citations.", ()),
+    AgentDefinition("browser", "Browser Agent", "User-authorized browser workflows.", ()),
+    AgentDefinition("desktop", "Desktop Agent", "Windows UI Automation and desktop control.", ()),
+    AgentDefinition("vision", "Vision Agent", "Image, screenshot and video understanding.", ()),
+    AgentDefinition("coding", "Coding Agent", "Project-scoped software development.", ()),
+    AgentDefinition("documents", "Documents Agent", "Document analysis and generation.", ()),
+    AgentDefinition("data_analyst", "Data Analyst", "Data cleaning, analysis and visualization.", ()),
+    AgentDefinition("personal", "Personal Agent", "Tasks, reminders and calendar assistance.", ()),
+    AgentDefinition("communication", "Communication Agent", "Email and messaging workflows.", ()),
+    AgentDefinition("system", "System Agent", "System diagnostics and safe maintenance.", ()),
+    AgentDefinition("media", "Media Agent", "Music, video and local media control.", ()),
+    AgentDefinition("smart_home", "Smart Home Agent", "Connected home device operations.", ()),
+    AgentDefinition("security", "Security Agent", "Risk assessment and policy explanations.", ()),
+    AgentDefinition("qa", "Quality Agent", "Testing and output verification.", ()),
+)
+
+
+class AgentRegistry:
+    def __init__(self) -> None:
+        self._agents = {agent.agent_id: agent for agent in AGENT_DEFINITIONS}
+
+    def list_agents(self) -> list[dict]:
+        return [
+            {
+                "agent_id": agent.agent_id,
+                "display_name": agent.display_name,
+                "purpose": agent.purpose,
+                "allowed_tools": list(agent.allowed_tools),
+                "enabled": agent.enabled,
+                "implementation_state": "CATALOGUED",
+            }
+            for agent in self._agents.values()
+        ]
+
+    def get(self, agent_id: str) -> AgentDefinition | None:
+        return self._agents.get(agent_id)
