@@ -1117,21 +1117,55 @@ async def list_tools(request: Request):
 @app.post("/api/v1/tools/{tool_id}/execute")
 async def execute_tool(tool_id: str, payload: ToolExecute, request: Request):
     _require_local_session(request)
+    request_hash = hashlib.sha256(json.dumps(
+        {"tool_id": tool_id, "arguments": payload.arguments},
+        sort_keys=True, ensure_ascii=False,
+    ).encode("utf-8")).hexdigest()
+    claimed = False
+    if payload.idempotency_key:
+        try:
+            cached = await database.get_idempotent_action(payload.idempotency_key, request_hash)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if cached:
+            if cached["status"] == "COMPLETED":
+                return cached["response"]
+            raise HTTPException(status_code=409, detail="This tool action is already processing.")
+        claimed = await database.begin_idempotent_action(payload.idempotency_key, request_hash)
+        if not claimed:
+            cached = await database.get_idempotent_action(payload.idempotency_key, request_hash)
+            if cached and cached["status"] == "COMPLETED":
+                return cached["response"]
+            raise HTTPException(status_code=409, detail="This tool action is already processing.")
     try:
         approved = False
         if payload.approval_id is not None:
-            _require_local_session(request)
             await approval_service.consume(payload.approval_id, tool_id, payload.arguments)
             approved = True
-        return await tool_registry.execute(tool_id, payload.arguments, approved=approved)
+        result = await tool_registry.execute(tool_id, payload.arguments, approved=approved)
+        if payload.idempotency_key:
+            await database.complete_idempotent_action(payload.idempotency_key, result)
+        return result
     except KeyError as exc:
+        if claimed and payload.idempotency_key:
+            await database.abandon_idempotent_action(payload.idempotency_key)
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
+        if claimed and payload.idempotency_key:
+            await database.abandon_idempotent_action(payload.idempotency_key)
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ApprovalError as exc:
+        if claimed and payload.idempotency_key:
+            await database.abandon_idempotent_action(payload.idempotency_key)
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except PermissionError as exc:
+        if claimed and payload.idempotency_key:
+            await database.abandon_idempotent_action(payload.idempotency_key)
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except Exception:
+        if claimed and payload.idempotency_key:
+            await database.abandon_idempotent_action(payload.idempotency_key)
+        raise
 
 
 @app.get("/api/v1/conversations")
