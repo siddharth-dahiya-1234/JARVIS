@@ -67,6 +67,7 @@ class ChatRequest(BaseModel):
     conversation_id: str | None = None
     provider: str = Field(default="openai", pattern="^(openai|anthropic|google|ollama)$")
     model: str | None = Field(default=None, max_length=120)
+    include_memories: bool = False
     messages: list[ChatMessage] = Field(min_length=1, max_length=80)
 
 
