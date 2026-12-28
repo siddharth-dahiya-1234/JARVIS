@@ -469,6 +469,23 @@ export interface paths {
         patch: operations["update_reminder_api_v1_reminders__reminder_id__patch"];
         trace?: never;
     };
+    "/api/v1/reminders/{reminder_id}/snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Snooze Reminder */
+        post: operations["snooze_reminder_api_v1_reminders__reminder_id__snooze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reminders/due/claim": {
         parameters: {
             query?: never;
@@ -1421,6 +1438,20 @@ export interface components {
              * @default Asia/Kolkata
              */
             timezone: string;
+            /**
+             * Recurrence
+             * @default none
+             * @enum {string}
+             */
+            recurrence: "none" | "daily" | "weekdays" | "weekly" | "monthly";
+        };
+        /** ReminderSnooze */
+        ReminderSnooze: {
+            /**
+             * Minutes
+             * @default 15
+             */
+            minutes: number;
         };
         /** ReminderUpdate */
         ReminderUpdate: {
@@ -1432,6 +1463,8 @@ export interface components {
             notes?: string | null;
             /** Timezone */
             timezone?: string | null;
+            /** Recurrence */
+            recurrence?: ("none" | "daily" | "weekdays" | "weekly" | "monthly") | null;
             /** Completed */
             completed?: boolean | null;
         };
@@ -2473,6 +2506,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReminderUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    snooze_reminder_api_v1_reminders__reminder_id__snooze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reminder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderSnooze"];
             };
         };
         responses: {
