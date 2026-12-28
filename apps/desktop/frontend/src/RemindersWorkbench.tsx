@@ -10,6 +10,7 @@ export default function RemindersWorkbench({ sessionToken }: { sessionToken: str
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notificationsEnabled, setNotificationsEnabled] = useState(typeof Notification !== "undefined" && Notification.permission === "granted");
   const headers: Record<string, string> = sessionToken ? { "X-Jarvis-Session": sessionToken } : {};
 
   async function refresh() {
@@ -33,6 +34,37 @@ export default function RemindersWorkbench({ sessionToken }: { sessionToken: str
     } else setItems([]);
     return () => { active = false; };
   }, [sessionToken]);
+
+  async function enableNotifications() {
+    if (typeof Notification === "undefined") { setError("Desktop notifications are not supported by this WebView."); return; }
+    const permission = await Notification.requestPermission();
+    setNotificationsEnabled(permission === "granted");
+    if (permission !== "granted") setError("Allow notifications in Windows app settings to receive reminder alerts.");
+    else setError("");
+  }
+
+  useEffect(() => {
+    if (!sessionToken || !notificationsEnabled) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const response = await fetch(`${API}/reminders/due/claim`, { method: "POST", headers });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Could not check due reminders.");
+        if (!active) return;
+        for (const reminder of data.reminders as Reminder[]) {
+          new Notification("J.A.R.V.I.S. reminder", {
+            body: reminder.notes ? `${reminder.title}\\n${reminder.notes}` : reminder.title,
+            tag: `jarvis-reminder-${reminder.id}`,
+          });
+        }
+        if ((data.reminders as Reminder[]).length) await refresh();
+      } catch (err) { if (active) setError(err instanceof Error ? err.message : "Reminder notifications failed."); }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 15000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [sessionToken, notificationsEnabled]);
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -88,6 +120,7 @@ export default function RemindersWorkbench({ sessionToken }: { sessionToken: str
   return <section className="panel reminders-workbench" id="reminders-workbench">
     <div className="panel-head"><div><div className="eyebrow">PERSONAL PRODUCTIVITY</div><h3>Reminders</h3></div><span className="tag ready">{items.length} upcoming</span></div>
     {!sessionToken ? <div className="empty">Unlock the Security Console to manage local reminders.</div> : <>
+      <div className="reminder-notifications"><span>{notificationsEnabled ? "Desktop notifications enabled" : "Notifications are off"}</span><button type="button" onClick={() => void enableNotifications()}>{notificationsEnabled ? "Notifications enabled" : "Enable notifications"}</button></div>
       <form className="reminder-form" onSubmit={create}>
         <input aria-label="Reminder title" value={title} onChange={event => setTitle(event.target.value)} placeholder="What should JARVIS remind you about?" maxLength={160} required />
         <input aria-label="Reminder date and time" type="datetime-local" value={dueAt} onChange={event => setDueAt(event.target.value)} required />
