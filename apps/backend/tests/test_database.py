@@ -72,11 +72,11 @@ async def test_database_records_schema_version_and_rejects_newer_database(tmp_pa
     await database.connect()
     try:
         row = await database.connection.execute_fetchall("PRAGMA user_version")
-        assert row[0][0] == 4
+        assert row[0][0] == 5
         versions = await database.connection.execute_fetchall(
             "SELECT version FROM schema_version ORDER BY version"
         )
-        assert versions[-1][0] == 4
+        assert versions[-1][0] == 5
     finally:
         await database.close()
 
@@ -106,7 +106,7 @@ async def test_versioned_migrations_are_idempotent_and_preserve_existing_data(tm
         assert row is not None
         assert row["content"] == "preserve me"
         version = await second.connection.execute_fetchall("PRAGMA user_version")
-        assert version[0][0] == 4
+        assert version[0][0] == 5
     finally:
         await second.close()
 
