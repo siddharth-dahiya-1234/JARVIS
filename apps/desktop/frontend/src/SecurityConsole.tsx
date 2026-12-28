@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
 const API = "http://127.0.0.1:8765/api/v1";
@@ -142,7 +142,7 @@ export default function SecurityConsole() {
     }
   }
 
-  async function searchWorkspace(event: React.FormEvent) {
+  async function searchWorkspace(event: FormEvent) {
     event.preventDefault();
     if (!connected || workspaceBusy || !workspaceQuery.trim()) return;
     setWorkspaceBusy(true);
