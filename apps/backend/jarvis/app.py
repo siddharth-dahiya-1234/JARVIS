@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agents import AgentRegistry
@@ -21,6 +21,7 @@ from .models import (
     ServiceHealth,
     ServiceState,
     TaskCreate,
+    TaskRun,
     ToolExecute,
 )
 from .providers import ProviderRegistry
@@ -142,6 +143,36 @@ async def remove_provider_credential(provider_id: str, request: Request):
 async def create_task(payload: TaskCreate):
     task = await database.create_task(payload.goal, payload.priority)
     return task
+
+
+async def _execute_task(task_id: str, goal: str, provider: str, model: str | None) -> None:
+    try:
+        result = await model_router.complete(
+            provider,
+            [
+                {"role": "system", "content": "You are JARVIS Task Engine. Complete the user's task carefully. State assumptions, provide actionable results, and never claim external actions were performed unless verified."},
+                {"role": "user", "content": goal},
+            ],
+            model,
+        )
+        await database.update_task(task_id, "COMPLETED", result)
+    except Exception as exc:
+        safe_error = str(exc) if isinstance(exc, ModelUnavailable) else "Task execution failed. Check provider connectivity and backend logs."
+        await database.update_task(task_id, "FAILED", {"error": safe_error})
+
+
+@app.post("/api/v1/tasks/{task_id}/execute", status_code=status.HTTP_202_ACCEPTED)
+async def execute_task(task_id: str, payload: TaskRun, background_tasks: BackgroundTasks):
+    task = await database.get_task(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found.")
+    if task["status"] == "RUNNING":
+        raise HTTPException(status_code=409, detail="Task is already running.")
+    if task["status"] == "COMPLETED":
+        raise HTTPException(status_code=409, detail="Task has already completed.")
+    await database.update_task(task_id, "RUNNING")
+    background_tasks.add_task(_execute_task, task_id, task["goal"], payload.provider, payload.model)
+    return {"task_id": task_id, "status": "RUNNING", "provider": payload.provider}
 
 
 @app.get("/api/v1/tasks")
