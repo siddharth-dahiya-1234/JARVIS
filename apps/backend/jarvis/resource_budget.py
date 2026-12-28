@@ -102,7 +102,7 @@ class ResourceBudget:
             now = monotonic()
             if self._cpu_pressure_since is None:
                 self._cpu_pressure_since = now
-            elif now - self._cpu_pressure_since >= 15.0:
+            elif now - self._cpu_pressure_since >= 30.0:
                 return False, "CPU_PRESSURE_TOO_HIGH", snapshot
         else:
             self._cpu_pressure_since = None
