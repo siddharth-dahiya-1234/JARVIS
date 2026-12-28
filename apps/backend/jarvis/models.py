@@ -92,3 +92,8 @@ class MemorySearch(BaseModel):
 
 class ToolExecute(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
+
+
+class FileSearch(BaseModel):
+    query: str = Field(min_length=1, max_length=300)
+    limit: int = Field(default=50, ge=1, le=200)
