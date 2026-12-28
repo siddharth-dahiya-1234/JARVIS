@@ -29,6 +29,7 @@ from .orchestrator import AgentOrchestrator, OrchestrationError
 from .models import (
     BrowserURLRequest,
     ResearchSearchRequest,
+    AgentUpdate,
     BrainRouteRequest,
     ApprovalCreate,
     ChatRequest,
@@ -166,6 +167,9 @@ async def lifespan(app: FastAPI):
     await database.connect()
     await database.expire_memories()
     saved_settings = await database.get_user_settings()
+    enabled_agent_ids = saved_settings.pop("agent_enabled_ids", None)
+    if isinstance(enabled_agent_ids, list) and all(isinstance(item, str) for item in enabled_agent_ids):
+        agent_registry.restore_enabled(enabled_agent_ids)
     if saved_settings:
         validated_settings = UserSettings.model_validate(saved_settings)
         for key, value in validated_settings.model_dump().items():
@@ -1405,6 +1409,25 @@ async def delete_memory(memory_id: str, request: Request):
 async def list_agents(request: Request):
     _require_local_session(request)
     return {"agents": agent_registry.list_agents()}
+
+
+@app.patch("/api/v1/agents/{agent_id}")
+async def update_agent(agent_id: str, payload: AgentUpdate, request: Request):
+    _require_local_session(request)
+    agent = agent_registry.get(agent_id)
+    if agent is None:
+        raise HTTPException(status_code=404, detail="Agent not found.")
+    if agent_id in {"main", "security"} and not payload.enabled:
+        raise HTTPException(status_code=409, detail="Core and security agents cannot be disabled.")
+    updated = agent_registry.set_enabled(agent_id, payload.enabled)
+    enabled_ids = [item["agent_id"] for item in agent_registry.list_agents() if item["enabled"]]
+    await database.save_user_settings({"agent_enabled_ids": enabled_ids})
+    await database.record_audit_event(
+        actor="local_user", action="agent.preference.updated", resource=agent_id,
+        decision="enabled" if payload.enabled else "disabled",
+        correlation_id=getattr(request.state, "correlation_id", None),
+    )
+    return {"agent_id": updated.agent_id, "enabled": updated.enabled, "implementation_state": "MODEL_REASONING_ONLY"}
 
 
 @app.get("/api/v1/tools")

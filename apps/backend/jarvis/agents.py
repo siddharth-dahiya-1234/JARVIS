@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -48,3 +48,16 @@ class AgentRegistry:
 
     def get(self, agent_id: str) -> AgentDefinition | None:
         return self._agents.get(agent_id)
+
+    def set_enabled(self, agent_id: str, enabled: bool) -> AgentDefinition | None:
+        current = self._agents.get(agent_id)
+        if current is None:
+            return None
+        updated = replace(current, enabled=enabled)
+        self._agents[agent_id] = updated
+        return updated
+
+    def restore_enabled(self, enabled_agent_ids: list[str]) -> None:
+        enabled = set(enabled_agent_ids) | {"main", "security"}
+        for agent_id, current in tuple(self._agents.items()):
+            self._agents[agent_id] = replace(current, enabled=agent_id in enabled)

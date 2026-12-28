@@ -13,7 +13,7 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 ## Current checkpoint
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Latest inspected branch/PR head: `8d006428f1ff5a21c5067085ce28ba1a031be06f` (includes generated OpenAPI TypeScript declarations).
+- Latest inspected branch/PR head before Part 1: d3aef4b20fd065e3d4b4922c21cdae3da043aa1f.
 - Backend CI on the earlier head `5220ecce504c4676e7db8f160f86a75a5bba777b` exposed 3 failures (174 passed): stop-word-only memory retrieval returned a zero-score vector candidate; approved ingestion returned HTTP 200 despite its declared 201 contract; and migration-version assertions expected 2 after migration 3. The schema-version assertions have since been corrected in commits `b506388` and `9622a02`.
 - Commit `13d42b0` is now verified: Backend, Native Desktop, Frontend, Security/Supply Chain and API TypeScript contract generation all passed on that exact SHA.
 - Feature-first implementation is now the active phase. Build vertical slices end-to-end before scheduling the full regression/security qualification pass.
@@ -111,7 +111,7 @@ Evidence: `apps/backend/jarvis/database.py`, `apps/backend/jarvis/models.py`, `a
 - [ ] Acceptance: user can inspect, correct, export and delete memory and derived records.
 
 ### 3. Multi-agent intelligence
-- [ ] Add versioned agent lifecycle/configuration and enable/disable controls.
+- [ ] Add versioned agent lifecycle/configuration and enable/disable controls. Part 1 adds persisted enable/disable preferences, authenticated PATCH API, audit events and a desktop Agent Manager; versioned per-agent configuration and restart/Windows acceptance remain open.
 - [ ] Give specialists narrow typed tools and scoped permissions; model-only reasoning is not full acceptance.
 - [ ] Add dependency-aware task graphs, safe parallelism, handoffs and result contracts.
 - [ ] Add per-agent budgets, timeouts, cancellation and worker isolation.
@@ -387,3 +387,31 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - 2026-12-28 — Moved RustSec audit to a separate Ubuntu job to avoid compiling the pinned audit tool on the Windows dependency-audit runner; Rust dependency auditing still targets the committed Tauri Cargo.lock. Updated required branch-protection checks accordingly.
 - 2026-12-28 — Exact-head Backend CI on `5220ecce` exposed memory stop-word and ingestion status regressions; schema-version assertions were corrected in follow-up commits `b506388` and `9622a02`; all five CI workflows subsequently passed on `13d42b0`.
 - 2026-12-28 — Added the first end-to-end autonomous-research search slice: configurable Brave Search API adapter, bounded ranked/deduplicated results, authenticated query endpoint and desktop search-to-safe-page-reading flow. Requires `JARVIS_BRAVE_SEARCH_API_KEY`; new feature tests and full CI are pending.
+
+
+## Three-chat completion plan
+
+### Part 1 — Core app completion (this chat)
+- [x] Add persistent agent enable/disable preferences using the local settings store.
+- [x] Add authenticated agent preference API with protected Main Assistant/Security agents and audit events.
+- [x] Add desktop Agent Manager with enabled state, tool assignment visibility and honest reasoning-only labels.
+- [ ] Add real scoped tools and verified execution contracts for the remaining specialist agents.
+- [ ] Complete backend/frontend/native CI on the Part 1 head and update generated contracts if the OpenAPI schema changes.
+- [ ] Confirm Part 1 feature acceptance and leave Part 2 clearly scoped.
+
+### Part 2 — Remaining feature integration (next chat)
+- [ ] Implement remaining specialist tools and agent handoffs using default-deny permissions and approval gates.
+- [ ] Complete browser research reports, citations, PDF/document reading and persistent research sessions.
+- [ ] Integrate Windows desktop automation, file/document workflows, data analysis, productivity, communication and media capabilities.
+- [ ] Connect remaining roadmap systems to real backend services and desktop workflows; remove decorative-only capability claims.
+- [ ] Update this tracker with evidence and exact commit SHA.
+
+### Part 3 — Final build and release (third chat)
+- [ ] Finish remaining multimodal, voice, vision, proactive and smart-home integrations or explicitly document unsupported scope.
+- [ ] Run full end-to-end regression, migration/recovery, performance, accessibility and security qualification on Windows.
+- [ ] Fix all release-blocking defects and verify dependency/license/security scans.
+- [ ] Build, install and smoke-test the Windows installer on a clean Windows environment.
+- [ ] Record release artifacts, checksums, setup instructions and final acceptance evidence.
+
+## Part 1 completion log
+- 2026-12-28 — Part 1 started from d3aef4b20fd065e3d4b4922c21cdae3da043aa1f; Backend, Frontend, Native Desktop and Security/Supply Chain workflows were all passing on that baseline.

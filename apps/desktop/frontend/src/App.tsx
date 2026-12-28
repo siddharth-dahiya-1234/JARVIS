@@ -5,6 +5,7 @@ import MemoryManager from "./MemoryManager";
 import VoiceControls, { speakWithSystemVoice } from "./VoiceControls";
 import BrowserResearch from "./BrowserResearch";
 import StorageAnalysis from "./StorageAnalysis";
+import AgentManager from "./AgentManager";
 import { API_CONTRACT_VERSION, type EventEnvelope, type HealthResponse } from "./api-contracts";
 import {
   Activity, Bot, BrainCircuit, Cpu, Database, FolderSearch, Gauge, Volume2,
@@ -438,7 +439,7 @@ function App() {
         <nav aria-label="Primary navigation">
         <div className="nav-label">COMMAND</div>
         <button className="nav active" onClick={() => navigateTo("overview")}><Activity size={17}/> Overview</button>
-        <button className="nav" onClick={() => navigateTo("capabilities")}><Bot size={17}/> Agents <span>21</span></button>
+        <button className="nav" onClick={() => navigateTo("agent-manager")}><Bot size={17}/> Agents <span>15</span></button>
         <button className="nav" onClick={() => navigateTo("tasks")}><Workflow size={17}/> Workflows</button>
         <button className="nav" onClick={() => navigateTo("memory-manager")}><Database size={17}/> Memory</button>
         <button className="nav" onClick={() => navigateTo("security-console")}><FolderSearch size={17}/> Research & Files</button>
@@ -502,6 +503,7 @@ function App() {
           <section className="panel" id="providers"><div className="panel-head"><div><div className="eyebrow">PROVIDER LAYER</div><h3>AI connections</h3></div></div>{providers.map(provider => <div className="provider" key={provider.provider_id}><span>{provider.display_name}</span><span className={provider.configured ? "tag ready" : "tag"}>{provider.state}</span></div>)}</section>
         </div>
 
+        <AgentManager sessionToken={sessionToken} />
         <BrowserResearch sessionToken={sessionToken} />
         <StorageAnalysis sessionToken={sessionToken} />
         <SecurityConsole onSessionToken={setSessionToken} />

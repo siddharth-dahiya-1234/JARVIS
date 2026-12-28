@@ -953,3 +953,22 @@ def test_research_search_reports_unconfigured_provider(monkeypatch):
         )
         assert response.status_code == 503
         assert "not configured" in response.json()["detail"]
+
+
+def test_agent_preferences_are_persisted_and_core_agents_cannot_be_disabled():
+    with TestClient(app) as client:
+        listed = client.get("/api/v1/agents")
+        assert listed.status_code == 200
+        agents = {item["agent_id"]: item for item in listed.json()["agents"]}
+        assert agents["research"]["enabled"] is True
+
+        disabled = client.patch("/api/v1/agents/research", json={"enabled": False})
+        assert disabled.status_code == 200
+        assert disabled.json()["enabled"] is False
+        after = {item["agent_id"]: item for item in client.get("/api/v1/agents").json()["agents"]}
+        assert after["research"]["enabled"] is False
+
+        protected = client.patch("/api/v1/agents/main", json={"enabled": False})
+        assert protected.status_code == 409
+        unknown = client.patch("/api/v1/agents/not-a-real-agent", json={"enabled": False})
+        assert unknown.status_code == 404

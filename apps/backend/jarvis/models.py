@@ -207,3 +207,9 @@ class BrowserResearchRequest(BaseModel):
 
 class BrainRouteRequest(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
+
+
+class AgentUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    enabled: bool
