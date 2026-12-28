@@ -124,3 +124,14 @@ def test_orchestrator_accepts_only_exact_retrieved_source_urls():
         "Source: https://trusted.example/report",
         [{"source_url": "https://trusted.example/report"}],
     )
+
+
+@pytest.mark.asyncio
+async def test_orchestrator_rejects_lost_compare_and_set_step_transition():
+    class StaleDatabase:
+        async def update_task_step(self, step_id, status, result_text=None):
+            return False
+
+    orchestrator = AgentOrchestrator(StaleDatabase(), None, AgentRegistry())
+    with pytest.raises(OrchestrationError, match="persisted state guard"):
+        await orchestrator._transition_step("step-id", "RUNNING")
