@@ -14,10 +14,25 @@ class WorkspaceFileService:
         self.root.mkdir(parents=True, exist_ok=True)
 
     def _resolve(self, relative_path: str) -> Path:
-        candidate = (self.root / relative_path).resolve()
-        if not candidate.is_relative_to(self.root):
+        # Treat both slash styles as separators so Windows paths cannot smuggle
+        # traversal components through a backend running on another platform.
+        normalized = relative_path.replace("\\\\", "/")
+        requested = Path(normalized)
+        if requested.is_absolute() or requested.drive or any(
+            part in {"", ".", ".."} for part in requested.parts
+        ):
+            raise FileScopeError("Path must be a relative path inside the JARVIS workspace.")
+
+        candidate = self.root
+        for part in requested.parts:
+            candidate = candidate / part
+            if candidate.is_symlink():
+                raise FileScopeError("Symbolic links are not accessible through the workspace API.")
+
+        resolved = candidate.resolve()
+        if not resolved.is_relative_to(self.root):
             raise FileScopeError("Path is outside the JARVIS workspace.")
-        return candidate
+        return resolved
 
     def list_files(self, limit: int = 200) -> list[dict]:
         results = []
@@ -52,9 +67,13 @@ class WorkspaceFileService:
         path = self._resolve(relative_path)
         if not path.is_file():
             raise FileNotFoundError("File not found.")
-        if path.stat().st_size > self.max_read_bytes:
+        # Read at most limit + 1 bytes. A stat-then-read check alone is racy:
+        # another process could grow the file after stat() and exhaust memory.
+        with path.open("rb") as source:
+            payload = source.read(self.max_read_bytes + 1)
+        if len(payload) > self.max_read_bytes:
             raise ValueError("File exceeds the configured text-read size limit.")
-        return path.read_text(encoding="utf-8")
+        return payload.decode("utf-8")
 
     def search_content(
         self,
@@ -73,6 +92,9 @@ class WorkspaceFileService:
             ".json", ".csv", ".html", ".htm", ".css", ".sql", ".yaml",
             ".yml", ".toml", ".ini", ".cfg", ".log", ".xml", ".sh", ".ps1",
         }
+        if limit < 1 or max_files < 1 or max_file_bytes < 1 or max_total_bytes < 1:
+            raise ValueError("Workspace search limits must be positive integers.")
+
         matches = []
         scanned_bytes = 0
         for item in self.list_files(limit=max_files):
@@ -82,10 +104,18 @@ class WorkspaceFileService:
                 continue
             try:
                 path = self._resolve(item["path"])
-                if path.is_symlink() or not path.is_file():
+                if not path.is_file():
                     continue
-                content = path.read_text(encoding="utf-8")
-                scanned_bytes += item["size"]
+                remaining = max_total_bytes - scanned_bytes
+                read_limit = min(max_file_bytes, remaining)
+                with path.open("rb") as source:
+                    payload = source.read(read_limit + 1)
+                if len(payload) > read_limit:
+                    if remaining <= max_file_bytes:
+                        break
+                    continue
+                scanned_bytes += len(payload)
+                content = payload.decode("utf-8")
             except (OSError, RuntimeError, UnicodeDecodeError, FileScopeError):
                 continue
             for line_number, line in enumerate(content.splitlines(), start=1):
