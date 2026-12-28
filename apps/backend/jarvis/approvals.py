@@ -53,6 +53,13 @@ class ApprovalService:
         return item
 
     async def list_requests(self, limit: int = 50) -> list[dict]:
+        now = datetime.now(UTC).isoformat()
+        await self.database.connection.execute(
+            "UPDATE approvals SET status = 'EXPIRED', updated_at = CURRENT_TIMESTAMP "
+            "WHERE status IN ('PENDING', 'APPROVED') AND expires_at <= ?",
+            (now,),
+        )
+        await self.database.connection.commit()
         async with self.database.connection.execute(
             "SELECT id FROM approvals ORDER BY created_at DESC LIMIT ?", (limit,)
         ) as cursor:
@@ -68,6 +75,21 @@ class ApprovalService:
         now = datetime.now(UTC).isoformat()
         cursor = await self.database.connection.execute(
             "UPDATE approvals SET status = 'APPROVED', updated_at = CURRENT_TIMESTAMP "
+            "WHERE id = ? AND status = 'PENDING' AND expires_at > ?",
+            (approval_id, now),
+        )
+        await self.database.connection.commit()
+        if cursor.rowcount != 1:
+            item = await self.get_request(approval_id)
+            if item is None:
+                raise KeyError("Approval request not found.")
+            raise ApprovalError("Approval is expired or is no longer pending.")
+        return await self.get_request(approval_id)
+
+    async def reject(self, approval_id: str) -> dict:
+        now = datetime.now(UTC).isoformat()
+        cursor = await self.database.connection.execute(
+            "UPDATE approvals SET status = 'REJECTED', updated_at = CURRENT_TIMESTAMP "
             "WHERE id = ? AND status = 'PENDING' AND expires_at > ?",
             (approval_id, now),
         )
