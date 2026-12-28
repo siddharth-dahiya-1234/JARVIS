@@ -435,14 +435,14 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - [ ] Produce release notes, checksums and SBOM after the installer artifact is accepted.
 
 #### Latest qualification evidence
-- Backend CI on Part 3 head `6a2968b`: locked dependency installation, Ruff and full pytest suite passed.
-- Frontend CI on preceding source head: `npm ci`, production build and keyboard/WCAG accessibility checks passed.
-- Python/npm dependency and license audits passed; secret/artifact scan passed.
-- Native Tauri compile and RustSec audit are still running on the current head.
-- Windows release workflow successfully produced the PyInstaller backend executable; the NSIS installer build is still running after the Tauri CLI/project-root fixes. No installer artifact is claimed until upload succeeds.
-- PR #2 remains draft and stacked on PR #1 (`feat/secure-browser-fetch`). Do not merge it independently of the Part 1/2 dependency.
-
-
+- Exact Part 3 head before the health-reporting refinement: `d7c3db3d55fdf25703c997ed82dc7c6babbf88f0`.
+- Backend CI: passed (Ruff + full pytest suite), run [52298339321](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52298339321).
+- Desktop Frontend CI: passed, run [52298339520](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52298339520).
+- Native Desktop CI: passed, run [52298339427](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52298339427).
+- Security and Supply Chain: dependency/license audit, RustSec/license audit and secret/artifact scan all passed, run [52298339322](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52298339322).
+- Windows NSIS installer workflow passed on earlier commit `bcb4bb6b5ee4140c0ca4cb7b48b5d53d87208664`; artifact `jarvis-windows-installer` uploaded by run [52297788300](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52297788300). It is not a current-head installer.
+- Follow-up commit `e264663` makes the service registry report local reminders as DEGRADED (rather than unavailable) and reports PDF parser readiness from the actual optional dependency. Commit `7264602` adds service-health assertions; exact-head CI is pending for these two commits.
+- PR #2 remains draft and stacked on PR #1 (`feat/secure-browser-fetch`). Keep it unmerged until the dependent PR sequence and Windows acceptance are complete.
 
 ## Part 1 completion log
 - 2026-12-28 — Verified exact Part 1 head `530c1dd5375ab7987c5e3f7cf0db36ebe187bef8`: Backend CI, Desktop Frontend CI, Native Desktop CI and Security/Supply Chain all passed. Part 1 is complete and verified.
