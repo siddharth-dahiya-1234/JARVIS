@@ -206,6 +206,17 @@ class Database:
             result.append(item)
         return result
 
+    async def claim_task(self, task_id: str) -> bool:
+        """Atomically claim queued or failed work so concurrent requests cannot double-run it."""
+        cursor = await self.connection.execute(
+            "UPDATE tasks SET status = 'RUNNING', result_json = NULL, "
+            "updated_at = CURRENT_TIMESTAMP "
+            "WHERE id = ? AND status NOT IN ('RUNNING', 'COMPLETED')",
+            (task_id,),
+        )
+        await self.connection.commit()
+        return cursor.rowcount == 1
+
     async def update_task(self, task_id: str, status: str, result: dict | None = None) -> bool:
         result_json = json.dumps(result) if result is not None else None
         cursor = await self.connection.execute(
