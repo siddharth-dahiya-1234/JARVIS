@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { HardDrive, RefreshCw, Copy } from "lucide-react";
+import { HardDrive, RefreshCw } from "lucide-react";
 
 const API = "http://127.0.0.1:8765/api/v1";
 
