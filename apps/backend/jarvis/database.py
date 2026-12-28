@@ -386,7 +386,7 @@ class Database:
         if not key or len(key) > 128:
             raise ValueError("Idempotency key must contain 1 to 128 characters.")
         await self.connection.execute(
-            "DELETE FROM idempotency_records WHERE expires_at <= CURRENT_TIMESTAMP "
+            "DELETE FROM idempotency_records WHERE datetime(expires_at) <= CURRENT_TIMESTAMP "
             "OR (status = 'PENDING' AND updated_at <= datetime('now', '-5 minutes'))"
         )
         cursor = await self.connection.execute(
@@ -400,7 +400,7 @@ class Database:
     async def get_idempotent_action(self, key: str, request_hash: str) -> dict | None:
         async with self.connection.execute(
             "SELECT request_hash, status, response_json FROM idempotency_records "
-            "WHERE idempotency_key = ? AND expires_at > CURRENT_TIMESTAMP",
+            "WHERE idempotency_key = ? AND datetime(expires_at) > CURRENT_TIMESTAMP",
             (key,),
         ) as cursor:
             row = await cursor.fetchone()
@@ -646,7 +646,7 @@ class Database:
             query += " AND project_id = ?"
             params.append(project_id)
         if not include_expired:
-            query += " AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)"
+            query += " AND (expires_at IS NULL OR datetime(expires_at) > CURRENT_TIMESTAMP)"
         query += " ORDER BY updated_at DESC LIMIT ?"
         params.append(max(1, min(limit, 500)))
         async with self.connection.execute(query, params) as cursor:
@@ -658,7 +658,7 @@ class Database:
         sql = (
             "SELECT m.id FROM memories_fts JOIN memories m ON m.id = memories_fts.memory_id "
             "WHERE memories_fts MATCH ? AND m.status = 'active' "
-            "AND m.sensitivity != 'sensitive' AND (m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)"
+            "AND m.sensitivity != 'sensitive' AND (m.expires_at IS NULL OR datetime(m.expires_at) > CURRENT_TIMESTAMP)"
         )
         params: list = [safe_query]
         if project_id is not None:
@@ -678,7 +678,7 @@ class Database:
         async with self.connection.execute(
             "SELECT v.memory_id, v.vector_json FROM memory_vectors v "
             "JOIN memories m ON m.id = v.memory_id WHERE m.status = 'active' "
-            "AND m.sensitivity != 'sensitive' AND (m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)"
+            "AND m.sensitivity != 'sensitive' AND (m.expires_at IS NULL OR datetime(m.expires_at) > CURRENT_TIMESTAMP)"
             + (" AND (m.project_id = ? OR m.project_id IS NULL)" if project_id is not None else " AND m.project_id IS NULL"),
             ([project_id] if project_id is not None else []),
         ) as cursor:
@@ -706,7 +706,7 @@ class Database:
         sql = (
             "SELECT m.id FROM memories_fts JOIN memories m ON m.id = memories_fts.memory_id "
             "WHERE memories_fts MATCH ? AND m.status = 'active' "
-            "AND m.sensitivity != 'sensitive' AND (m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)"
+            "AND m.sensitivity != 'sensitive' AND (m.expires_at IS NULL OR datetime(m.expires_at) > CURRENT_TIMESTAMP)"
         )
         params: list = [expression]
         if project_id is not None:
@@ -787,7 +787,7 @@ class Database:
 
     async def expire_memories(self) -> int:
         async with self.connection.execute(
-            "SELECT id FROM memories WHERE expires_at IS NOT NULL AND expires_at <= CURRENT_TIMESTAMP"
+            "SELECT id FROM memories WHERE expires_at IS NOT NULL AND datetime(expires_at) <= CURRENT_TIMESTAMP"
         ) as cursor:
             rows = await cursor.fetchall()
         for row in rows:
