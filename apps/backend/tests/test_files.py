@@ -205,6 +205,7 @@ def test_workspace_document_reader_rejects_unsupported_or_invalid_files(tmp_path
 
 def test_workspace_create_text_is_create_only_and_verifies_content(tmp_path: Path):
     service = WorkspaceFileService(tmp_path)
+    (tmp_path / "src").mkdir()
     result = service.create_text("src/new_module.py", "VALUE = 42\n")
     assert result["created"] is True
     assert result["verified"] is True

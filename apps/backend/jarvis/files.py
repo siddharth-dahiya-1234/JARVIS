@@ -151,7 +151,7 @@ class WorkspaceFileService:
         """Create a new bounded text/code file in the workspace; never overwrite."""
         if not isinstance(content, str) or not content or len(content.encode("utf-8")) > 100_000:
             raise ValueError("New file content must be non-empty and no larger than 100 KB.")
-        if "\\x00" in content:
+        if "\x00" in content:
             raise ValueError("Null bytes are not allowed in text files.")
         path = self._resolve(relative_path)
         allowed_suffixes = {
