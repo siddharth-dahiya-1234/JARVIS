@@ -43,7 +43,9 @@ def normalize_https_url(raw_url: str) -> tuple[str, str, int]:
         raise BrowserURLPolicyError("Control characters are not allowed in URLs.")
     try:
         parsed = urlsplit(raw_url.strip())
-        port = parsed.port or 443
+        port = parsed.port
+        if port is None:
+            port = 443
     except ValueError as exc:
         raise BrowserURLPolicyError("The URL is malformed.") from exc
     if parsed.scheme.lower() != "https":
@@ -237,7 +239,8 @@ async def fetch_public_page(
         if len(body) > max_response_bytes:
             raise BrowserFetchError("The page exceeds the maximum response size.")
         content_type = headers.get("content-type", "").lower()
-        if "text/html" not in content_type and "application/xhtml+xml" not in content_type:
+        media_type = content_type.split(";", 1)[0].strip()
+        if media_type not in {"text/html", "application/xhtml+xml"}:
             raise BrowserFetchError("Only HTML pages can be read by the research browser.")
         return {
             "source_url": current,
