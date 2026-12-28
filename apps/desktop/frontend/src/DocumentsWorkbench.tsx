@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 const API = "http://127.0.0.1:8765/api/v1";
 type WorkspaceFile = { path: string; name: string; suffix: string; size: number };
-type DocumentResult = { path: string; format: string; text: string; character_count: number; truncated: boolean; read_only: boolean };
+type DocumentResult = { path: string; format: string; page_count?: number | null; text: string; character_count: number; truncated: boolean; read_only: boolean };
 
 export default function DocumentsWorkbench({ sessionToken }: { sessionToken: string | null }) {
   const [files, setFiles] = useState<WorkspaceFile[]>([]);
@@ -20,7 +20,7 @@ export default function DocumentsWorkbench({ sessionToken }: { sessionToken: str
         const data = await response.json();
         if (!response.ok) throw new Error(data.detail || "Could not list workspace files.");
         const supported = (data.files as WorkspaceFile[]).filter(file =>
-          [".txt", ".md", ".rst", ".csv", ".json", ".yaml", ".yml", ".xml", ".docx"].includes(file.suffix.toLowerCase())
+          [".txt", ".md", ".rst", ".csv", ".json", ".yaml", ".yml", ".xml", ".docx", ".pdf"].includes(file.suffix.toLowerCase())
         );
         if (active) {
           setFiles(supported);
@@ -53,7 +53,7 @@ export default function DocumentsWorkbench({ sessionToken }: { sessionToken: str
       <div><div className="eyebrow">LOCAL DOCUMENTS</div><h3>Documents workbench</h3></div>
       <span className="tag ready">READ ONLY</span>
     </div>
-    <p className="data-description">Extract bounded text from workspace documents. DOCX files are read from their document XML; macros, embedded objects and external links are not executed.</p>
+    <p className="data-description">Extract bounded text from workspace documents. DOCX and PDF extraction is read-only. PDFs are limited to 250 pages; encrypted and malformed PDFs are rejected.</p>
     {!sessionToken ? <div className="empty">Unlock the Security Console to access workspace documents.</div> : <>
       <div className="data-controls">
         <select aria-label="Select workspace document" value={selected} onChange={event => { setSelected(event.target.value); setDocument(null); }}>
@@ -62,10 +62,10 @@ export default function DocumentsWorkbench({ sessionToken }: { sessionToken: str
         </select>
         <button type="button" disabled={!selected || busy} onClick={() => void readDocument()}>{busy ? "Extracting…" : "Read document"}</button>
       </div>
-      {files.length === 0 && <small className="research-hint">No supported text or DOCX documents were found in the workspace. PDF extraction is still pending.</small>}
+      {files.length === 0 && <small className="research-hint">No supported text, DOCX or PDF documents were found in the workspace.</small>}
       {error && <p className="research-error" role="alert">{error}</p>}
       {document && <article className="research-result">
-        <div className="research-result-head"><b>{document.path}</b><span>{document.format.toUpperCase()} · {document.character_count.toLocaleString()} chars</span></div>
+        <div className="research-result-head"><b>{document.path}</b><span>{document.format.toUpperCase()}{document.page_count ? ` · ${document.page_count} pages` : ""} · {document.character_count.toLocaleString()} chars</span></div>
         {document.truncated && <small className="data-warning">Text preview truncated at the configured limit.</small>}
         <pre>{document.text}</pre>
       </article>}
