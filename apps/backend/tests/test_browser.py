@@ -293,3 +293,53 @@ def test_browser_url_policy_accepts_explicit_standard_https_port():
     assert normalized == "https://example.com/article"
     assert host == "example.com"
     assert port == 443
+
+
+@pytest.mark.asyncio
+async def test_pinned_request_rejects_compressed_response_before_reading(monkeypatch):
+    observed = {}
+    response = type("FakeResponse", (), {})()
+    response.status_code = 200
+    response.headers = {"content-encoding": "gzip"}
+    response.closed = False
+
+    async def aclose():
+        response.closed = True
+
+    async def aiter_raw():
+        if False:
+            yield b""
+        raise AssertionError("compressed response body must not be read")
+
+    response.aclose = aclose
+    response.aiter_raw = aiter_raw
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            observed["headers"] = kwargs["headers"]
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return None
+
+        def build_request(self, *_args, **_kwargs):
+            return object()
+
+        async def send(self, _request, stream=False):
+            assert stream is True
+            return response
+
+    monkeypatch.setattr(browser.httpx, "AsyncClient", FakeClient)
+    with pytest.raises(BrowserFetchError, match="Compressed HTTP responses"):
+        await browser._request_pinned(
+            "https://example.com/",
+            "example.com",
+            "93.184.216.34",
+            5,
+            1024,
+        )
+
+    assert observed["headers"]["Accept-Encoding"] == "identity"
+    assert response.closed is True
