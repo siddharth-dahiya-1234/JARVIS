@@ -229,13 +229,23 @@ class Database:
             rows = await cursor.fetchall()
         return [dict(row) for row in rows]
 
-    async def enqueue_event(self, event_type: str, payload: dict) -> str:
+    async def enqueue_event(
+        self, event_type: str, payload: dict, max_pending: int = 5000
+    ) -> str:
         """Persist a bounded event before it is exposed to connected desktop clients."""
         if not event_type or len(event_type) > 120:
             raise ValueError("Event type must contain 1 to 120 characters.")
         payload_json = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
         if len(payload_json.encode("utf-8")) > 65536:
             raise ValueError("Event payload exceeds the 64 KiB limit.")
+        if max_pending < 1:
+            raise ValueError("Pending event limit must be positive.")
+        async with self.connection.execute(
+            "SELECT COUNT(*) FROM event_outbox WHERE delivered_at IS NULL"
+        ) as cursor:
+            pending_row = await cursor.fetchone()
+        if pending_row and int(pending_row[0]) >= max_pending:
+            raise OverflowError("The durable event outbox is full; delivery must catch up.")
         event_id = str(uuid4())
         await self.connection.execute(
             "INSERT INTO event_outbox(id, event_type, payload_json) VALUES (?, ?, ?)",
