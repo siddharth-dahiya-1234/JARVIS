@@ -1,5 +1,6 @@
 import asyncio
 
+import httpx
 from bs4 import BeautifulSoup
 
 from .browser import fetch_public_page
@@ -59,8 +60,6 @@ async def search_web(query: str, limit: int = 8, api_key: str | None = None) -> 
         raise ResearchProviderUnavailable(
             "Web search is not configured. Add JARVIS_BRAVE_SEARCH_API_KEY to the backend environment."
         )
-    import httpx
-
     try:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(12.0),

@@ -343,3 +343,58 @@ async def test_pinned_request_rejects_compressed_response_before_reading(monkeyp
 
     assert observed["headers"]["Accept-Encoding"] == "identity"
     assert response.closed is True
+
+
+@pytest.mark.asyncio
+async def test_web_search_normalizes_and_deduplicates_provider_results(monkeypatch):
+    from jarvis import research
+
+    observed = {}
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {
+                "web": {
+                    "results": [
+                        {"title": "First", "url": "https://example.com/one", "description": "Summary", "age": "1 day ago"},
+                        {"title": "Duplicate", "url": "https://example.com/one", "description": "Duplicate"},
+                        {"title": "Unsafe scheme", "url": "http://example.com/two"},
+                        {"title": "Second", "url": "https://example.com/two", "description": "Another"},
+                    ]
+                }
+            }
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            observed["headers"] = kwargs["headers"]
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return None
+
+        async def get(self, url, params):
+            observed["url"] = url
+            observed["params"] = params
+            return FakeResponse()
+
+    monkeypatch.setattr(research.httpx, "AsyncClient", FakeClient)
+    result = await research.search_web("  latest   AI research ", 2, "test-key")
+
+    assert result["query"] == "latest AI research"
+    assert result["provider"] == "brave"
+    assert [item["title"] for item in result["results"]] == ["First", "Second"]
+    assert result["results"][0]["rank"] == 1
+    assert observed["headers"]["X-Subscription-Token"] == "test-key"
+    assert observed["params"]["safesearch"] == "moderate"
+
+
+@pytest.mark.asyncio
+async def test_web_search_requires_a_configured_provider_key():
+    from jarvis.research import ResearchProviderUnavailable, search_web
+
+    with pytest.raises(ResearchProviderUnavailable, match="not configured"):
+        await search_web("a valid query", api_key=None)
