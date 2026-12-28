@@ -196,9 +196,21 @@ class CentralAIBrain:
             "provenance": [item.model_dump(mode="json") for item in provenance],
             "context_tokens_estimate": token_estimate,
             "latency_ms": elapsed_ms,
+            "input_tokens": self._token_count(usage, "input"),
+            "output_tokens": self._token_count(usage, "output"),
             "estimated_cost_usd": self._estimate_cost(result.get("provider", provider), result.get("model", model), usage),
+            "cost_estimate_status": "pricing_not_configured",
             "verified": False,
         }
+
+    @staticmethod
+    def _token_count(usage: dict[str, Any], direction: str) -> int | None:
+        keys = ("prompt_tokens", "input_tokens", "prompt_eval_count") if direction == "input" else ("completion_tokens", "output_tokens", "candidates_token_count", "eval_count")
+        for key in keys:
+            value = usage.get(key)
+            if isinstance(value, int) and value >= 0:
+                return value
+        return None
 
     @staticmethod
     def _estimate_cost(provider: str, model: str | None, usage: dict[str, Any]) -> float | None:
