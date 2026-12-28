@@ -8,6 +8,7 @@ export default function RemindersWorkbench({ sessionToken }: { sessionToken: str
   const [title, setTitle] = useState("");
   const [dueAt, setDueAt] = useState("");
   const [notes, setNotes] = useState("");
+  const [recurrence, setRecurrence] = useState<Reminder["recurrence"]>("none");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notificationsEnabled, setNotificationsEnabled] = useState(typeof Notification !== "undefined" && Notification.permission === "granted");
@@ -81,11 +82,12 @@ export default function RemindersWorkbench({ sessionToken }: { sessionToken: str
           due_at: localDate.toISOString(),
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
           notes: notes.trim(),
+          recurrence,
         }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Could not create reminder.");
-      setTitle(""); setDueAt(""); setNotes("");
+      setTitle(""); setDueAt(""); setNotes(""); setRecurrence("none");
       await refresh();
     } catch (err) { setError(err instanceof Error ? err.message : "Reminder creation failed."); }
     finally { setBusy(false); }
@@ -104,6 +106,21 @@ export default function RemindersWorkbench({ sessionToken }: { sessionToken: str
       if (!response.ok) throw new Error(data.detail || "Could not update reminder.");
       await refresh();
     } catch (err) { setError(err instanceof Error ? err.message : "Reminder update failed."); }
+  }
+
+  async function snooze(id: string, minutes: number) {
+    if (!sessionToken) return;
+    setError("");
+    try {
+      const response = await fetch(`${API}/reminders/${id}/snooze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ minutes }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not snooze reminder.");
+      await refresh();
+    } catch (err) { setError(err instanceof Error ? err.message : "Reminder snooze failed."); }
   }
 
   async function remove(id: string) {
@@ -125,13 +142,17 @@ export default function RemindersWorkbench({ sessionToken }: { sessionToken: str
         <input aria-label="Reminder title" value={title} onChange={event => setTitle(event.target.value)} placeholder="What should JARVIS remind you about?" maxLength={160} required />
         <input aria-label="Reminder date and time" type="datetime-local" value={dueAt} onChange={event => setDueAt(event.target.value)} required />
         <textarea aria-label="Reminder notes" value={notes} onChange={event => setNotes(event.target.value)} placeholder="Optional notes" rows={2} maxLength={2000} />
+        <select aria-label="Reminder recurrence" value={recurrence} onChange={event => setRecurrence(event.target.value as Reminder["recurrence"])}>
+          <option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekdays">Weekdays</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+        </select>
         <button type="submit" disabled={busy || !title.trim() || !dueAt}>{busy ? "Saving…" : "Add reminder"}</button>
       </form>
       {error && <p className="reminder-error" role="alert">{error}</p>}
       <div className="reminder-list">
         {items.map(item => <article className="reminder-row" key={item.id}>
-          <div><b>{item.title}</b><small>{new Date(item.due_at).toLocaleString()} · {item.timezone}</small>{item.notes && <small>{item.notes}</small>}</div>
+          <div><b>{item.title}</b><small>{new Date(item.due_at).toLocaleString()} · {item.timezone}</small>{item.notes && <small>{item.notes}</small>}{item.recurrence !== "none" && <small>Repeats: {item.recurrence}</small>}</div>
           <div className="reminder-actions">
+            <button type="button" onClick={() => void snooze(item.id, 15)}>Snooze 15m</button>
             <button type="button" onClick={() => void setCompleted(item.id, true)}>Complete</button>
             <button type="button" onClick={() => void remove(item.id)}>Delete</button>
           </div>
