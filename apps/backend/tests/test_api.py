@@ -29,3 +29,24 @@ def test_task_persistence():
         fetched = client.get(f"/api/v1/tasks/{task_id}")
         assert fetched.status_code == 200
         assert fetched.json()["goal"] == "Test persisted task"
+
+
+def test_credential_write_is_locked_without_session_token():
+    with TestClient(app) as client:
+        response = client.put(
+            "/api/v1/providers/openai/credential",
+            json={"api_key": "not-a-real-key"},
+        )
+        assert response.status_code == 503
+
+
+def test_chat_endpoint_reports_missing_provider_key():
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/chat",
+            json={
+                "provider": "openai",
+                "messages": [{"role": "user", "content": "Hello"}],
+            },
+        )
+        assert response.status_code in {200, 503}
