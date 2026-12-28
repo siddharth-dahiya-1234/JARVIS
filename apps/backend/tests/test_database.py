@@ -374,34 +374,3 @@ async def test_reminder_migration_persistence_and_timezone_fields(tmp_path):
         await second.close()
 
 
-@pytest.mark.asyncio
-async def test_reminder_migration_persistence_and_timezone_fields(tmp_path):
-    path = tmp_path / "reminders.sqlite3"
-    first = Database(path)
-    await first.connect()
-    try:
-        reminder = await first.create_reminder(
-            "Review application", "Check build and test output",
-            "2027-01-02T05:00:00+00:00", "Asia/Kolkata",
-        )
-        assert reminder["title"] == "Review application"
-        assert reminder["timezone"] == "Asia/Kolkata"
-        completed = await first.update_reminder(reminder["id"], {"completed": True})
-        assert completed is not None
-        assert completed["completed_at"] is not None
-        assert await first.list_reminders() == []
-        assert len(await first.list_reminders(include_completed=True)) == 1
-    finally:
-        await first.close()
-
-    second = Database(path)
-    await second.connect()
-    try:
-        restored = await second.get_reminder(reminder["id"])
-        assert restored is not None
-        assert restored["notes"] == "Check build and test output"
-        assert restored["completed_at"] is not None
-        version = await second.connection.execute_fetchall("PRAGMA user_version")
-        assert version[0][0] == 5
-    finally:
-        await second.close()
