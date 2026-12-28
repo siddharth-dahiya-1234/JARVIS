@@ -40,8 +40,8 @@ from .models import (
     ToolExecute,
 )
 from .providers import ProviderRegistry
-from .security import AuthorizationService, CredentialVault
-from .tools import ToolRegistry, register_builtin_tools
+from .security import AuthorizationService, CredentialVault, PermissionClass
+from .tools import ToolDefinition, ToolRegistry, register_builtin_tools
 from .voice import VoiceService, VoiceUnavailable, VoiceTranscriptionError
 from .browser import BrowserFetchError, BrowserURLPolicyError, validate_public_https_url
 from .research import research_page
@@ -54,6 +54,16 @@ model_router = ModelRouter(vault)
 authorization = AuthorizationService()
 tool_registry = ToolRegistry(authorization)
 register_builtin_tools(tool_registry)
+tool_registry.register(
+    ToolDefinition(
+        tool_id="browser.research_page",
+        description="Fetch a bounded public HTTPS HTML page and return readable content with its source URL.",
+        permission=PermissionClass.PUBLIC_READ,
+        required_arguments=frozenset({"url"}),
+        allowed_arguments=frozenset({"url"}),
+    ),
+    lambda arguments: research_page(arguments["url"]),
+)
 agent_registry = AgentRegistry()
 orchestrator = AgentOrchestrator(database, model_router, agent_registry)
 approval_service = ApprovalService(database)
