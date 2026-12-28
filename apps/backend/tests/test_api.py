@@ -967,7 +967,7 @@ def test_agent_preferences_are_persisted_and_core_agents_cannot_be_disabled():
         assert disabled.json()["enabled"] is False
         after = {item["agent_id"]: item for item in client.get("/api/v1/agents").json()["agents"]}
         assert after["research"]["enabled"] is False
-        assert after["research"]["implementation_state"] == "TOOL_BACKED"
+        assert after["research"]["implementation_state"] == "TOOLS_ASSIGNED"
 
         protected = client.patch("/api/v1/agents/main", json={"enabled": False})
         assert protected.status_code == 409
