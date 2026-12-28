@@ -121,7 +121,7 @@ export default function MemoryManager() {
   }
 
   return (
-    <section className="panel memory-panel">
+    <section id="memory-manager" className="panel memory-panel">
       <div className="panel-head">
         <div><div className="eyebrow">LONG-TERM MEMORY</div><h3>Inspect and manage memories</h3></div>
         <span className="muted">Local SQLite + full-text search</span>
