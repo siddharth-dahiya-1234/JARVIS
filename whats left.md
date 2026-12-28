@@ -411,24 +411,28 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - [x] Update `whats left.md` and move advanced integrations into Part 3 explicitly.
 
 ### Part 3 — Advanced integrations, final qualification and release (third chat)
-- [x] Add PDF file discovery and the bounded, read-only page-aware extraction adapter; encrypted, malformed, oversized and over-page-limit files are rejected. The `pypdf` parser is currently absent from the dependency manifest while uv.lock is reconciled, so the endpoint returns HTTP 503 until the dependency is restored and locked.
-- [ ] Finish richer PDF/document workflows: scanned-PDF OCR, tables/layout, XLSX and PPTX extraction.
-- [ ] Implement Windows desktop automation and remaining file-system workflows with explicit approval gates; generic shell/keystroke/click execution is intentionally not exposed.
-- [x] Add local SQLite reminders with timezone-aware UTC storage, protected CRUD API, Personal Agent tool contracts and desktop Reminders Workbench.
-- [ ] Add restart-safe notification delivery, recurring reminders, snooze, quiet hours and calendar integration.
-- [ ] Integrate Gmail/Outlook, Spotify/YouTube/local media and smart-home adapters after OAuth/device setup; no external credentials are assumed.
-- [ ] Complete remaining multimodal, voice, vision and proactive assistant integrations.
-- [ ] Run exact-head end-to-end regression, migration/recovery, performance, accessibility and security qualification on Windows.
-- [ ] Fix release blockers and verify dependency, license and supply-chain scans.
-- [ ] Package the Python backend with the Tauri desktop app; build, install and smoke-test the Windows installer on a clean Windows environment.
-- [ ] Record release artifacts, checksums, setup instructions and final acceptance evidence.
+- [x] Add PDF file discovery to Documents Workbench and implement the bounded, read-only page-aware extraction adapter. Reject malformed/encrypted files, enforce 5 MB/250-page/2,000,000-character limits. **Parser dependency is currently absent:** the endpoint returns HTTP 503 until optional `pypdf` is restored and uv.lock is regenerated. OCR, scanned PDFs, tables/layout, XLSX and PPTX remain open.
+- [ ] Restore optional PDF dependency `pypdf` in the backend manifest and regenerate the Windows-only `uv.lock` using the resolver workflow; run tests with real text PDFs and add OCR/layout support.
+- [ ] Implement Windows desktop UI Automation with explicit application/control allowlists, single-use backend approval binding, action preview, cancellation and post-action verification. No arbitrary shell/PowerShell or free-form keystroke/click execution is exposed.
+- [x] Add SQLite migration 5 and durable local reminders with timezone-aware input, UTC storage and IANA timezone retention.
+- [x] Add session-protected reminder CRUD routes, Personal Agent reminder tool contracts with approval-gated create/complete operations, desktop Reminders Workbench and API/database regression coverage.
+- [x] Add bundled `tzdata` dependency and regenerate `uv.lock` so IANA timezone validation works on clean Windows runners.
+- [ ] Finish reminder delivery: restart-safe Windows notifications, delivery history, recurring schedules, snooze, quiet hours, missed-notification recovery and calendar synchronization.
+- [ ] Integrate Gmail/Outlook OAuth with minimal scopes, token revocation, read/draft-preview actions and separate approval for send/forward/delete.
+- [ ] Add Spotify/YouTube/local media discovery and playback controls with playback-state verification.
+- [ ] Add Home Assistant/MQTT adapters, device allowlists and per-action state verification; test against a reachable authorized device.
+- [ ] Complete remaining multimodal work: image/video input, OCR, vision routing, wake-word/interruption, microphone recovery and privacy controls.
+- [ ] Run exact-head backend/frontend/accessibility/native/security/license CI after GitHub Actions approval. A workflow set for PR head `69592db` is currently marked `action_required` with no jobs, so repo Actions approval is needed. Previous actual Windows runs: frontend build + keyboard/WCAG passed at `03e79e8`; dependency/license + secret scans passed at `03e79e8`; native compile was still in progress/cancelled before finalization; backend at `a0b61d9` had 207 passed, 1 skipped, 1 failed because Windows lacked OS IANA timezone data. That issue is addressed by the now-locked `tzdata`, but needs a new approved run to verify.
+- [ ] Fix all exact-head CI failures, then run migration/recovery, performance/resource, threat-model and accessibility hardware tests.
+- [ ] Package Python backend with Tauri desktop; build NSIS installer and test clean-machine install, launch, update, upgrade, uninstall and user-data retention.
+- [ ] Produce release notes, checksums, SBOM and final acceptance evidence.
 
 Part 3 implementation log (2026-12-28):
-- Added PDF discovery to Documents Workbench. Extraction uses the optional `pypdf` extra, preserves page markers, caps input at 5 MB, pages at 250 and extracted text at 2,000,000 characters, rejects encrypted/malformed input, and returns HTTP 503 when the parser is not installed. Do not run `uv sync --extra pdf` yet; the extra is not declared in the current manifest. Restore it after lock resolution. OCR/layout/table extraction and Windows PDF fixture testing remain open.
-- Added SQLite migration 5 (appended after migrations 1–4) for durable reminders; timezone-aware due times are stored in UTC and retain their IANA zone. Protected API supports list/create/update/complete/delete. Personal Agent has scoped list/create/complete tools; create is approval-gated. Desktop Reminders Workbench and API/database regression tests are added.
-- External email, media and smart-home integrations remain unimplemented until provider/device credentials and test targets exist. No placeholder is marked accepted.
-- Latest Windows CI on the previous head: Python locked install and Ruff passed; 204 tests passed, 1 skipped, 4 failed (three schema-version assertions still expected 4, and the new reminder API test received 422). Frontend npm ci passed but TypeScript build failed because the optional session header needed an explicit string record. Secret scan and Python/npm dependency audit passed. Native compile and Rust dependency audit were still running. These code failures are being fixed; earlier Part 1/2 evidence does not qualify this branch.
-
+- Current code includes PDF file discovery and bounded extraction adapter, but not the `pypdf` package. The current endpoint intentionally returns HTTP 503 when the parser is absent. Do not use `uv sync --extra pdf` until the extra has been re-added and lock resolution succeeds.
+- Reminder records persist in SQLite. The API enforces local-session authentication, validates IANA timezone names using bundled tzdata, normalizes due timestamps to UTC and stores the original timezone. The desktop reminder UI is connected. This is storage and CRUD, not a functioning notification scheduler.
+- API contracts were generated successfully by the OpenAPI-to-TypeScript workflow. Latest frontend build and accessibility tests and Python/npm dependency + license audits passed on an earlier source head. Latest backend still needs a fresh approved run after tzdata was locked; native/security CI also needs exact-head completion.
+- External OAuth, media and smart-home accounts/devices were not assumed. Their integrations, Windows UI Automation, multimodal vision/voice extensions and installer release remain incomplete.
+- PR #2 stays draft and is stacked on PR #1; do not merge ahead of the Part 1/2 dependency.
 
 ## Part 1 completion log
 - 2026-12-28 — Verified exact Part 1 head `530c1dd5375ab7987c5e3f7cf0db36ebe187bef8`: Backend CI, Desktop Frontend CI, Native Desktop CI and Security/Supply Chain all passed. Part 1 is complete and verified.
