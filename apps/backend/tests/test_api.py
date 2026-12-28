@@ -823,3 +823,28 @@ def test_streaming_chat_emits_deltas_and_persists_only_completed_turn(monkeypatc
         assert replay.status_code == 200
         assert "event: done" in replay.text
         assert "Hello stream." in replay.text
+
+
+def test_model_capability_registry_reports_real_adapter_features():
+    with TestClient(app) as client:
+        response = client.get("/api/v1/models")
+        assert response.status_code == 200
+        models = response.json()["models"]
+        assert {item["provider_id"] for item in models} == {"openai", "anthropic", "google", "ollama"}
+        assert all(item["supports_streaming"] for item in models)
+        assert all(not item["supports_tools"] for item in models)
+        assert all(not item["supports_vision"] for item in models)
+
+
+def test_tool_execution_idempotency_replays_original_result():
+    with TestClient(app) as client:
+        payload = {"arguments": {}, "idempotency_key": "tool-retry-0001"}
+        first = client.post("/api/v1/tools/system.get_time/execute", json=payload)
+        second = client.post("/api/v1/tools/system.get_time/execute", json=payload)
+        assert first.status_code == second.status_code == 200
+        assert first.json() == second.json()
+        changed = client.post(
+            "/api/v1/tools/system.get_time/execute",
+            json={"arguments": {"different": True}, "idempotency_key": "tool-retry-0001"},
+        )
+        assert changed.status_code == 409
