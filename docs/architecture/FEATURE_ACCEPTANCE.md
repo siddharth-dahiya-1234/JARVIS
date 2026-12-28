@@ -84,7 +84,7 @@ Part 3 is not release-qualified until all remaining rows have end-to-end Windows
 
 | Workstream | Repository change | Acceptance status / remaining evidence |
 |---|---|---|
-| PDF documents | Optional `pypdf` extra; bounded page-aware read-only extraction; Documents Workbench file discovery; malformed/path-scope checks | Implemented as an optional capability. Install `uv sync --project apps/backend --extra pdf`; parser-specific test and real PDFs still need Windows CI/runtime verification. OCR, tables, Office spreadsheets/presentations and layout fidelity remain open. |
+| PDF documents | Optional `pypdf` extra; bounded page-aware read-only extraction; Documents Workbench file discovery; malformed/path-scope checks | PDF discovery and extraction adapter are implemented, but the parser dependency is absent from the current manifest; extraction returns HTTP 503 until `pypdf` is restored and uv.lock is regenerated. Parser tests are skipped until then.
 | Productivity | SQLite migration 5 for timezone-aware local reminders; protected CRUD API; Personal Agent reminder tool contracts; desktop Reminders Workbench | Feature implemented; automated scheduler/notification delivery, recurring reminders and calendar sync remain open. |
 | Windows desktop automation | No generic command, shell, key-injection or click-execution path was added | Still blocked on a native UI Automation helper with allowlisted targets, user-visible action preview, backend approval binding and post-action verification. |
 | Email and communication | No OAuth tokens or account connection are assumed | Gmail/Outlook adapters and send-after-preview approval remain unimplemented pending provider setup and credential consent. |
