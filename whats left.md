@@ -13,7 +13,7 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 ## Current checkpoint
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Current branch head: 5c88270555696456a5eeb16c17459263f47db03b. Part 1 is verified: Backend, Frontend, Native Desktop and Security/Supply Chain passed on exact SHA `530c1dd`.
+- Current branch head: 1b355b0a1aefa5f0ff01856251535d198a84b6a9. Part 1 is verified: Backend, Frontend, Native Desktop and Security/Supply Chain passed on exact SHA `530c1dd`.
 - Backend CI on the earlier head `5220ecce504c4676e7db8f160f86a75a5bba777b` exposed 3 failures (174 passed): stop-word-only memory retrieval returned a zero-score vector candidate; approved ingestion returned HTTP 200 despite its declared 201 contract; and migration-version assertions expected 2 after migration 3. The schema-version assertions have since been corrected in commits `b506388` and `9622a02`.
 - Commit `13d42b0` is now verified: Backend, Native Desktop, Frontend, Security/Supply Chain and API TypeScript contract generation all passed on that exact SHA.
 - Feature-first implementation is now the active phase. Build vertical slices end-to-end before scheduling the full regression/security qualification pass.
@@ -400,7 +400,7 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - [x] Confirm Part 1 feature acceptance and define Part 2/3 scope; PR remains draft and unmerged.
 
 ### Part 2 — Remaining feature integration (active chat)
-- [ ] Implement remaining specialist tools and agent handoffs using default-deny permissions and approval gates. Data Analyst CSV analysis, Documents read-only extraction, System diagnostics, Research web search and Personal task-list access have scoped tools. This slice adds bounded planner-requested tool calls for assigned read-only tools; end-to-end agent tool invocation remains pending CI verification.
+- [ ] Implement remaining specialist tools and agent handoffs using default-deny permissions and approval gates. Data Analyst CSV analysis, Documents read-only extraction, System diagnostics, Research web search and Personal task-list access have scoped tools. Coding now has an approval-gated create-only workspace writer; orchestration remains read-only and cannot bypass approval. This slice adds bounded planner-requested tool calls for assigned read-only tools; end-to-end agent tool invocation remains pending CI verification.
 - [ ] Verify and qualify the Data Analyst CSV analysis slice: bounded parsing, numeric/categorical summaries, protected API, scoped agent tool, desktop Data Workbench and API contract generation are implemented; CI is awaiting workflow approval on the PR.
 - [ ] Complete browser research reports, citations, PDF/document reading and persistent research sessions.
 - [ ] Integrate Windows desktop automation, file/document workflows, data analysis, productivity, communication and media capabilities. CSV Data Workbench and read-only TXT/Markdown/CSV/JSON/YAML/XML/DOCX extraction have been implemented; PDF extraction and native file picker/import remain open.
@@ -440,3 +440,5 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - 2026-12-28 — Added bounded research.search_web and tasks.list read-only tools for Research and Personal agents. Tool outputs are now capped at 256 KiB before being returned to a model; task-list results expose only task metadata, not stored result payloads.
 
 - 2026-12-28 — Part 2 backend CI on `1a44de1` found one test-order/state leak: the research-agent preference had been disabled by an earlier persistence test. The research tool test now explicitly enables the agent before exercising its scoped tool. 200 other backend tests passed in that run.
+
+- 2026-12-28 — Added approval-gated `workspace.create_text`: create-only, no overwrite, relative workspace path, allowlisted text/code extensions, 100 KB cap, exclusive file creation and SHA-256 postcondition verification. Coding Agent receives the tool; Code Workbench requests a single-use argument-bound approval, then executes only after explicit approval. Added service/API tests.

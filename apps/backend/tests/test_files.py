@@ -201,3 +201,15 @@ def test_workspace_document_reader_rejects_unsupported_or_invalid_files(tmp_path
         service.read_document("broken.docx")
     with pytest.raises(FileScopeError):
         service.read_document("../outside.docx")
+
+
+def test_workspace_create_text_is_create_only_and_verifies_content(tmp_path: Path):
+    service = WorkspaceFileService(tmp_path)
+    result = service.create_text("src/new_module.py", "VALUE = 42\n")
+    assert result["created"] is True
+    assert result["verified"] is True
+    assert (tmp_path / "src" / "new_module.py").read_text(encoding="utf-8") == "VALUE = 42\n"
+    with pytest.raises(ValueError, match="overwrite"):
+        service.create_text("src/new_module.py", "VALUE = 0")
+    with pytest.raises(ValueError, match="extension"):
+        service.create_text("src/launch.exe", "not executable")

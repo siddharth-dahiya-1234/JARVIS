@@ -4,6 +4,7 @@ import io
 import zipfile
 import xml.etree.ElementTree as ET
 import math
+import os
 from collections import Counter, defaultdict
 from pathlib import Path, PureWindowsPath
 
@@ -144,6 +145,52 @@ class WorkspaceFileService:
         return matches
 
 
+
+
+    def create_text(self, relative_path: str, content: str) -> dict:
+        """Create a new bounded text/code file in the workspace; never overwrite."""
+        if not isinstance(content, str) or not content or len(content.encode("utf-8")) > 100_000:
+            raise ValueError("New file content must be non-empty and no larger than 100 KB.")
+        if "\\x00" in content:
+            raise ValueError("Null bytes are not allowed in text files.")
+        path = self._resolve(relative_path)
+        allowed_suffixes = {
+            ".txt", ".md", ".rst", ".py", ".json", ".yaml", ".yml", ".toml",
+            ".ini", ".cfg", ".csv", ".ts", ".tsx", ".js", ".jsx", ".css",
+            ".html", ".xml", ".sql", ".rs", ".go", ".java", ".c", ".h",
+            ".cpp", ".sh", ".ps1",
+        }
+        if path.suffix.lower() not in allowed_suffixes:
+            raise ValueError("File extension is not enabled for workspace text creation.")
+        if not path.parent.is_dir():
+            raise ValueError("Parent directory must already exist inside the workspace.")
+        payload = content.encode("utf-8")
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        if hasattr(os, "O_BINARY"):
+            flags |= os.O_BINARY
+        try:
+            descriptor = os.open(path, flags, 0o600)
+        except FileExistsError as exc:
+            raise ValueError("Refusing to overwrite an existing workspace file.") from exc
+        try:
+            with os.fdopen(descriptor, "wb") as target:
+                target.write(payload)
+                target.flush()
+                os.fsync(target.fileno())
+            actual = path.read_bytes()
+            verified = hashlib.sha256(actual).hexdigest() == hashlib.sha256(payload).hexdigest()
+            if not verified:
+                raise RuntimeError("New workspace file failed its content verification.")
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+        return {
+            "created": True,
+            "verified": verified,
+            "path": relative_path,
+            "bytes_written": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        }
 
     def read_document(self, relative_path: str, max_characters: int = 50000) -> dict:
         """Extract bounded text from common text files and DOCX without executing content."""

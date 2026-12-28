@@ -364,6 +364,19 @@ tool_registry.register(
 )
 tool_registry.register(
     ToolDefinition(
+        tool_id="workspace.create_text",
+        description="Create a new text or source-code file in the workspace; refuses overwrite and requires explicit approval.",
+        permission=PermissionClass.DESTRUCTIVE,
+        required_arguments=frozenset({"path", "content"}),
+        allowed_arguments=frozenset({"path", "content"}),
+        postcondition=lambda result: result.get("created") is True and result.get("verified") is True,
+    ),
+    lambda arguments: app.state.files.create_text(
+        _tool_text(arguments, "path", 1024), _tool_text(arguments, "content", 100000)
+    ),
+)
+tool_registry.register(
+    ToolDefinition(
         tool_id="workspace.read_document",
         description="Extract bounded text from TXT, Markdown, CSV, JSON, YAML, XML or DOCX files in the read-only workspace.",
         permission=PermissionClass.PUBLIC_READ,

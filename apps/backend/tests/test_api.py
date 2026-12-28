@@ -1205,3 +1205,39 @@ def test_personal_agent_can_read_recent_task_statuses():
         )
         assert response.status_code == 200
         assert isinstance(response.json()["result"]["tasks"], list)
+
+
+def test_coding_agent_file_creation_requires_single_use_approval(monkeypatch):
+    from jarvis import app as app_module
+
+    monkeypatch.setattr(app_module.settings, "local_token", "create-file-test-token")
+    headers = {"X-Jarvis-Session": "create-file-test-token"}
+    arguments = {"path": "generated/hello.py", "content": "print('hello')\n"}
+    with TestClient(app) as client:
+        app.state.files.root.mkdir(parents=True, exist_ok=True)
+        (app.state.files.root / "generated").mkdir(exist_ok=True)
+        pending = client.post(
+            "/api/v1/approvals",
+            headers=headers,
+            json={"tool_id": "workspace.create_text", "arguments": arguments},
+        )
+        assert pending.status_code == 201
+        approval_id = pending.json()["id"]
+
+        denied = client.post(
+            "/api/v1/agents/coding/tools/workspace.create_text/execute",
+            headers=headers,
+            json={"arguments": arguments},
+        )
+        assert denied.status_code == 403
+
+        approved = client.post(f"/api/v1/approvals/{approval_id}/approve", headers=headers)
+        assert approved.status_code == 200
+        executed = client.post(
+            "/api/v1/agents/coding/tools/workspace.create_text/execute",
+            headers=headers,
+            json={"arguments": arguments, "approval_id": approval_id},
+        )
+        assert executed.status_code == 200
+        assert executed.json()["result"]["verified"] is True
+        assert (app.state.files.root / "generated" / "hello.py").exists()
