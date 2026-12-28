@@ -117,7 +117,7 @@ async def validate_public_https_url(raw_url: str) -> dict:
         "hostname": host,
         "resolved_addresses": addresses,
         "policy": "public_https_destination_only",
-        "fetch_enabled": True,
+        "fetch_enabled": False,
     }
 
 
