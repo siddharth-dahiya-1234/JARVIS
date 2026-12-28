@@ -1,5 +1,5 @@
-from contextlib import asynccontextmanager
 import secrets
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -9,13 +9,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings
 from .database import Database
 from .models import ChatRequest, ChatResponse, HealthResponse, ServiceHealth, ServiceState, TaskCreate
-from .providers import ProviderRegistry\nfrom .llm import ModelRouter, ModelUnavailable
+from .providers import ProviderRegistry
+from .llm import ModelRouter, ModelUnavailable
 from .security import CredentialVault
 
 settings = get_settings()
 database = Database(settings.database_path)
 vault = CredentialVault()
-providers = ProviderRegistry(vault)\nmodel_router = ModelRouter(vault)
+providers = ProviderRegistry(vault)
+model_router = ModelRouter(vault)
 
 
 @asynccontextmanager
