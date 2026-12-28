@@ -1,0 +1,88 @@
+# J.A.R.V.I.S.
+
+**A Windows-first personal AI operating system.**
+
+JARVIS is a planned Windows desktop assistant combining natural voice interaction, AI reasoning, persistent memory, specialist agents, browser and desktop automation, multimodal understanding, productivity, communication, media, research, system diagnostics, smart-home integrations, and user-defined workflows.
+
+> This repository is currently in the architecture and foundation stage. The presence of a capability in the roadmap does not mean it is implemented yet.
+
+## Product scope
+
+The full product scope contains 21 systems. All remain included; implementation is staged:
+
+1. Central AI brain
+2. Long-term memory
+3. Multi-agent intelligence
+4. Autonomous research
+5. Advanced voice
+6. Computer vision
+7. Multimodal understanding
+8. Windows computer control
+9. Browser automation
+10. File and storage intelligence
+11. Software development intelligence
+12. Personal productivity
+13. Communication management
+14. Entertainment and media
+15. Live information
+16. Smart home and IoT
+17. Proactive intelligence
+18. System administration and diagnostics
+19. Security and permissions
+20. Workflow automation
+21. Desktop interface and experience
+
+## Platform
+
+- Initial target: Windows desktop PC only.
+- Desktop shell: Tauri 2.
+- Frontend: React + TypeScript.
+- Backend: Python + FastAPI.
+- Native Windows integration: small .NET helper where needed.
+- Storage: local SQLite with migrations and full-text search.
+- AI: provider adapters for cloud and local models.
+
+Mobile apps are not part of the initial release.
+
+## Documentation
+
+Start here:
+
+- [System architecture](docs/architecture/JARVIS_SYSTEM_ARCHITECTURE.md)
+- [Architecture decisions](docs/decisions/README.md)
+- [Security threat model](docs/architecture/SECURITY_THREAT_MODEL.md)
+- [Service registry](docs/architecture/SERVICE_REGISTRY.md)
+- [Feature acceptance register](docs/architecture/FEATURE_ACCEPTANCE.md)
+- [Implementation roadmap](docs/architecture/IMPLEMENTATION_ROADMAP.md)
+- [Engineering standards](docs/architecture/ENGINEERING_STANDARDS.md)
+
+## Development status
+
+| Area | Status |
+|---|---|
+| Product scope | Defined |
+| Architecture baseline | Documented |
+| Security model | Documented; implementation pending |
+| Service contracts | To be implemented in Phase 1–2 |
+| Application code | Not started in this repository |
+| Windows build | Not yet validated |
+| CI | Foundation pending |
+
+## Principles
+
+- Local-first user data.
+- Cloud and local AI through adapters.
+- Least privilege and explicit approvals.
+- No model-generated raw command execution.
+- Durable, observable and cancellable tasks.
+- Independent, testable modules.
+- No success claims without verification.
+- Secrets and runtime data never committed.
+
+## Contributions and changes
+
+Architecture-changing decisions must be recorded as an ADR under `docs/decisions/`. Keep modules small, define contracts at boundaries, add tests with features, and update the feature acceptance register when capability status changes.
+
+## License
+
+No license has been selected yet. Until a license is added, all rights are reserved by default.
