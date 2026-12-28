@@ -196,7 +196,7 @@ fn load_local_session_token() -> Result<Option<String>, String> {
             .map_err(|_| "Windows Credential Manager is unavailable.".to_string())?;
         match entry.get_password() {
             Ok(token) => Ok(Some(token)),
-            Err(error) if error.kind() == keyring::ErrorKind::NoEntry => Ok(None),
+            Err(keyring::Error::NoEntry) => Ok(None),
             Err(_) => Err("Could not read the saved token from Windows Credential Manager.".into()),
         }
     }
@@ -215,7 +215,7 @@ fn forget_local_session_token() -> Result<(), String> {
             .map_err(|_| "Windows Credential Manager is unavailable.".to_string())?;
         match entry.delete_credential() {
             Ok(()) => Ok(()),
-            Err(error) if error.kind() == keyring::ErrorKind::NoEntry => Ok(()),
+            Err(keyring::Error::NoEntry) => Ok(()),
             Err(_) => Err("Could not remove the saved token from Windows Credential Manager.".to_string()),
         }
     }
