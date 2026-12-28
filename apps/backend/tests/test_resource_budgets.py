@@ -74,3 +74,35 @@ def test_resource_budget_accepts_healthy_snapshot(monkeypatch, tmp_path):
     admitted, reason, _snapshot = ResourceBudget(tmp_path).admission()
     assert admitted
     assert reason is None
+
+
+def test_cpu_pressure_must_be_sustained_before_admission_is_paused(monkeypatch, tmp_path):
+    import jarvis.resource_budget as module
+
+    clock = [100.0]
+    monkeypatch.setattr(module, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(
+        module.psutil,
+        "Process",
+        lambda: SimpleNamespace(memory_info=lambda: SimpleNamespace(rss=256 * 1048576)),
+    )
+    monkeypatch.setattr(
+        module.psutil,
+        "virtual_memory",
+        lambda: SimpleNamespace(available=8 * 1048576, total=16 * 1048576),
+    )
+    monkeypatch.setattr(
+        module.psutil,
+        "disk_usage",
+        lambda _path: SimpleNamespace(free=10000 * 1048576, total=20000 * 1048576),
+    )
+    monkeypatch.setattr(module.psutil, "cpu_percent", lambda interval=None: 99.0)
+    monkeypatch.setattr(module.psutil, "cpu_count", lambda: 8)
+    monkeypatch.setattr(ResourceBudget, "_gpu_memory", staticmethod(lambda: None))
+
+    budget = ResourceBudget(tmp_path, max_cpu_percent=95)
+    admitted, reason, _snapshot = budget.admission()
+    assert admitted and reason is None
+    clock[0] += 16.0
+    admitted, reason, _snapshot = budget.admission()
+    assert not admitted and reason == "CPU_PRESSURE_TOO_HIGH"
