@@ -151,9 +151,9 @@ async def _execute_task(task_id: str, goal: str, provider: str, model: str | Non
     try:
         async with task_semaphore:
             result = await model_router.complete(
-            provider,
-            [
-                {"role": "system", "content": "You are JARVIS Task Engine. Complete the user's task carefully. State assumptions, provide actionable results, and never claim external actions were performed unless verified."},
+                provider,
+                [
+                    {"role": "system", "content": "You are JARVIS Task Engine. Complete the user's task carefully. State assumptions, provide actionable results, and never claim external actions were performed unless verified."},
                     {"role": "user", "content": goal},
                 ],
                 model,
@@ -162,7 +162,6 @@ async def _execute_task(task_id: str, goal: str, provider: str, model: str | Non
     except Exception as exc:
         safe_error = str(exc) if isinstance(exc, ModelUnavailable) else "Task execution failed. Check provider connectivity and backend logs."
         await database.update_task(task_id, "FAILED", {"error": safe_error})
-
 
 @app.post("/api/v1/tasks/{task_id}/execute", status_code=status.HTTP_202_ACCEPTED)
 async def execute_task(task_id: str, payload: TaskRun, background_tasks: BackgroundTasks):
