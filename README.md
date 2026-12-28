@@ -51,6 +51,7 @@ Start here:
 - [System architecture](docs/architecture/JARVIS_SYSTEM_ARCHITECTURE.md)
 - [Architecture decisions](docs/decisions/README.md)
 - [Security threat model](docs/architecture/SECURITY_THREAT_MODEL.md)
+- [Desktop security console setup](docs/SECURITY_CONSOLE.md)
 - [Service registry](docs/architecture/SERVICE_REGISTRY.md)
 - [Feature acceptance register](docs/architecture/FEATURE_ACCEPTANCE.md)
 - [Implementation roadmap](docs/architecture/IMPLEMENTATION_ROADMAP.md)
