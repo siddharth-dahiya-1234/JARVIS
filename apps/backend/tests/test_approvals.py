@@ -1,0 +1,71 @@
+import pytest
+
+from jarvis.approvals import ApprovalError, ApprovalService
+from jarvis.database import Database
+
+
+@pytest.mark.asyncio
+async def test_approval_is_bound_to_tool_and_exact_arguments(tmp_path):
+    database = Database(tmp_path / "jarvis.sqlite3")
+    await database.connect()
+    try:
+        approvals = ApprovalService(database)
+        request = await approvals.create_request(
+            "files.delete",
+            {"path": "workspace/old.txt"},
+        )
+        await approvals.approve(request["id"])
+        with pytest.raises(ApprovalError, match="arguments"):
+            await approvals.consume(
+                request["id"],
+                "files.delete",
+                {"path": "workspace/important.txt"},
+            )
+        await approvals.consume(
+            request["id"],
+            "files.delete",
+            {"path": "workspace/old.txt"},
+        )
+        with pytest.raises(ApprovalError, match="already been used"):
+            await approvals.consume(
+                request["id"],
+                "files.delete",
+                {"path": "workspace/old.txt"},
+            )
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+async def test_approval_cannot_authorize_a_different_tool(tmp_path):
+    database = Database(tmp_path / "jarvis.sqlite3")
+    await database.connect()
+    try:
+        approvals = ApprovalService(database)
+        request = await approvals.create_request("mail.send", {"to": "user@example.com"})
+        await approvals.approve(request["id"])
+        with pytest.raises(ApprovalError, match="this tool"):
+            await approvals.consume(
+                request["id"],
+                "calendar.delete",
+                {"to": "user@example.com"},
+            )
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+async def test_pending_approval_cannot_be_consumed(tmp_path):
+    database = Database(tmp_path / "jarvis.sqlite3")
+    await database.connect()
+    try:
+        approvals = ApprovalService(database)
+        request = await approvals.create_request("mail.send", {"to": "user@example.com"})
+        with pytest.raises(ApprovalError, match="already been used"):
+            await approvals.consume(
+                request["id"],
+                "mail.send",
+                {"to": "user@example.com"},
+            )
+    finally:
+        await database.close()
