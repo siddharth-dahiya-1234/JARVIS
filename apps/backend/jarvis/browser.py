@@ -216,6 +216,8 @@ async def fetch_public_page(
             )
         except TimeoutError as exc:
             raise BrowserFetchError("The page request timed out.") from exc
+        except httpx.HTTPError as exc:
+            raise BrowserFetchError("The public page could not be retrieved safely.") from exc
         if status in _REDIRECT_STATUSES:
             location = headers.get("location")
             if not location:
