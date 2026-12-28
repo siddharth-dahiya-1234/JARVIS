@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("./data")
     enable_telemetry: bool = False
     voice_mode: str = "push_to_talk"
+    local_token: str | None = None
 
     @property
     def database_path(self) -> Path:
