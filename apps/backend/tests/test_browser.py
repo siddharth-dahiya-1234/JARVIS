@@ -175,3 +175,33 @@ def test_html_extraction_marks_truncated_content():
     result = extract_readable_content("<main>" + ("word " * 500) + "</main>", max_characters=1000)
     assert len(result["text"]) == 1000
     assert result["truncated"] is True
+
+
+@pytest.mark.asyncio
+async def test_pinned_transport_dials_validated_ip_and_preserves_tls_hostname(monkeypatch):
+    import httpx
+
+    observed = {}
+
+    async def fake_handle(self, request):
+        observed["host"] = request.url.host
+        observed["header"] = request.headers["host"]
+        observed["sni"] = request.extensions["sni_hostname"]
+        return httpx.Response(200)
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", fake_handle)
+    request = httpx.Request("GET", "https://research.example/path")
+    transport = browser._PinnedBackend(
+        "research.example",
+        "93.184.216.34",
+        browser.ssl.create_default_context(),
+    )
+    await transport.handle_async_request(request)
+
+    assert observed == {
+        "host": "93.184.216.34",
+        "header": "research.example",
+        "sni": b"research.example",
+    }
+    assert request.url.host == "research.example"
+    assert "host" not in request.headers
