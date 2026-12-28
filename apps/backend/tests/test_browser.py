@@ -201,7 +201,7 @@ async def test_pinned_transport_dials_validated_ip_and_preserves_tls_hostname(mo
     assert observed == {
         "host": "93.184.216.34",
         "header": "research.example",
-        "sni": b"research.example",
+        "sni": "research.example",
     }
     assert request.url.host == "research.example"
     assert request.headers["host"] == "research.example"
