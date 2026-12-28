@@ -53,3 +53,38 @@ def test_workspace_content_search_respects_match_limit(tmp_path: Path):
     )
     matches = service.search_content("needle", limit=3)
     assert len(matches) == 3
+
+
+def test_workspace_rejects_windows_style_path_traversal(tmp_path: Path):
+    service = WorkspaceFileService(tmp_path / "workspace")
+    with pytest.raises(FileScopeError):
+        service.read_text(r"..\\outside.txt")
+
+
+def test_workspace_rejects_symlink_access(tmp_path: Path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    outside = tmp_path / "outside.txt"
+    outside.write_text("outside secret", encoding="utf-8")
+    link = root / "linked.txt"
+    try:
+        link.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are not available in this test environment.")
+    service = WorkspaceFileService(root)
+    with pytest.raises(FileScopeError):
+        service.read_text("linked.txt")
+
+
+def test_workspace_content_search_enforces_total_byte_budget(tmp_path: Path):
+    service = WorkspaceFileService(tmp_path)
+    (tmp_path / "first.txt").write_text("needle and more content", encoding="utf-8")
+    (tmp_path / "second.txt").write_text("needle again", encoding="utf-8")
+    matches = service.search_content("needle", max_file_bytes=100, max_total_bytes=5)
+    assert matches == []
+
+
+def test_workspace_content_search_rejects_non_positive_limits(tmp_path: Path):
+    service = WorkspaceFileService(tmp_path)
+    with pytest.raises(ValueError):
+        service.search_content("needle", max_total_bytes=0)
