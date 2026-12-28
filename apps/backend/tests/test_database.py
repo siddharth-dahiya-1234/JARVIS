@@ -72,11 +72,11 @@ async def test_database_records_schema_version_and_rejects_newer_database(tmp_pa
     await database.connect()
     try:
         row = await database.connection.execute_fetchall("PRAGMA user_version")
-        assert row[0][0] == 6
+        assert row[0][0] == 7
         versions = await database.connection.execute_fetchall(
             "SELECT version FROM schema_version ORDER BY version"
         )
-        assert versions[-1][0] == 6
+        assert versions[-1][0] == 7
     finally:
         await database.close()
 
@@ -106,7 +106,7 @@ async def test_versioned_migrations_are_idempotent_and_preserve_existing_data(tm
         assert row is not None
         assert row["content"] == "preserve me"
         version = await second.connection.execute_fetchall("PRAGMA user_version")
-        assert version[0][0] == 6
+        assert version[0][0] == 7
     finally:
         await second.close()
 
@@ -369,7 +369,7 @@ async def test_reminder_migration_persistence_and_timezone_fields(tmp_path):
         assert restored["notes"] == "Check build and test output"
         assert restored["completed_at"] is not None
         version = await second.connection.execute_fetchall("PRAGMA user_version")
-        assert version[0][0] == 6
+        assert version[0][0] == 7
     finally:
         await second.close()
 
@@ -387,5 +387,30 @@ async def test_due_reminders_are_claimed_once_and_completed_reminders_are_ignore
         assert [item["id"] for item in first] == [due["id"]]
         assert first[0]["notified_at"] == "2026-12-28T00:00:00+00:00"
         assert await database.claim_due_reminders("2026-12-28T00:00:15+00:00") == []
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+async def test_recurring_reminders_advance_in_local_timezone_and_snooze_resets_delivery(tmp_path):
+    database = Database(tmp_path / "recurring-reminders.sqlite3")
+    await database.connect()
+    try:
+        reminder = await database.create_reminder(
+            "Daily standup", "", "2026-12-28T03:30:00+00:00", "Asia/Kolkata", "daily"
+        )
+        claimed = await database.claim_due_reminders("2026-12-28T04:00:00+00:00")
+        assert len(claimed) == 1
+        assert claimed[0]["id"] == reminder["id"]
+        assert claimed[0]["due_at"] == "2026-12-28T03:30:00+00:00"
+        stored = await database.get_reminder(reminder["id"])
+        assert stored["due_at"] == "2026-12-29T03:30:00+00:00"
+        assert stored["notified_at"] is None
+
+        snoozed = await database.snooze_reminder(reminder["id"], "2026-12-28T04:15:00+00:00")
+        assert snoozed["due_at"] == "2026-12-28T04:15:00+00:00"
+        assert snoozed["notified_at"] is None
+        assert await database.claim_due_reminders("2026-12-28T04:14:59+00:00") == []
+        assert len(await database.claim_due_reminders("2026-12-28T04:15:00+00:00")) == 1
     finally:
         await database.close()
