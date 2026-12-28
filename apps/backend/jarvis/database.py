@@ -54,6 +54,18 @@ CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
 CREATE VIRTUAL TABLE IF NOT EXISTS tasks_fts USING fts5(
     task_id UNINDEXED, goal
 );
+CREATE TABLE IF NOT EXISTS task_steps (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    sequence INTEGER NOT NULL,
+    agent_id TEXT NOT NULL,
+    instruction TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'QUEUED',
+    result_text TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(task_id, sequence)
+);
 CREATE TABLE IF NOT EXISTS memories (
     id TEXT PRIMARY KEY,
     category TEXT NOT NULL DEFAULT 'general',
@@ -140,6 +152,32 @@ class Database:
         )
         await self.connection.commit()
         return cursor.rowcount > 0
+
+    async def replace_task_steps(self, task_id: str, steps: list[dict]) -> list[dict]:
+        await self.connection.execute("DELETE FROM task_steps WHERE task_id = ?", (task_id,))
+        for index, step in enumerate(steps, start=1):
+            await self.connection.execute(
+                "INSERT INTO task_steps(id, task_id, sequence, agent_id, instruction) VALUES (?, ?, ?, ?, ?)",
+                (str(uuid4()), task_id, index, step["agent_id"], step["instruction"]),
+            )
+        await self.connection.commit()
+        return await self.list_task_steps(task_id)
+
+    async def update_task_step(self, step_id: str, status: str, result_text: str | None = None) -> bool:
+        cursor = await self.connection.execute(
+            "UPDATE task_steps SET status = ?, result_text = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (status, result_text, step_id),
+        )
+        await self.connection.commit()
+        return cursor.rowcount > 0
+
+    async def list_task_steps(self, task_id: str) -> list[dict]:
+        async with self.connection.execute(
+            "SELECT * FROM task_steps WHERE task_id = ? ORDER BY sequence",
+            (task_id,),
+        ) as cursor:
+            rows = await cursor.fetchall()
+        return [dict(row) for row in rows]
 
     async def create_memory(self, category: str, content: str, source: str, confidence: float) -> dict:
         memory_id = str(uuid4())
