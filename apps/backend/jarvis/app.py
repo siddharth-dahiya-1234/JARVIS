@@ -1427,7 +1427,7 @@ async def update_agent(agent_id: str, payload: AgentUpdate, request: Request):
         decision="enabled" if payload.enabled else "disabled",
         correlation_id=getattr(request.state, "correlation_id", None),
     )
-    return {"agent_id": updated.agent_id, "enabled": updated.enabled, "implementation_state": "MODEL_REASONING_ONLY"}
+    return {"agent_id": updated.agent_id, "enabled": updated.enabled, "implementation_state": "TOOL_BACKED" if updated.allowed_tools else "MODEL_REASONING_ONLY"}
 
 
 @app.get("/api/v1/tools")

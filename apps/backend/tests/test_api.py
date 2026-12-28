@@ -967,8 +967,14 @@ def test_agent_preferences_are_persisted_and_core_agents_cannot_be_disabled():
         assert disabled.json()["enabled"] is False
         after = {item["agent_id"]: item for item in client.get("/api/v1/agents").json()["agents"]}
         assert after["research"]["enabled"] is False
+        assert after["research"]["implementation_state"] == "TOOL_BACKED"
 
         protected = client.patch("/api/v1/agents/main", json={"enabled": False})
         assert protected.status_code == 409
         unknown = client.patch("/api/v1/agents/not-a-real-agent", json={"enabled": False})
         assert unknown.status_code == 404
+
+    # Preferences are loaded again during backend startup, not held only in memory.
+    with TestClient(app) as restarted_client:
+        after_restart = {item["agent_id"]: item for item in restarted_client.get("/api/v1/agents").json()["agents"]}
+        assert after_restart["research"]["enabled"] is False
