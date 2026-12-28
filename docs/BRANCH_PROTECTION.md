@@ -11,6 +11,7 @@ A repository owner must configure protection for both `main` and `release/*`:
    - Native Desktop CI / windows-native
    - Security and Supply Chain / secret-and-artifact-scan
    - Security and Supply Chain / dependency-and-license-audit
+- Security and Supply Chain / rust-dependency-audit
 3. Require the branch to be up to date before merging.
 4. Require at least one approval where collaborators are available; dismiss stale approvals after new commits.
 5. Require conversation resolution.
