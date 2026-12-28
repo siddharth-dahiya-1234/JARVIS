@@ -25,7 +25,7 @@ function App() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [tasks, setTasks] = useState<{ id: string; goal: string; status: string }[]>([]);
   const [goal, setGoal] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState("");\n  const [chatText, setChatText] = useState("");\n  const [chatReply, setChatReply] = useState("");\n  const [chatProvider, setChatProvider] = useState("openai");\n  const [chatBusy, setChatBusy] = useState(false);
 
   async function refresh() {
     try {
@@ -49,7 +49,7 @@ function App() {
     return () => window.clearInterval(timer);
   }, []);
 
-  async function createTask(event: React.FormEvent) {
+  async function sendChat(event: React.FormEvent) {\n    event.preventDefault();\n    if (!chatText.trim() || chatBusy) return;\n    setChatBusy(true);\n    setChatReply("");\n    try {\n      const response = await fetch(`${API}/chat`, {\n        method: "POST",\n        headers: { "Content-Type": "application/json" },\n        body: JSON.stringify({ provider: chatProvider, messages: [{ role: "user", content: chatText.trim() }] }),\n      });\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.detail || "Model request failed.");\n      setChatReply(data.text);\n      setChatText("");\n    } catch (err) {\n      setChatReply(err instanceof Error ? err.message : "Chat request failed.");\n    } finally {\n      setChatBusy(false);\n    }\n  }\n\n  async function createTask(event: React.FormEvent) {
     event.preventDefault();
     if (!goal.trim()) return;
     const response = await fetch(`${API}/tasks`, {
@@ -103,7 +103,7 @@ function App() {
           <section className="panel"><div className="panel-head"><div><div className="eyebrow">PROVIDER LAYER</div><h3>AI connections</h3></div></div>{providers.map(provider => <div className="provider" key={provider.provider_id}><span>{provider.display_name}</span><span className={provider.configured ? "tag ready" : "tag"}>{provider.state}</span></div>)}</section>
         </div>
 
-        <footer><span>J.A.R.V.I.S. · WINDOWS DESKTOP</span><span>{health?.services.length ?? 0} services reporting · Local-first</span></footer>
+        <section className="panel chat-panel"><div className="panel-head"><div><div className="eyebrow">CONVERSATIONAL INTELLIGENCE</div><h3>Talk to JARVIS</h3></div><select value={chatProvider} onChange={e => setChatProvider(e.target.value)}><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Gemini</option><option value="ollama">Ollama local</option></select></div><form className="chat-form" onSubmit={sendChat}><input value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Ask JARVIS something..." /><button disabled={chatBusy}>{chatBusy ? "Thinking..." : "Send"}</button></form>{chatReply && <div className="chat-reply">{chatReply}</div>}<small className="chat-note">Provider credentials must be configured locally. Responses are not streamed yet.</small></section>\n\n        <footer><span>J.A.R.V.I.S. · WINDOWS DESKTOP</span><span>{health?.services.length ?? 0} services reporting · Local-first</span></footer>
       </section>
     </main>
   );
