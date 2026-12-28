@@ -9,6 +9,7 @@ on:
       - "apps/backend/**"
       - "apps/desktop/**"
       - "scripts/build-backend.ps1"
+      - "scripts/smoke-backend.ps1"
       - ".github/workflows/windows-release.yml"
 
 permissions:
@@ -28,6 +29,9 @@ jobs:
       - name: Build bundled backend executable
         shell: pwsh
         run: ./scripts/build-backend.ps1
+      - name: Smoke-test the packaged backend executable
+        shell: pwsh
+        run: ./scripts/smoke-backend.ps1
       - name: Install pinned Node
         uses: actions/setup-node@v4
         with:
