@@ -8,9 +8,6 @@ from uuid import uuid4
 import aiosqlite
 
 
-LATEST_SCHEMA_VERSION = 1
-
-
 SCHEMA = """
 PRAGMA journal_mode=WAL;
 PRAGMA foreign_keys=ON;
@@ -104,6 +101,13 @@ CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(
 );
 """
 
+# Append-only migration registry. Each migration is applied once and recorded
+# in both schema_version and SQLite PRAGMA user_version.
+MIGRATIONS = (
+    (1, "initial_schema", SCHEMA),
+)
+LATEST_SCHEMA_VERSION = MIGRATIONS[-1][0]
+
 
 class Database:
     def __init__(self, path: Path):
@@ -125,17 +129,29 @@ class Database:
                 f"this JARVIS build supports ({LATEST_SCHEMA_VERSION})."
             )
 
-        # Version 1 is the original idempotent schema baseline. The event outbox
-        # is created by this same idempotent baseline for existing installations.
-        if current_version < 1:
-            await self._connection.executescript(SCHEMA)
-            await self._connection.execute(
-                "INSERT OR IGNORE INTO schema_version(version) VALUES (1)"
-            )
-            await self._connection.execute("PRAGMA user_version = 1")
-        else:
-            await self._connection.executescript(SCHEMA)
-        await self._connection.commit()
+        await self._connection.execute("PRAGMA journal_mode=WAL")
+        await self._connection.execute("PRAGMA foreign_keys=ON")
+        for version, _name, migration_sql in MIGRATIONS:
+            if version <= current_version:
+                continue
+            await self._connection.execute("BEGIN IMMEDIATE")
+            try:
+                for statement in migration_sql.split(";"):
+                    statement = statement.strip()
+                    if not statement or statement.upper().startswith("PRAGMA"):
+                        continue
+                    await self._connection.execute(statement)
+                await self._connection.execute(
+                    "INSERT OR IGNORE INTO schema_version(version) VALUES (?)",
+                    (version,),
+                )
+                await self._connection.execute(f"PRAGMA user_version = {version}")
+                await self._connection.commit()
+            except Exception:
+                await self._connection.rollback()
+                await self._connection.close()
+                self._connection = None
+                raise
 
     async def close(self) -> None:
         if self._connection:
