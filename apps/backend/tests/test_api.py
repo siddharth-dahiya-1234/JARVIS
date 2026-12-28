@@ -1,0 +1,31 @@
+from fastapi.testclient import TestClient
+
+from jarvis.app import app
+
+
+def test_health_is_real_and_ready():
+    with TestClient(app) as client:
+        response = client.get("/api/v1/health")
+        assert response.status_code == 200
+        body = response.json()
+        assert body["status"] == "READY"
+        assert any(item["service_id"] == "database" for item in body["services"])
+
+
+def test_provider_registry_does_not_expose_credentials():
+    with TestClient(app) as client:
+        response = client.get("/api/v1/providers")
+        assert response.status_code == 200
+        body = response.json()
+        assert "providers" in body
+        assert all("api_key" not in provider for provider in body["providers"])
+
+
+def test_task_persistence():
+    with TestClient(app) as client:
+        created = client.post("/api/v1/tasks", json={"goal": "Test persisted task"})
+        assert created.status_code == 202
+        task_id = created.json()["id"]
+        fetched = client.get(f"/api/v1/tasks/{task_id}")
+        assert fetched.status_code == 200
+        assert fetched.json()["goal"] == "Test persisted task"
