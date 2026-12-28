@@ -16,6 +16,7 @@ class ToolDefinition:
     permission: PermissionClass
     required_arguments: frozenset[str]
     allowed_arguments: frozenset[str]
+    contract_version: str = "1.0.0"
 
 
 class ToolRegistry:
@@ -45,6 +46,7 @@ class ToolRegistry:
                 "tool_id": item.tool_id,
                 "description": item.description,
                 "permission": item.permission.name,
+                "contract_version": item.contract_version,
             }
             for item in self._definitions.values()
         ]
