@@ -50,7 +50,7 @@ settings = get_settings()
 database = Database(settings.database_path)
 vault = CredentialVault()
 providers = ProviderRegistry(vault)
-model_router = ModelRouter(vault)
+model_router = ModelRouter(vault, max_concurrency=settings.provider_concurrency)
 authorization = AuthorizationService()
 tool_registry = ToolRegistry(authorization)
 register_builtin_tools(tool_registry)
@@ -69,18 +69,8 @@ orchestrator = AgentOrchestrator(database, model_router, agent_registry)
 approval_service = ApprovalService(database)
 voice_service = VoiceService(settings.voice_model, settings.voice_model_dir)
 task_semaphore = asyncio.Semaphore(settings.task_concurrency)
-provider_semaphore = asyncio.Semaphore(settings.provider_concurrency)
 network_semaphore = asyncio.Semaphore(settings.network_concurrency)
 cpu_worker_semaphore = asyncio.Semaphore(settings.cpu_worker_concurrency)
-local_model_semaphore = asyncio.Semaphore(1)
-
-
-async def _complete_with_budget(provider: str, messages: list[dict], model: str | None = None):
-    async with provider_semaphore:
-        if provider == "ollama":
-            async with local_model_semaphore:
-                return await model_router.complete(provider, messages, model)
-        return await model_router.complete(provider, messages, model)
 
 
 async def _research_page_with_budget(url: str):
@@ -481,7 +471,7 @@ async def test_provider_connection(provider_id: str, request: Request):
         raise HTTPException(status_code=404, detail="Unknown provider.")
     started = perf_counter()
     try:
-        result = await _complete_with_budget(
+        result = await model_router.complete(
             provider_id,
             [{"role": "user", "content": "Reply with exactly: JARVIS connection verified."}],
             None,
