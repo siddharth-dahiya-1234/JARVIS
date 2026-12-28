@@ -103,7 +103,13 @@ async def validate_public_https_url(raw_url: str) -> dict:
     try:
         ipaddress.ip_address(host)
     except ValueError:
-        addresses = await asyncio.to_thread(_resolve_host, host)
+        try:
+            addresses = await asyncio.wait_for(
+                asyncio.to_thread(_resolve_host, host),
+                timeout=3.0,
+            )
+        except TimeoutError as exc:
+            raise BrowserFetchError("The public hostname lookup timed out.") from exc
     else:
         addresses = [_validate_public_ip(host)]
     return {
