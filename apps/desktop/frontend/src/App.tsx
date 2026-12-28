@@ -76,6 +76,10 @@ function App() {
     };
   }, []);
 
+  function navigateTo(sectionId: string) {
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   async function restartBackend() {
     setError("");
     try {
@@ -224,19 +228,19 @@ function App() {
       <aside className="sidebar">
         <div className="brand"><div className="brand-orb"><BrainCircuit size={24}/></div><div><b>J.A.R.V.I.S.</b><small>PERSONAL AI SYSTEM</small></div></div>
         <div className="nav-label">COMMAND</div>
-        <button className="nav active"><Activity size={17}/> Overview</button>
-        <button className="nav"><Bot size={17}/> Agents <span>21</span></button>
-        <button className="nav"><Workflow size={17}/> Workflows</button>
-        <button className="nav"><Database size={17}/> Memory</button>
-        <button className="nav"><FolderSearch size={17}/> Research & Files</button>
+        <button className="nav active" onClick={() => navigateTo("overview")}><Activity size={17}/> Overview</button>
+        <button className="nav" onClick={() => navigateTo("capabilities")}><Bot size={17}/> Agents <span>21</span></button>
+        <button className="nav" onClick={() => navigateTo("tasks")}><Workflow size={17}/> Workflows</button>
+        <button className="nav" onClick={() => navigateTo("memory-manager")}><Database size={17}/> Memory</button>
+        <button className="nav" onClick={() => navigateTo("security-console")}><FolderSearch size={17}/> Research & Files</button>
         <div className="nav-label">SYSTEM</div>
-        <button className="nav"><ShieldCheck size={17}/> Security</button>
-        <button className="nav"><Network size={17}/> Integrations</button>
-        <button className="nav"><Gauge size={17}/> Diagnostics</button>
+        <button className="nav" onClick={() => navigateTo("security-console")}><ShieldCheck size={17}/> Security</button>
+        <button className="nav" onClick={() => navigateTo("providers")}><Network size={17}/> Integrations</button>
+        <button className="nav" onClick={() => navigateTo("diagnostics")}><Gauge size={17}/> Diagnostics</button>
         <div className="sidebar-bottom"><span className={health ? "pulse" : "pulse off"}/><div><b>{health ? "CORE ONLINE" : "CORE OFFLINE"}</b><small>LOCAL INSTANCE</small></div></div>
       </aside>
 
-      <section className="main">
+      <section className="main" id="overview">
         <header className="topbar">
           <div><div className="eyebrow">PERSONAL INTELLIGENCE SYSTEM</div><h1>Command overview</h1></div>
           <div className="top-status"><span className={health ? "pulse" : "pulse off"}/>{health ? "SYSTEM CONNECTED" : "CONNECTING"}<button className="task-run" onClick={() => void restartBackend()}>Restart backend</button><span className="version">v0.1.0</span></div>
@@ -250,10 +254,10 @@ function App() {
         </section>
 
         <div className="section-head"><div><div className="eyebrow">CAPABILITY MATRIX</div><h3>21 intelligence systems</h3></div><span className="muted">Full product scope</span></div>
-        <section className="systems">{systems.map(([name, Icon], index) => <div className="system" key={name}><div className="system-icon"><Icon size={18}/></div><div><b>{name}</b><small>{index < 3 ? "Foundation" : "Planned module"}</small></div><span className="state-dot"/></div>)}</section>
+        <section className="systems" id="capabilities">{systems.map(([name, Icon], index) => <div className="system" key={name}><div className="system-icon"><Icon size={18}/></div><div><b>{name}</b><small>{index < 3 ? "Foundation" : "Planned module"}</small></div><span className="state-dot"/></div>)}</section>
 
-        <div className="columns">
-          <section className="panel"><div className="panel-head"><div><div className="eyebrow">TASK INBOX</div><h3>Saved tasks</h3></div><span className="muted">{tasks.length} stored</span></div>{tasks.length ? tasks.slice(0, 6).map(task => (
+        <div className="columns" id="diagnostics">
+          <section className="panel" id="tasks"><div className="panel-head"><div><div className="eyebrow">TASK INBOX</div><h3>Saved tasks</h3></div><span className="muted">{tasks.length} stored</span></div>{tasks.length ? tasks.slice(0, 6).map(task => (
             <div className="task-wrap" key={task.id}>
               <div className="task">
                 <span className="task-icon"><Workflow size={16}/></span>
@@ -284,7 +288,7 @@ function App() {
               )}
             </div>
           )) : <div className="empty">No tasks queued yet.</div>}</section>
-          <section className="panel"><div className="panel-head"><div><div className="eyebrow">PROVIDER LAYER</div><h3>AI connections</h3></div></div>{providers.map(provider => <div className="provider" key={provider.provider_id}><span>{provider.display_name}</span><span className={provider.configured ? "tag ready" : "tag"}>{provider.state}</span></div>)}</section>
+          <section className="panel" id="providers"><div className="panel-head"><div><div className="eyebrow">PROVIDER LAYER</div><h3>AI connections</h3></div></div>{providers.map(provider => <div className="provider" key={provider.provider_id}><span>{provider.display_name}</span><span className={provider.configured ? "tag ready" : "tag"}>{provider.state}</span></div>)}</section>
         </div>
 
         <SecurityConsole />
