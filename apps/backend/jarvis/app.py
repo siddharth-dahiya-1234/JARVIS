@@ -451,16 +451,22 @@ def _require_local_session(request: Request) -> None:
 @app.websocket("/api/v1/events")
 async def stream_events(websocket: WebSocket):
     configured_token = settings.local_token
-    supplied_token = websocket.headers.get("X-Jarvis-Session", "")
     if not configured_token and settings.env.lower() != "development":
         await websocket.close(code=1013, reason="Local session is not configured.")
-        return
-    if configured_token and not secrets.compare_digest(supplied_token, configured_token):
-        await websocket.close(code=4401, reason="A valid local JARVIS session is required.")
         return
 
     await websocket.accept()
     try:
+        try:
+            auth = await asyncio.wait_for(websocket.receive_json(), timeout=5)
+        except (asyncio.TimeoutError, ValueError):
+            await websocket.close(code=4408, reason="WebSocket authentication timed out.")
+            return
+        supplied_token = auth.get("token", "") if isinstance(auth, dict) and auth.get("type") == "auth" else ""
+        if configured_token and not secrets.compare_digest(str(supplied_token), configured_token):
+            await websocket.close(code=4401, reason="A valid local JARVIS session is required.")
+            return
+        await websocket.send_json({"type": "connection.ready", "protocol_version": "1.0.0"})
         while True:
             events = await database.list_pending_events(limit=100)
             if not events:
