@@ -1198,7 +1198,7 @@ async def create_reminder(payload: ReminderCreate, request: Request):
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
     try:
         ZoneInfo(payload.timezone)
-    except ZoneInfoNotFoundError as exc:
+    except (ZoneInfoNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=422, detail="Unknown IANA time zone.") from exc
     due_at = payload.due_at.astimezone(UTC).isoformat()
     return await database.create_reminder(payload.title.strip(), payload.notes.strip(), due_at, payload.timezone)
@@ -1216,7 +1216,7 @@ async def update_reminder(reminder_id: str, payload: ReminderUpdate, request: Re
         from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
         try:
             ZoneInfo(changes["timezone"])
-        except ZoneInfoNotFoundError as exc:
+        except (ZoneInfoNotFoundError, ValueError) as exc:
             raise HTTPException(status_code=422, detail="Unknown IANA time zone.") from exc
     result = await database.update_reminder(reminder_id, changes)
     if result is None:
