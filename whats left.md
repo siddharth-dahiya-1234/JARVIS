@@ -411,7 +411,7 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - [x] Update `whats left.md` and move advanced integrations into Part 3 explicitly.
 
 ### Part 3 — Advanced integrations, final qualification and release (third chat)
-- [x] Add PDF file discovery and bounded, read-only page-aware text extraction; the parser is an optional extra. Encrypted, malformed, oversized and over-page-limit files are rejected. Parser-specific extraction remains conditional on installing the optional extra.
+- [x] Add PDF file discovery and the bounded, read-only page-aware extraction adapter; encrypted, malformed, oversized and over-page-limit files are rejected. The `pypdf` parser is currently absent from the dependency manifest while uv.lock is reconciled, so the endpoint returns HTTP 503 until the dependency is restored and locked.
 - [ ] Finish richer PDF/document workflows: scanned-PDF OCR, tables/layout, XLSX and PPTX extraction.
 - [ ] Implement Windows desktop automation and remaining file-system workflows with explicit approval gates; generic shell/keystroke/click execution is intentionally not exposed.
 - [x] Add local SQLite reminders with timezone-aware UTC storage, protected CRUD API, Personal Agent tool contracts and desktop Reminders Workbench.
@@ -424,10 +424,10 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - [ ] Record release artifacts, checksums, setup instructions and final acceptance evidence.
 
 Part 3 implementation log (2026-12-28):
-- Added PDF discovery to Documents Workbench. Extraction uses the optional `pypdf` extra, preserves page markers, caps input at 5 MB, pages at 250 and extracted text at 2,000,000 characters, rejects encrypted/malformed input, and returns HTTP 503 when the parser is not installed. Setup: `uv sync --project apps/backend --extra pdf`. OCR/layout/table extraction and Windows PDF fixture testing remain open.
+- Added PDF discovery to Documents Workbench. Extraction uses the optional `pypdf` extra, preserves page markers, caps input at 5 MB, pages at 250 and extracted text at 2,000,000 characters, rejects encrypted/malformed input, and returns HTTP 503 when the parser is not installed. Do not run `uv sync --extra pdf` yet; the extra is not declared in the current manifest. Restore it after lock resolution. OCR/layout/table extraction and Windows PDF fixture testing remain open.
 - Added SQLite migration 5 (appended after migrations 1–4) for durable reminders; timezone-aware due times are stored in UTC and retain their IANA zone. Protected API supports list/create/update/complete/delete. Personal Agent has scoped list/create/complete tools; create is approval-gated. Desktop Reminders Workbench and API/database regression tests are added.
 - External email, media and smart-home integrations remain unimplemented until provider/device credentials and test targets exist. No placeholder is marked accepted.
-- Part 3 CI and target-Windows acceptance have not yet been run on this branch. Prior Part 1/2 CI evidence does not qualify this new head.
+- Latest Windows CI on the previous head: Python locked install and Ruff passed; 204 tests passed, 1 skipped, 4 failed (three schema-version assertions still expected 4, and the new reminder API test received 422). Frontend npm ci passed but TypeScript build failed because the optional session header needed an explicit string record. Secret scan and Python/npm dependency audit passed. Native compile and Rust dependency audit were still running. These code failures are being fixed; earlier Part 1/2 evidence does not qualify this branch.
 
 
 ## Part 1 completion log
