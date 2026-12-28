@@ -76,7 +76,7 @@ async def test_database_records_schema_version_and_rejects_newer_database(tmp_pa
         versions = await database.connection.execute_fetchall(
             "SELECT version FROM schema_version ORDER BY version"
         )
-        assert versions[-1][0] == 2
+        assert versions[-1][0] == 3
     finally:
         await database.close()
 
