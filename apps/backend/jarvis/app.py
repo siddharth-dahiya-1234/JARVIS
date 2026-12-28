@@ -698,7 +698,7 @@ async def chat(payload: ChatRequest, request: Request):
         *[{"role": item["role"], "content": item["content"]} for item in history],
     ]
     try:
-        result = await model_router.complete(
+        result = await _complete_with_budget(
             payload.provider,
             model_messages,
             payload.model,
