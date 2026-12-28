@@ -572,7 +572,9 @@ class Database:
             if "depends_on_json" in item:
                 item["depends_on"] = json.loads(item.pop("depends_on_json"))
             output.append(item)
-            @staticmethod
+        return output
+
+    @staticmethod
     def _memory_vector(text: str, dimensions: int = 256) -> list[float]:
         """Deterministic local feature-hash embedding; no network or external model required."""
         weights: dict[int, float] = {}
