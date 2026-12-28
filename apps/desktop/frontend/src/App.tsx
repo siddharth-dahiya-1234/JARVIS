@@ -10,6 +10,7 @@ import DataWorkbench from "./DataWorkbench";
 import DocumentsWorkbench from "./DocumentsWorkbench";
 import SystemWorkbench from "./SystemWorkbench";
 import CodeWorkbench from "./CodeWorkbench";
+import RemindersWorkbench from "./RemindersWorkbench";
 import { API_CONTRACT_VERSION, type EventEnvelope, type HealthResponse } from "./api-contracts";
 import {
   Activity, Bot, BrainCircuit, Cpu, Database, FolderSearch, Gauge, Volume2,
@@ -514,6 +515,7 @@ function App() {
         <DocumentsWorkbench sessionToken={sessionToken} />
         <SystemWorkbench sessionToken={sessionToken} />
         <CodeWorkbench sessionToken={sessionToken} />
+        <RemindersWorkbench sessionToken={sessionToken} />
         <SecurityConsole onSessionToken={setSessionToken} />
         <MemoryManager sessionToken={sessionToken} />
 
