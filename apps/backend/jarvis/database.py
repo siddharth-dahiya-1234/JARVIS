@@ -688,7 +688,9 @@ class Database:
         scores: dict[str, float] = {}
         for row in vector_rows:
             vector = json.loads(row["vector_json"])
-            scores[row["memory_id"]] = sum(a * b for a, b in zip(query_vector, vector, strict=False))
+            score = sum(a * b for a, b in zip(query_vector, vector, strict=False))
+            if score > 0:
+                scores[row["memory_id"]] = score
         fts_rank = {item["id"]: 1.0 - index / max(1, len(fts)) for index, item in enumerate(fts)}
         ids = set(scores) | set(fts_rank)
         ranked = sorted(ids, key=lambda key: 0.65 * scores.get(key, 0.0) + 0.35 * fts_rank.get(key, 0.0), reverse=True)
