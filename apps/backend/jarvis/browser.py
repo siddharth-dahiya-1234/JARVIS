@@ -167,12 +167,19 @@ async def _request_pinned(
         follow_redirects=False,
         trust_env=False,
         timeout=httpx.Timeout(timeout),
-        headers={"User-Agent": "JARVISResearch/1.0", "Accept": "text/html,application/xhtml+xml"},
+        headers={
+            "User-Agent": "JARVISResearch/1.0",
+            "Accept": "text/html,application/xhtml+xml",
+            "Accept-Encoding": "identity",
+        },
     ) as client:
         response = await client.send(client.build_request("GET", url), stream=True)
         headers = dict(response.headers)
         body = bytearray()
         try:
+            content_encoding = headers.get("content-encoding", "identity").strip().lower()
+            if content_encoding not in {"", "identity"}:
+                raise BrowserFetchError("Compressed HTTP responses are not accepted.")
             declared_length = headers.get("content-length")
             if declared_length:
                 try:
@@ -180,7 +187,7 @@ async def _request_pinned(
                         raise BrowserFetchError("The page exceeds the maximum response size.")
                 except ValueError:
                     raise BrowserFetchError("The server returned an invalid content length.") from None
-            async for chunk in response.aiter_bytes():
+            async for chunk in response.aiter_raw():
                 body.extend(chunk)
                 if len(body) > max_response_bytes:
                     raise BrowserFetchError("The page exceeds the maximum response size.")
