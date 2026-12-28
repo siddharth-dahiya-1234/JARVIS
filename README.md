@@ -92,3 +92,7 @@ Architecture-changing decisions must be recorded as an ADR under `docs/decisions
 ## License
 
 No license has been selected yet. Until a license is added, all rights are reserved by default.
+
+## Browser research security foundation
+
+The authenticated `POST /api/v1/browser/validate` endpoint validates HTTPS destinations before any future browser fetch is attempted. It rejects embedded credentials, non-HTTPS schemes, non-standard ports, local/reserved hostnames, non-public IP literals and DNS names that resolve to any non-public address. The current endpoint is validation-only: it does not fetch page content. A network transport with DNS-answer pinning and redirect-by-redirect enforcement must be completed before browser retrieval is enabled.
