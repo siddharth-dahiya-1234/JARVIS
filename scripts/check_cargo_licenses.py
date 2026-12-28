@@ -16,6 +16,8 @@ def main() -> int:
         check=True,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     metadata = json.loads(result.stdout)
     workspace_members = set(metadata.get("workspace_members", []))
