@@ -1,3 +1,5 @@
+import asyncio
+
 import httpx
 
 from .security import CredentialVault
@@ -10,8 +12,12 @@ class ModelUnavailable(RuntimeError):
 class ModelRouter:
     """Provider-neutral text generation adapter for cloud and local models."""
 
-    def __init__(self, vault: CredentialVault):
+    def __init__(self, vault: CredentialVault, max_concurrency: int = 4):
+        if max_concurrency < 1:
+            raise ValueError("Provider concurrency must be positive.")
         self.vault = vault
+        self._provider_slots = asyncio.Semaphore(max_concurrency)
+        self._local_model_slots = asyncio.Semaphore(1)
 
     async def complete(
         self,
@@ -19,7 +25,20 @@ class ModelRouter:
         messages: list[dict[str, str]],
         model: str | None = None,
     ) -> dict:
+        """Apply global provider and local-inference concurrency budgets."""
         provider = provider.lower()
+        async with self._provider_slots:
+            if provider == "ollama":
+                async with self._local_model_slots:
+                    return await self._complete_unbounded(provider, messages, model)
+            return await self._complete_unbounded(provider, messages, model)
+
+    async def _complete_unbounded(
+        self,
+        provider: str,
+        messages: list[dict[str, str]],
+        model: str | None = None,
+    ) -> dict:
         if provider == "openai":
             return await self._openai(messages, model or "gpt-4.1")
         if provider == "anthropic":
