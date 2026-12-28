@@ -604,3 +604,39 @@ def test_running_task_can_be_cancelled_without_late_success(monkeypatch):
         stored = client.get(f"/api/v1/tasks/{task_id}", headers=headers).json()
         assert stored["status"] == "CANCELLED"
         assert stored["result"]["code"] == "CANCELLED"
+
+def test_authenticated_websocket_delivers_durable_events(monkeypatch):
+    from jarvis.app import database, settings
+
+    token = "w" * 48
+    monkeypatch.setattr(settings, "local_token", token)
+    with TestClient(app) as client:
+        event_id = __import__("asyncio").run(
+            database.enqueue_event("test.ready", {"source": "unit-test"})
+        )
+        with client.websocket_connect(
+            "/api/v1/events",
+            headers={"X-Jarvis-Session": token},
+        ) as websocket:
+            event = websocket.receive_json()
+            assert event["event_id"] == event_id
+            assert event["type"] == "test.ready"
+            assert event["payload"] == {"source": "unit-test"}
+        pending = __import__("asyncio").run(database.list_pending_events())
+        assert all(item["event_id"] != event_id for item in pending)
+
+
+def test_websocket_rejects_invalid_session(monkeypatch):
+    from starlette.websockets import WebSocketDisconnect
+
+    from jarvis.app import settings
+
+    monkeypatch.setattr(settings, "local_token", "x" * 48)
+    with TestClient(app) as client:
+        with pytest.raises(WebSocketDisconnect):
+            with client.websocket_connect(
+                "/api/v1/events",
+                headers={"X-Jarvis-Session": "wrong"},
+            ):
+                pass
+
