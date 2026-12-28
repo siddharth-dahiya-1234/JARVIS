@@ -100,7 +100,7 @@ class ModelRouter:
                     self._provider_failures[candidate] = 0
                     self._provider_cooldown_until.pop(candidate, None)
                     return {**result, "fallback_used": candidate != provider, "requested_provider": provider}
-                except ModelUnavailable as exc:
+                except ModelUnavailable:
                     # Missing credentials, unsupported models and rate limits are not blindly retried.
                     failures.append(f"{candidate}:unavailable")
                     self._mark_provider_failure(candidate, transient=False)
@@ -167,7 +167,7 @@ class ModelRouter:
                                 emitted = True
                                 yield {"provider": candidate, "model": (model if candidate == provider and model else MODEL_CAPABILITIES[candidate].default_model), "delta": delta, "fallback_used": candidate != provider}
                     return
-                except RateLimitExceeded as exc:
+                except RateLimitExceeded:
                     failures.append(f"{candidate}:RateLimitExceeded")
                     break
                 except (httpx.HTTPError, ModelUnavailable, ValueError) as exc:
