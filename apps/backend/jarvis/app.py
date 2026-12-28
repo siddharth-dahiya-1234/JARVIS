@@ -659,7 +659,7 @@ async def health():
         ("desktop_interface", ServiceState.READY, "DESKTOP_CONSOLE_FOUNDATION", "The React/Tauri desktop console is available; full accessibility acceptance is pending."),
         ("multimodal", ServiceState.NOT_CONFIGURED, "MULTIMODAL_PIPELINE_MISSING", "A unified mixed text, audio, image, video and document pipeline is not connected."),
         ("coding_intelligence", ServiceState.NOT_CONFIGURED, "CODING_AGENT_MISSING", "No isolated project coding agent and test runner are connected."),
-        ("productivity", ServiceState.DEGRADED, "LOCAL_REMINDERS_READY_CALENDAR_PENDING", "Local reminder CRUD, due-item claiming and opt-in desktop notifications are available while JARVIS is running; recurring schedules and external calendar sync are not configured."),
+        ("productivity", ServiceState.DEGRADED, "LOCAL_REMINDERS_READY_CALENDAR_PENDING", "Local reminder CRUD, daily/weekday/weekly/monthly recurrence, snooze, idempotent due-item claiming and opt-in desktop notifications are available while JARVIS is running; external calendar sync is not configured."),
         ("communication", ServiceState.NOT_CONFIGURED, "COMMUNICATION_ADAPTERS_MISSING", "Mail OAuth and mailbox adapters are not connected."),
         ("entertainment", ServiceState.NOT_CONFIGURED, "MEDIA_ADAPTERS_MISSING", "Media provider adapters and playback controls are not connected."),
         ("live_information", ServiceState.NOT_CONFIGURED, "LIVE_INFORMATION_ADAPTERS_MISSING", "Current information provider adapters are not connected."),
