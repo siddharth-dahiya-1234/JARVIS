@@ -88,3 +88,7 @@ class MemoryCreate(BaseModel):
 class MemorySearch(BaseModel):
     query: str = Field(min_length=1, max_length=500)
     limit: int = Field(default=20, ge=1, le=100)
+
+
+class ToolExecute(BaseModel):
+    arguments: dict[str, Any] = Field(default_factory=dict)
