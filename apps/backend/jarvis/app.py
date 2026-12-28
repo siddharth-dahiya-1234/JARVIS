@@ -3,6 +3,8 @@ import json
 import secrets
 import sqlite3
 from time import perf_counter
+
+import structlog
 from typing import Annotated
 
 import httpx
@@ -45,8 +47,12 @@ from .tools import ToolDefinition, ToolRegistry, register_builtin_tools
 from .voice import VoiceService, VoiceUnavailable, VoiceTranscriptionError
 from .browser import BrowserFetchError, BrowserURLPolicyError, validate_public_https_url
 from .research import research_page
+from .observability import RequestMetrics, configure_logging
 
 settings = get_settings()
+configure_logging(settings.log_level)
+logger = structlog.get_logger(__name__)
+request_metrics = RequestMetrics()
 database = Database(settings.database_path)
 vault = CredentialVault()
 providers = ProviderRegistry(vault)
@@ -154,10 +160,25 @@ async def reject_untrusted_browser_origins(request: Request, call_next):
 
 @app.middleware("http")
 async def request_context(request: Request, call_next):
-    request.state.request_id = request.headers.get("X-Request-ID", str(uuid4()))
-    response = await call_next(request)
-    response.headers["X-Request-ID"] = request.state.request_id
-    return response
+    supplied_id = request.headers.get("X-Request-ID", "")
+    request_id = supplied_id if 0 < len(supplied_id) <= 128 and supplied_id.isascii() else str(uuid4())
+    request.state.request_id = request_id
+    structlog.contextvars.bind_contextvars(request_id=request_id)
+    started = perf_counter()
+    try:
+        response = await call_next(request)
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        duration_ms = (perf_counter() - started) * 1000
+        request_metrics.observe(request.method, route, response.status_code, duration_ms)
+        response.headers["X-Request-ID"] = request_id
+        logger.info("http_request", method=request.method, route=route, status_code=response.status_code, duration_ms=round(duration_ms, 2))
+        return response
+    except Exception:
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        logger.exception("http_request_failed", method=request.method, route=route)
+        raise
+    finally:
+        structlog.contextvars.clear_contextvars()
 
 
 @app.get("/api/v1/health", response_model=HealthResponse)
@@ -168,11 +189,13 @@ async def health():
             service_id="backend",
             state=ServiceState.READY,
             message="API process is running.",
+            reason_code="API_PROCESS_READY",
         ),
         ServiceHealth(
             service_id="database",
             state=ServiceState.READY if database_ready else ServiceState.FAILED,
             message="SQLite connection is open." if database_ready else "SQLite is not connected.",
+            reason_code="DATABASE_CONNECTED" if database_ready else "DATABASE_DISCONNECTED",
         ),
     ]
     try:
@@ -193,6 +216,7 @@ async def health():
                 service_id="credential_vault",
                 state=ServiceState.READY,
                 message="Provider credential status can be read from the OS vault.",
+                reason_code="CREDENTIAL_VAULT_AVAILABLE",
             )
         )
         provider_ready = bool(configured_cloud) or ollama_ready
@@ -213,11 +237,13 @@ async def health():
                 service_id="credential_vault",
                 state=ServiceState.DEGRADED,
                 message="The operating-system credential vault could not be queried.",
+                reason_code="CREDENTIAL_VAULT_UNAVAILABLE",
             ),
             ServiceHealth(
                 service_id="model_router",
                 state=ServiceState.NOT_CONFIGURED,
                 message="Provider availability could not be verified.",
+                reason_code="PROVIDER_STATUS_UNKNOWN",
             ),
         ])
     voice_state = voice_service.status()["speech_to_text"]
@@ -237,6 +263,7 @@ async def health():
             service_id="browser_research",
             state=ServiceState.READY,
             message="Read-only public HTTPS research is available with DNS pinning and bounded extraction.",
+            reason_code="PUBLIC_HTTPS_RESEARCH_READY",
         )
     )
     for service_id, message in (
@@ -247,6 +274,26 @@ async def health():
         services.append(
             ServiceHealth(service_id=service_id, state=ServiceState.NOT_CONFIGURED, message=message)
         )
+    for service_id, state, reason_code, message in (
+        ("memory", ServiceState.READY, "LOCAL_MEMORY_READY", "Local SQLite memory APIs are available."),
+        ("multi_agent", ServiceState.READY, "SPECIALIST_ORCHESTRATION_READY", "Bounded specialist planning, persisted steps and cancellation are available."),
+        ("task_engine", ServiceState.READY, "PERSISTENT_TASK_ENGINE_READY", "Persistent tasks, restart recovery, bounded admission and cancellation are available."),
+        ("event_stream", ServiceState.READY, "AUTHENTICATED_EVENT_STREAM_READY", "Authenticated WebSocket delivery is backed by a durable SQLite outbox."),
+        ("files_storage", ServiceState.READY, "READ_ONLY_FILE_INTELLIGENCE_READY", "Workspace listing, search, preview and bounded read-only storage analysis are available."),
+        ("security_permissions", ServiceState.READY, "DEFAULT_DENY_SECURITY_FOUNDATION", "Session-protected APIs, default-deny tool policy, approvals and audit foundation are available."),
+        ("desktop_interface", ServiceState.READY, "DESKTOP_CONSOLE_FOUNDATION", "The React/Tauri desktop console is available; full accessibility acceptance is pending."),
+        ("multimodal", ServiceState.NOT_CONFIGURED, "MULTIMODAL_PIPELINE_MISSING", "A unified mixed text, audio, image, video and document pipeline is not connected."),
+        ("coding_intelligence", ServiceState.NOT_CONFIGURED, "CODING_AGENT_MISSING", "No isolated project coding agent and test runner are connected."),
+        ("productivity", ServiceState.NOT_CONFIGURED, "PRODUCTIVITY_ADAPTERS_MISSING", "Calendar, reminder and notification adapters are not connected."),
+        ("communication", ServiceState.NOT_CONFIGURED, "COMMUNICATION_ADAPTERS_MISSING", "Mail OAuth and mailbox adapters are not connected."),
+        ("entertainment", ServiceState.NOT_CONFIGURED, "MEDIA_ADAPTERS_MISSING", "Media provider adapters and playback controls are not connected."),
+        ("live_information", ServiceState.NOT_CONFIGURED, "LIVE_INFORMATION_ADAPTERS_MISSING", "Current information provider adapters are not connected."),
+        ("smart_home", ServiceState.NOT_CONFIGURED, "SMART_HOME_ADAPTERS_MISSING", "No smart-home device registry or command adapter is connected."),
+        ("proactive_intelligence", ServiceState.NOT_CONFIGURED, "PROACTIVE_TRIGGERS_MISSING", "User-configured proactive triggers and notification policy are not connected."),
+        ("system_administration", ServiceState.NOT_CONFIGURED, "SYSTEM_TELEMETRY_MISSING", "Target-PC resource telemetry and gated maintenance controls are not connected."),
+        ("workflow_automation", ServiceState.NOT_CONFIGURED, "WORKFLOW_ENGINE_MISSING", "Durable user-defined workflow scheduling and execution are not connected."),
+    ):
+        services.append(ServiceHealth(service_id=service_id, state=state, message=message, reason_code=reason_code))
     overall = "READY" if database_ready else "DEGRADED"
     return HealthResponse(status=overall, version="0.1.0", services=services)
 
@@ -260,10 +307,48 @@ async def service_registry():
                 "service_id": item.service_id,
                 "state": item.state.value,
                 "message": item.message,
+                "reason_code": item.reason_code,
                 "checked_at": item.checked_at,
             }
             for item in report.services
         ]
+    }
+
+
+@app.get("/api/v1/metrics")
+async def get_request_metrics(request: Request):
+    _require_local_session(request)
+    return request_metrics.snapshot()
+
+
+@app.get("/api/v1/diagnostics")
+async def export_safe_diagnostics(request: Request):
+    _require_local_session(request)
+    report = await health()
+    return {
+        "generated_at": datetime.now(UTC),
+        "version": report.version,
+        "overall_status": report.status,
+        "services": [
+            {"service_id": service.service_id, "state": service.state.value,
+             "reason_code": service.reason_code, "message": service.message}
+            for service in report.services
+        ],
+        "runtime_budgets": {
+            "task_concurrency": settings.task_concurrency,
+            "provider_concurrency": settings.provider_concurrency,
+            "network_concurrency": settings.network_concurrency,
+            "cpu_worker_concurrency": settings.cpu_worker_concurrency,
+            "max_active_tasks": settings.max_active_tasks,
+            "max_pending_events": settings.max_pending_events,
+        },
+        "http_metrics": request_metrics.snapshot(),
+        "privacy": {
+            "credentials_included": False,
+            "request_bodies_included": False,
+            "filesystem_paths_included": False,
+            "scope": "sanitized operational summary",
+        },
     }
 
 
