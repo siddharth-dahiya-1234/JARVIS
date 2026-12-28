@@ -14,12 +14,10 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
 - Browser research, desktop research panel and task cancellation are being developed in this PR.
-- Latest implementation commit reviewed: `856ed7d250a2e37f4ddebc658cfc40185fa84730`.
-- Backend CI on that commit: passed (lint and tests).
-- Desktop Frontend CI on that commit: passed.
-- Native Windows CI on that commit: still running at last check.
-- A tracker/README documentation commit may produce a newer CI run; always judge checks against the exact latest PR head.
-- Keep PR draft/unmerged until the latest backend, frontend and native Windows checks pass and the security review is complete.
+- Latest implementation commit with compressed-response hardening: `b864c5c937010c4ae518efd502c045264dca8791`.
+- Backend CI and Desktop Frontend CI passed on that implementation commit; Native Desktop CI was still running at last check.
+- A documentation follow-up records the compressed-response policy. CI for the latest documentation head is pending.
+- Keep PR draft/unmerged until all checks pass on the exact latest head and the security review is complete.
 
 ## Existing foundations (present; not full system acceptance)
 These are already represented in the codebase. They are foundations, not claims that the corresponding system is complete:
@@ -327,3 +325,6 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 
 - 2026-12-28 — Backend CI passed after fixing asynchronous task-test expectations and enforcing compare-and-set specialist-step transitions; a late worker can no longer overwrite a cancelled step.
 - 2026-12-28 — Tightened public research URL validation to reject port 0, require an exact HTML/XHTML media type, and move HTML parsing off the API event loop. Backend tests passed on implementation commit `856ed7d`.
+
+- 2026-12-28 — Hardened the public research fetcher against HTTP decompression bombs: explicitly request identity encoding, reject compressed response encodings, and consume bounded raw response bytes. Added a regression test that verifies the response body is not read and the response is closed when compression is rejected. Backend CI and frontend CI passed on implementation commit `b864c5c`; native CI was still running at the time of this update.
+- 2026-12-28 — Updated ADR 0011 to document the compressed-response policy and its validation evidence.
