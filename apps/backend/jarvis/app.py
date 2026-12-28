@@ -765,6 +765,15 @@ async def research_browser_page(payload: BrowserURLRequest, request: Request):
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
+@app.get("/api/v1/files/analysis")
+async def analyze_workspace_storage(request: Request):
+    _require_local_session(request)
+    try:
+        return app.state.files.analyze_storage()
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.get("/api/v1/files")
 async def list_workspace_files(request: Request):
     _require_local_session(request)
