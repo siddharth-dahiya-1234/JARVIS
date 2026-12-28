@@ -52,6 +52,7 @@ Start here:
 - [Architecture decisions](docs/decisions/README.md)
 - [Security threat model](docs/architecture/SECURITY_THREAT_MODEL.md)
 - [Desktop security console setup](docs/SECURITY_CONSOLE.md)
+- [Local Windows development and backend startup](docs/LOCAL_DEVELOPMENT.md)
 - [Service registry](docs/architecture/SERVICE_REGISTRY.md)
 - [Feature acceptance register](docs/architecture/FEATURE_ACCEPTANCE.md)
 - [Implementation roadmap](docs/architecture/IMPLEMENTATION_ROADMAP.md)
