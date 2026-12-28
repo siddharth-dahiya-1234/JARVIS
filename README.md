@@ -64,12 +64,12 @@ Start here:
 | Architecture baseline | Documented |
 | Security model | Documented; implementation pending |
 | Service contracts | To be implemented in Phase 1–2 |
-| Application code | Initial desktop/backend vertical slice committed |
-| Windows frontend build | CI running; first attempt exposed source-generation errors now corrected |
-| Backend lint/tests | CI running; lint issues being corrected |
+| Application code | Desktop/backend vertical slice plus background task and multi-agent orchestration layers committed |
+| Windows frontend build | Production frontend build verified by CI; multi-agent task controls added |
+| Backend lint/tests | Backend lint and tests verified by CI; orchestration coverage added |
 | Model providers | OpenAI, Anthropic, Gemini and Ollama adapters implemented; credentials remain user-supplied |
 | Memory | Local SQLite storage, FTS search and deletion endpoints implemented |
-| Agents/tools | Agent catalogue and guarded tool registry foundation implemented |
+| Agents/tools | Specialist-agent reasoning orchestration, persisted task steps and guarded tool registry foundation implemented |
 | Voice/desktop/browser agents | Planned; not yet implemented |
 
 ## Principles
