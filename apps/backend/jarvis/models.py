@@ -74,3 +74,15 @@ class ChatResponse(BaseModel):
     model: str
     text: str
     usage: dict
+
+
+class MemoryCreate(BaseModel):
+    category: str = Field(default="general", min_length=1, max_length=80)
+    content: str = Field(min_length=1, max_length=10000)
+    source: str = Field(default="user", min_length=1, max_length=120)
+    confidence: float = Field(default=1.0, ge=0, le=1)
+
+
+class MemorySearch(BaseModel):
+    query: str = Field(min_length=1, max_length=500)
+    limit: int = Field(default=20, ge=1, le=100)
