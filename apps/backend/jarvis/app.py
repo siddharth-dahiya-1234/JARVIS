@@ -530,13 +530,7 @@ async def transcribe_voice(
     ):
         raise HTTPException(status_code=422, detail="Invalid language code.")
 
-    admitted, reason_code, _snapshot = resource_budget.admission()
-    if not admitted:
-        raise HTTPException(
-            status_code=429,
-            detail=f"Voice processing paused by resource budget: {reason_code}.",
-            headers={"Retry-After": "30"},
-        )
+    _require_resource_admission("Voice processing")
     maximum_bytes = settings.max_voice_upload_mb * 1024 * 1024
     payload = await audio.read(maximum_bytes + 1)
     if not payload:
@@ -569,6 +563,16 @@ async def transcribe_voice(
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
         await audio.close()
+
+
+def _require_resource_admission(action: str) -> None:
+    admitted, reason_code, _snapshot = resource_budget.admission()
+    if not admitted:
+        raise HTTPException(
+            status_code=429,
+            detail=f"{action} paused by resource budget: {reason_code}.",
+            headers={"Retry-After": "30"},
+        )
 
 
 def _require_local_session(request: Request) -> None:
@@ -752,6 +756,7 @@ async def remove_provider_credential(provider_id: str, request: Request):
 @app.post("/api/v1/providers/{provider_id}/test")
 async def test_provider_connection(provider_id: str, request: Request):
     _require_local_session(request)
+    _require_resource_admission("Model request")
     if provider_id not in {"openai", "anthropic", "google", "ollama"}:
         raise HTTPException(status_code=404, detail="Unknown provider.")
     started = perf_counter()
@@ -783,13 +788,7 @@ async def test_provider_connection(provider_id: str, request: Request):
 @app.post("/api/v1/tasks", status_code=status.HTTP_202_ACCEPTED)
 async def create_task(payload: TaskCreate, request: Request):
     _require_local_session(request)
-    admitted, reason_code, _snapshot = resource_budget.admission()
-    if not admitted:
-        raise HTTPException(
-            status_code=429,
-            detail=f"Task admission paused by resource budget: {reason_code}.",
-            headers={"Retry-After": "30"},
-        )
+    _require_resource_admission("Task execution")
     try:
         task = await database.create_task(
             payload.goal,
@@ -830,6 +829,7 @@ async def _execute_task(task_id: str, goal: str, provider: str, model: str | Non
 @app.post("/api/v1/tasks/{task_id}/execute", status_code=status.HTTP_202_ACCEPTED)
 async def execute_task(task_id: str, payload: TaskRun, request: Request):
     _require_local_session(request)
+    _require_resource_admission("Model request")
     task = await database.get_task(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found.")
@@ -864,6 +864,7 @@ async def _orchestrate_task(task_id: str, goal: str, provider: str, model: str |
 @app.post("/api/v1/tasks/{task_id}/orchestrate", status_code=status.HTTP_202_ACCEPTED)
 async def orchestrate_task(task_id: str, payload: TaskRun, request: Request):
     _require_local_session(request)
+    _require_resource_admission("Model request")
     task = await database.get_task(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found.")
@@ -947,6 +948,7 @@ async def root():
 @app.post("/api/v1/chat", response_model=ChatResponse)
 async def chat(payload: ChatRequest, request: Request):
     _require_local_session(request)
+    _require_resource_admission("Model request")
     conversation_id = payload.conversation_id
     if conversation_id is None:
         conversation_id = await database.create_conversation()
