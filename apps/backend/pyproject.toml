@@ -18,7 +18,8 @@ dependencies = [
   "structlog>=25,<26",
   "python-multipart>=0.0.20,<1",
   "beautifulsoup4>=4.12,<5",
-  "psutil>=6,<8"
+  "psutil>=6,<8",
+  "tzdata>=2025.2,<2027"
 ]
 
 [project.optional-dependencies]
