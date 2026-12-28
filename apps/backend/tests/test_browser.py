@@ -153,3 +153,25 @@ async def test_fetch_enforces_response_size_and_content_type(monkeypatch):
     monkeypatch.setattr(browser, "_request_pinned", unsupported)
     with pytest.raises(BrowserFetchError, match="HTML"):
         await browser.fetch_public_page("https://example.com")
+
+
+
+def test_html_extraction_removes_active_content_and_limits_text():
+    from jarvis.research import extract_readable_content
+
+    html = '''<html><head><title>Research title</title><meta name="description" content="A useful summary"></head><body><nav>Navigation noise</nav><main><h1>Key finding</h1><p>Readable paragraph.</p><script>stealCookies()</script><style>.hidden { display:none }</style></main></body></html>'''
+    result = extract_readable_content(html)
+    assert result["title"] == "Research title"
+    assert result["description"] == "A useful summary"
+    assert "Key finding" in result["text"]
+    assert "Readable paragraph." in result["text"]
+    assert "stealCookies" not in result["text"]
+    assert "Navigation noise" not in result["text"]
+
+
+def test_html_extraction_marks_truncated_content():
+    from jarvis.research import extract_readable_content
+
+    result = extract_readable_content("<main>" + ("word " * 500) + "</main>", max_characters=1000)
+    assert len(result["text"]) == 1000
+    assert result["truncated"] is True
