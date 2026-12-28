@@ -9,6 +9,12 @@ type Memory = {
   source: string;
   confidence: number;
   created_at: string;
+  memory_type?: string;
+  project_id?: string | null;
+  sensitivity?: string;
+  expires_at?: string | null;
+  status?: string;
+  provenance?: Record<string, unknown>;
 };
 
 type MemoryManagerProps = { sessionToken: string | null };
@@ -31,6 +37,52 @@ export default function MemoryManager({ sessionToken }: MemoryManagerProps) {
       setEditingId(null);
     }
   }, [sessionToken]);
+
+  async function exportMemories() {
+    if (!sessionToken || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/memory/export`, {
+        headers: { "X-Jarvis-Session": sessionToken },
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Memory export failed.");
+      const file = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "jarvis-memory-export.json";
+      link.click();
+      URL.revokeObjectURL(url);
+      setNotice("Memory export downloaded.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Memory export failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteAllMemories() {
+    if (!sessionToken || busy || !window.confirm("Permanently delete every saved memory and its derived indexes?")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/memory`, {
+        method: "DELETE",
+        headers: { "X-Jarvis-Session": sessionToken },
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Memory deletion failed.");
+      setMemories([]);
+      setEditingId(null);
+      setNotice(`Deleted ${data.deleted} memories and their derived records.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Memory deletion failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function search(event?: FormEvent) {
     event?.preventDefault();
@@ -133,7 +185,10 @@ export default function MemoryManager({ sessionToken }: MemoryManagerProps) {
     <section id="memory-manager" className="panel memory-panel">
       <div className="panel-head">
         <div><div className="eyebrow">LONG-TERM MEMORY</div><h3>Inspect and manage memories</h3></div>
-        <span className="muted">Local SQLite + full-text search</span>
+        <div className="memory-item-actions">
+          <button className="task-run" disabled={!sessionToken || busy} onClick={() => void exportMemories()}>Export JSON</button>
+          <button className="task-run danger" disabled={!sessionToken || busy} onClick={() => void deleteAllMemories()}>Delete all</button>
+        </div>
       </div>
       {!sessionToken && <p className="memory-notice">Unlock the Security Console to manage private memories.</p>}
       <form className="memory-create" onSubmit={save}>
@@ -162,7 +217,13 @@ export default function MemoryManager({ sessionToken }: MemoryManagerProps) {
               </div>
             ) : <p>{memory.content}</p>}
             <div className="memory-item-foot">
-              <small>Source: {memory.source} · Confidence: {Math.round(memory.confidence * 100)}%</small>
+              <small>
+                Type: {memory.memory_type || "fact"} · Source: {memory.source} · Confidence: {Math.round(memory.confidence * 100)}%
+                {" · Sensitivity: "}{memory.sensitivity || "normal"}
+                {memory.project_id ? ` · Project: ${memory.project_id}` : ""}
+                {memory.expires_at ? ` · Expires: ${new Date(memory.expires_at).toLocaleString()}` : ""}
+                {memory.status && memory.status !== "active" ? ` · Status: ${memory.status}` : ""}
+              </small>
               <div className="memory-item-actions">
                 {editingId !== memory.id && <button className="task-run" disabled={!sessionToken || busy} onClick={() => beginEdit(memory)}>Edit</button>}
                 <button className="task-run danger" disabled={!sessionToken || busy} onClick={() => void remove(memory.id)}>Delete</button>

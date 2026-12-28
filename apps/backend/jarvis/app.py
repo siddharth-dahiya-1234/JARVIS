@@ -38,6 +38,8 @@ from .models import (
     MemoryCreate,
     MemorySearch,
     MemoryUpdate,
+    MemoryRelationCreate,
+    MemoryIngest,
     ServiceHealth,
     ServiceState,
     TaskCreate,
@@ -161,6 +163,7 @@ def _schedule_task(task_id: str, coroutine) -> asyncio.Task:
 async def lifespan(app: FastAPI):
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     await database.connect()
+    await database.expire_memories()
     saved_settings = await database.get_user_settings()
     if saved_settings:
         validated_settings = UserSettings.model_validate(saved_settings)
@@ -1272,26 +1275,118 @@ async def stream_chat(payload: ChatRequest, request: Request):
     )
 
 
+
 @app.post("/api/v1/memory", status_code=status.HTTP_201_CREATED)
 async def create_memory(payload: MemoryCreate, request: Request):
     _require_local_session(request)
-    return await database.create_memory(
-        payload.category, payload.content, payload.source, payload.confidence
-    )
+    conflicts = await database.detect_memory_conflicts(payload.category, payload.content, payload.project_id)
+    if conflicts and not payload.supersedes_id:
+        raise HTTPException(status_code=409, detail={"code": "MEMORY_CONFLICT", "message": "Similar memories exist; inspect and explicitly supersede or keep both.", "conflicts": conflicts})
+    try:
+        return await database.create_memory(
+            payload.category, payload.content, payload.source, payload.confidence,
+            payload.memory_type, payload.project_id, payload.provenance,
+            payload.sensitivity, payload.expires_at, payload.supersedes_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/memory")
+async def list_memories(
+    request: Request,
+    project_id: str | None = None,
+    limit: int = 200,
+    include_history: bool = False,
+):
+    _require_local_session(request)
+    return {
+        "memories": await database.list_memories(
+            project_id=project_id, limit=limit, include_history=include_history
+        )
+    }
 
 
 @app.post("/api/v1/memory/search")
 async def search_memory(payload: MemorySearch, request: Request):
     _require_local_session(request)
-    return {"memories": await database.search_memories(payload.query, payload.limit)}
+    return {"memories": await database.search_memories(payload.query, payload.limit, payload.project_id)}
+
+
+@app.post("/api/v1/memory/ingest")
+async def ingest_memory(payload: MemoryIngest, request: Request):
+    _require_local_session(request)
+    if not payload.approved:
+        raise HTTPException(status_code=403, detail="Explicit user approval is required before memory ingestion.")
+    source_content = payload.content
+    if payload.source_type == "conversation":
+        if not await database.conversation_exists(payload.source_id):
+            raise HTTPException(status_code=404, detail="Source conversation not found.")
+        messages = await database.get_messages(payload.source_id)
+        source_content = "\n".join(f"{item['role']}: {item['content']}" for item in messages)
+    provenance = {**payload.provenance, "source_type": payload.source_type, "source_id": payload.source_id, "approved_by_user": True}
+    return await database.create_memory(
+        payload.category, source_content[:10000], "approved_ingestion", 0.9,
+        "event", payload.project_id, provenance, payload.sensitivity, None, None,
+    )
+
+
+@app.post("/api/v1/memory/{memory_id}/relations")
+async def create_memory_relation(memory_id: str, payload: MemoryRelationCreate, request: Request):
+    _require_local_session(request)
+    try:
+        return await database.add_memory_relation(memory_id, payload.target_memory_id, payload.relation_type, payload.provenance)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/memory/{memory_id}/relations")
+async def list_memory_relations(memory_id: str, request: Request):
+    _require_local_session(request)
+    if not await database.get_memory(memory_id):
+        raise HTTPException(status_code=404, detail="Memory not found.")
+    return {"relations": await database.get_memory_relations(memory_id)}
+
+
+@app.get("/api/v1/memory/export")
+async def export_memories(request: Request, project_id: str | None = None):
+    _require_local_session(request)
+    return await database.export_memories(project_id)
+
+
+@app.delete("/api/v1/memory/source/{source_type}/{source_id}")
+async def delete_memories_for_source(source_type: str, source_id: str, request: Request):
+    _require_local_session(request)
+    if source_type not in {"conversation", "file", "integration"}:
+        raise HTTPException(status_code=422, detail="Unsupported memory source type.")
+    deleted = await database.delete_memories_by_source(source_type, source_id)
+    return {"deleted": deleted, "source_type": source_type, "source_id": source_id}
+
+
+@app.post("/api/v1/memory/index/rebuild")
+async def rebuild_memory_indexes(request: Request):
+    _require_local_session(request)
+    return await database.rebuild_memory_indexes()
+
+
+@app.delete("/api/v1/memory")
+async def delete_all_memories(request: Request, project_id: str | None = None):
+    _require_local_session(request)
+    deleted = await database.delete_all_memories(project_id)
+    return {"deleted": deleted, "project_id": project_id}
 
 
 @app.put("/api/v1/memory/{memory_id}")
 async def update_memory(memory_id: str, payload: MemoryUpdate, request: Request):
     _require_local_session(request)
-    memory = await database.update_memory(memory_id, payload.category, payload.content)
-    if memory is None:
+    existing = await database.get_memory(memory_id)
+    if existing is None:
         raise HTTPException(status_code=404, detail="Memory not found.")
+    expiry = payload.expires_at if "expires_at" in payload.model_fields_set else existing["expires_at"]
+    memory = await database.update_memory(
+        memory_id, payload.category, payload.content, payload.provenance,
+        payload.confidence, payload.sensitivity, expiry,
+    )
     return memory
 
 

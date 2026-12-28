@@ -119,20 +119,49 @@ class ChatResponse(BaseModel):
 
 
 class MemoryCreate(BaseModel):
+    model_config = {"extra": "forbid"}
     category: str = Field(default="general", min_length=1, max_length=80)
     content: str = Field(min_length=1, max_length=10000)
     source: str = Field(default="user", min_length=1, max_length=120)
     confidence: float = Field(default=1.0, ge=0, le=1)
-
+    memory_type: str = Field(default="fact", pattern="^(fact|preference|goal|decision|relationship|project|event|procedure)$")
+    project_id: str | None = Field(default=None, max_length=120)
+    provenance: dict[str, Any] = Field(default_factory=dict)
+    sensitivity: str = Field(default="normal", pattern="^(normal|private|sensitive)$")
+    expires_at: str | None = Field(default=None, max_length=40)
+    supersedes_id: str | None = Field(default=None, max_length=80)
 
 class MemorySearch(BaseModel):
+    model_config = {"extra": "forbid"}
     query: str = Field(min_length=1, max_length=500)
     limit: int = Field(default=20, ge=1, le=100)
-
+    project_id: str | None = Field(default=None, max_length=120)
 
 class MemoryUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
     category: str = Field(min_length=1, max_length=80)
     content: str = Field(min_length=1, max_length=10000)
+    provenance: dict[str, Any] | None = None
+    confidence: float | None = Field(default=None, ge=0, le=1)
+    sensitivity: str | None = Field(default=None, pattern="^(normal|private|sensitive)$")
+    expires_at: str | None = Field(default=None, max_length=40)
+
+class MemoryRelationCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+    target_memory_id: str = Field(min_length=1, max_length=80)
+    relation_type: str = Field(min_length=1, max_length=40)
+    provenance: dict[str, Any] = Field(default_factory=dict)
+
+class MemoryIngest(BaseModel):
+    model_config = {"extra": "forbid"}
+    source_type: str = Field(pattern="^(conversation|file|integration)$")
+    source_id: str = Field(min_length=1, max_length=300)
+    content: str = Field(min_length=1, max_length=20000)
+    approved: bool = False
+    category: str = Field(default="ingested", min_length=1, max_length=80)
+    project_id: str | None = Field(default=None, max_length=120)
+    sensitivity: str = Field(default="normal", pattern="^(normal|private|sensitive)$")
+    provenance: dict[str, Any] = Field(default_factory=dict)
 
 
 class TaskRun(BaseModel):

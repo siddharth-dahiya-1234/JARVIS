@@ -866,3 +866,48 @@ def test_streaming_brain_rejects_unverified_action_claim_and_does_not_persist_tu
         conversation_id = __import__("json").loads(meta_line)["conversation_id"]
         history = client.get(f"/api/v1/conversations/{conversation_id}/messages")
         assert history.json()["messages"] == []
+
+
+def test_structured_memory_api_approval_export_rebuild_and_project_delete():
+    with TestClient(app) as client:
+        denied = client.post(
+            "/api/v1/memory/ingest",
+            json={
+                "source_type": "file",
+                "source_id": "notes.txt",
+                "content": "A user supplied note",
+                "approved": False,
+            },
+        )
+        assert denied.status_code == 403
+
+        ingested = client.post(
+            "/api/v1/memory/ingest",
+            json={
+                "source_type": "file",
+                "source_id": "notes.txt",
+                "content": "A user-approved project decision",
+                "approved": True,
+                "project_id": "project-alpha",
+                "sensitivity": "private",
+                "provenance": {"filename": "notes.txt"},
+            },
+        )
+        assert ingested.status_code == 201
+        assert ingested.json()["provenance"]["approved_by_user"] is True
+        assert ingested.json()["project_id"] == "project-alpha"
+
+        exported = client.get("/api/v1/memory/export?project_id=project-alpha")
+        assert exported.status_code == 200
+        assert any(item["id"] == ingested.json()["id"] for item in exported.json()["memories"])
+
+        rebuilt = client.post("/api/v1/memory/index/rebuild")
+        assert rebuilt.status_code == 200
+        assert rebuilt.json()["indexed"] >= 1
+
+        removed = client.delete("/api/v1/memory?project_id=project-alpha")
+        assert removed.status_code == 200
+        assert removed.json()["deleted"] >= 1
+        listed = client.get("/api/v1/memory?project_id=project-alpha")
+        assert listed.status_code == 200
+        assert listed.json()["memories"] == []

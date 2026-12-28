@@ -1,4 +1,6 @@
+import hashlib
 import json
+import math
 import os
 import re
 import sqlite3
@@ -122,6 +124,36 @@ MIGRATIONS = (
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         CREATE INDEX idx_idempotency_expiry ON idempotency_records(expires_at);
+    """),
+    (3, "structured_memory_vectors_and_retention", """
+        ALTER TABLE memories ADD COLUMN memory_type TEXT NOT NULL DEFAULT 'fact';
+        ALTER TABLE memories ADD COLUMN project_id TEXT;
+        ALTER TABLE memories ADD COLUMN provenance_json TEXT NOT NULL DEFAULT '{}';
+        ALTER TABLE memories ADD COLUMN sensitivity TEXT NOT NULL DEFAULT 'normal';
+        ALTER TABLE memories ADD COLUMN expires_at TEXT;
+        ALTER TABLE memories ADD COLUMN supersedes_id TEXT REFERENCES memories(id) ON DELETE SET NULL;
+        ALTER TABLE memories ADD COLUMN status TEXT NOT NULL DEFAULT 'active';
+        CREATE INDEX idx_memories_project ON memories(project_id, status);
+        CREATE INDEX idx_memories_expiry ON memories(expires_at);
+        CREATE TABLE memory_relations (
+            id TEXT PRIMARY KEY,
+            source_memory_id TEXT NOT NULL REFERENCES memories(id) ON DELETE CASCADE,
+            target_memory_id TEXT NOT NULL REFERENCES memories(id) ON DELETE CASCADE,
+            relation_type TEXT NOT NULL,
+            provenance_json TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(source_memory_id, target_memory_id, relation_type)
+        );
+        CREATE INDEX idx_memory_relations_target ON memory_relations(target_memory_id);
+        CREATE TABLE memory_vectors (
+            memory_id TEXT PRIMARY KEY REFERENCES memories(id) ON DELETE CASCADE,
+            encoder TEXT NOT NULL,
+            dimensions INTEGER NOT NULL,
+            vector_json TEXT NOT NULL,
+            content_hash TEXT NOT NULL,
+            indexed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX idx_memory_vectors_encoder ON memory_vectors(encoder);
     """),
 )
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1][0]
@@ -540,82 +572,209 @@ class Database:
             if "depends_on_json" in item:
                 item["depends_on"] = json.loads(item.pop("depends_on_json"))
             output.append(item)
-        return output
+            @staticmethod
+    def _memory_vector(text: str, dimensions: int = 256) -> list[float]:
+        """Deterministic local feature-hash embedding; no network or external model required."""
+        weights: dict[int, float] = {}
+        tokens = re.findall(r"[a-z0-9]+", text.casefold())
+        features = tokens + [f"{a}_{b}" for a, b in zip(tokens, tokens[1:])]
+        for feature in features:
+            digest = hashlib.sha256(feature.encode("utf-8")).digest()
+            index = int.from_bytes(digest[:4], "big") % dimensions
+            sign = 1.0 if digest[4] & 1 else -1.0
+            weights[index] = weights.get(index, 0.0) + sign
+        vector = [weights.get(index, 0.0) for index in range(dimensions)]
+        norm = math.sqrt(sum(value * value for value in vector)) or 1.0
+        return [value / norm for value in vector]
 
-    async def create_memory(self, category: str, content: str, source: str, confidence: float) -> dict:
-        memory_id = str(uuid4())
+    async def _index_memory(self, memory_id: str, category: str, content: str) -> None:
+        text = f"{category} {content}"
+        vector = self._memory_vector(text)
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
         await self.connection.execute(
-            "INSERT INTO memories(id, category, content, source, confidence) VALUES (?, ?, ?, ?, ?)",
-            (memory_id, category, content, source, confidence),
+            "INSERT OR REPLACE INTO memory_vectors(memory_id, encoder, dimensions, vector_json, content_hash) VALUES (?, ?, ?, ?, ?)",
+            (memory_id, "jarvis-feature-hash-v1", len(vector), json.dumps(vector), digest),
+        )
+
+    async def create_memory(
+        self, category: str, content: str, source: str, confidence: float,
+        memory_type: str = "fact", project_id: str | None = None,
+        provenance: dict | None = None, sensitivity: str = "normal",
+        expires_at: str | None = None, supersedes_id: str | None = None,
+    ) -> dict:
+        memory_id = str(uuid4())
+        if supersedes_id and not await self.get_memory(supersedes_id):
+            raise ValueError("The memory being superseded does not exist.")
+        await self.connection.execute(
+            "INSERT INTO memories(id, category, content, source, confidence, memory_type, project_id, provenance_json, sensitivity, expires_at, supersedes_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (memory_id, category, content, source, confidence, memory_type, project_id,
+             json.dumps(provenance or {}, ensure_ascii=False), sensitivity, expires_at, supersedes_id),
         )
         await self.connection.execute(
             "INSERT INTO memories_fts(memory_id, category, content) VALUES (?, ?, ?)",
             (memory_id, category, content),
         )
+        await self._index_memory(memory_id, category, content)
+        if supersedes_id:
+            await self.connection.execute(
+                "UPDATE memories SET status = 'superseded', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (supersedes_id,),
+            )
+            await self.connection.execute(
+                "INSERT OR IGNORE INTO memory_relations(id, source_memory_id, target_memory_id, relation_type, provenance_json) VALUES (?, ?, ?, 'supersedes', ?)",
+                (str(uuid4()), memory_id, supersedes_id, json.dumps(provenance or {})),
+            )
         await self.connection.commit()
         return await self.get_memory(memory_id)
 
     async def get_memory(self, memory_id: str) -> dict | None:
-        async with self.connection.execute(
-            "SELECT * FROM memories WHERE id = ?", (memory_id,)
-        ) as cursor:
+        async with self.connection.execute("SELECT * FROM memories WHERE id = ?", (memory_id,)) as cursor:
             row = await cursor.fetchone()
-        return dict(row) if row else None
+        if not row:
+            return None
+        result = dict(row)
+        result["provenance"] = json.loads(result.pop("provenance_json", "{}"))
+        return result
 
-    async def search_memories(self, query: str, limit: int = 20) -> list[dict]:
+    async def list_memories(self, project_id: str | None = None, include_expired: bool = False, limit: int = 200, include_history: bool = False) -> list[dict]:
+        query = "SELECT id FROM memories WHERE 1 = 1"
+        params: list = []
+        if not include_history:
+            query += " AND status = 'active'"
+        if project_id is not None:
+            query += " AND project_id = ?"
+            params.append(project_id)
+        if not include_expired:
+            query += " AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)"
+        query += " ORDER BY updated_at DESC LIMIT ?"
+        params.append(max(1, min(limit, 500)))
+        async with self.connection.execute(query, params) as cursor:
+            rows = await cursor.fetchall()
+        return [item for row in rows if (item := await self.get_memory(row["id"])) is not None]
+
+    async def search_memories(self, query: str, limit: int = 20, project_id: str | None = None) -> list[dict]:
         safe_query = '"' + query.replace('"', '""') + '"'
-        async with self.connection.execute(
-            "SELECT m.* FROM memories_fts JOIN memories m ON m.id = memories_fts.memory_id "
-            "WHERE memories_fts MATCH ? ORDER BY memories_fts.rank LIMIT ?",
-            (safe_query, limit),
-        ) as cursor:
+        sql = (
+            "SELECT m.id FROM memories_fts JOIN memories m ON m.id = memories_fts.memory_id "
+            "WHERE memories_fts MATCH ? AND m.status = 'active' "
+            "AND m.sensitivity != 'sensitive' AND (m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)"
+        )
+        params: list = [safe_query]
+        if project_id is not None:
+            sql += " AND (m.project_id = ? OR m.project_id IS NULL)"
+            params.append(project_id)
+        else:
+            sql += " AND m.project_id IS NULL"
+        sql += " ORDER BY memories_fts.rank LIMIT ?"
+        params.append(max(1, min(limit, 100)))
+        async with self.connection.execute(sql, params) as cursor:
             rows = await cursor.fetchall()
-        return [dict(row) for row in rows]
+        return [item for row in rows if (item := await self.get_memory(row["id"])) is not None]
 
-    async def search_relevant_memories(self, query: str, limit: int = 5) -> list[dict]:
-        stop_words = {
-            "about", "after", "again", "also", "and", "are", "because", "been",
-            "before", "being", "between", "could", "does", "from", "have", "into",
-            "just", "more", "most", "need", "only", "other", "please", "should",
-            "some", "than", "that", "their", "them", "there", "these", "they",
-            "this", "those", "through", "want", "what", "when", "where", "which",
-            "while", "with", "would", "your", "you", "how", "the", "for", "not",
-        }
-        tokens = re.findall(r"[a-zA-Z0-9_]{3,}", query.casefold())
-        terms = list(dict.fromkeys(token for token in tokens if token not in stop_words))[:8]
-        if not terms:
-            return []
-        expression = " OR ".join(f'"{term}"' for term in terms)
+    async def search_relevant_memories(self, query: str, limit: int = 5, project_id: str | None = None) -> list[dict]:
+        fts = await self._search_fts_terms(query, limit * 3, project_id)
+        query_vector = self._memory_vector(query)
         async with self.connection.execute(
-            "SELECT m.* FROM memories_fts JOIN memories m "
-            "ON m.id = memories_fts.memory_id "
-            "WHERE memories_fts MATCH ? ORDER BY memories_fts.rank LIMIT ?",
-            (expression, limit),
+            "SELECT v.memory_id, v.vector_json FROM memory_vectors v "
+            "JOIN memories m ON m.id = v.memory_id WHERE m.status = 'active' "
+            "AND m.sensitivity != 'sensitive' AND (m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)"
+            + (" AND (m.project_id = ? OR m.project_id IS NULL)" if project_id is not None else " AND m.project_id IS NULL"),
+            ([project_id] if project_id is not None else []),
         ) as cursor:
+            vector_rows = await cursor.fetchall()
+        scores: dict[str, float] = {}
+        for row in vector_rows:
+            vector = json.loads(row["vector_json"])
+            scores[row["memory_id"]] = sum(a * b for a, b in zip(query_vector, vector))
+        fts_rank = {item["id"]: 1.0 - index / max(1, len(fts)) for index, item in enumerate(fts)}
+        ids = set(scores) | set(fts_rank)
+        ranked = sorted(ids, key=lambda key: 0.65 * scores.get(key, 0.0) + 0.35 * fts_rank.get(key, 0.0), reverse=True)
+        output = []
+        for memory_id in ranked[:max(1, min(limit, 50))]:
+            memory = await self.get_memory(memory_id)
+            if memory:
+                memory["retrieval"] = {"vector_score": round(scores.get(memory_id, 0.0), 4), "fts_score": round(fts_rank.get(memory_id, 0.0), 4)}
+                output.append(memory)
+        return output
+
+    async def _search_fts_terms(self, query: str, limit: int, project_id: str | None) -> list[dict]:
+        tokens = list(dict.fromkeys(re.findall(r"[a-zA-Z0-9_]{3,}", query.casefold())))[:8]
+        if not tokens:
+            return []
+        expression = " OR ".join(f'"{term}"' for term in tokens)
+        sql = (
+            "SELECT m.id FROM memories_fts JOIN memories m ON m.id = memories_fts.memory_id "
+            "WHERE memories_fts MATCH ? AND m.status = 'active' "
+            "AND m.sensitivity != 'sensitive' AND (m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)"
+        )
+        params: list = [expression]
+        if project_id is not None:
+            sql += " AND (m.project_id = ? OR m.project_id IS NULL)"
+            params.append(project_id)
+        else:
+            sql += " AND m.project_id IS NULL"
+        sql += " ORDER BY memories_fts.rank LIMIT ?"
+        params.append(limit)
+        async with self.connection.execute(sql, params) as cursor:
             rows = await cursor.fetchall()
-        return [dict(row) for row in rows]
+        return [item for row in rows if (item := await self.get_memory(row["id"])) is not None]
 
     async def update_memory(
-        self, memory_id: str, category: str, content: str
+        self, memory_id: str, category: str, content: str,
+        provenance: dict | None = None, confidence: float | None = None,
+        sensitivity: str | None = None, expires_at: str | None = None,
     ) -> dict | None:
         memory = await self.get_memory(memory_id)
         if memory is None:
             return None
         await self.connection.execute(
-            "UPDATE memories SET category = ?, content = ?, updated_at = CURRENT_TIMESTAMP "
-            "WHERE id = ?",
-            (category, content, memory_id),
+            "UPDATE memories SET category = ?, content = ?, provenance_json = ?, confidence = COALESCE(?, confidence), "
+            "sensitivity = COALESCE(?, sensitivity), expires_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (category, content, json.dumps(provenance if provenance is not None else memory["provenance"]),
+             confidence, sensitivity, expires_at, memory_id),
         )
-        await self.connection.execute(
-            "DELETE FROM memories_fts WHERE memory_id = ?",
-            (memory_id,),
-        )
+        await self.connection.execute("DELETE FROM memories_fts WHERE memory_id = ?", (memory_id,))
         await self.connection.execute(
             "INSERT INTO memories_fts(memory_id, category, content) VALUES (?, ?, ?)",
             (memory_id, category, content),
         )
+        await self._index_memory(memory_id, category, content)
         await self.connection.commit()
         return await self.get_memory(memory_id)
+
+    async def add_memory_relation(self, source_id: str, target_id: str, relation_type: str, provenance: dict | None = None) -> dict:
+        if source_id == target_id:
+            raise ValueError("A memory cannot relate to itself.")
+        if not await self.get_memory(source_id) or not await self.get_memory(target_id):
+            raise ValueError("Both related memories must exist.")
+        relation_id = str(uuid4())
+        await self.connection.execute(
+            "INSERT OR IGNORE INTO memory_relations(id, source_memory_id, target_memory_id, relation_type, provenance_json) VALUES (?, ?, ?, ?, ?)",
+            (relation_id, source_id, target_id, relation_type, json.dumps(provenance or {})),
+        )
+        await self.connection.commit()
+        return {"id": relation_id, "source_memory_id": source_id, "target_memory_id": target_id, "relation_type": relation_type}
+
+    async def get_memory_relations(self, memory_id: str) -> list[dict]:
+        async with self.connection.execute(
+            "SELECT * FROM memory_relations WHERE source_memory_id = ? OR target_memory_id = ?",
+            (memory_id, memory_id),
+        ) as cursor:
+            return [dict(row) for row in await cursor.fetchall()]
+
+    async def detect_memory_conflicts(self, category: str, content: str, project_id: str | None = None) -> list[dict]:
+        candidates = await self.search_relevant_memories(content, 10, project_id)
+        terms = set(re.findall(r"[a-z0-9]{3,}", content.casefold()))
+        conflicts = []
+        for item in candidates:
+            if item["category"] != category or item["content"].casefold() == content.casefold():
+                continue
+            other = set(re.findall(r"[a-z0-9]{3,}", item["content"].casefold()))
+            overlap = len(terms & other) / max(1, len(terms | other))
+            if overlap >= 0.35:
+                conflicts.append({**item, "reason": "similar fact in same category; user confirmation required"})
+        return conflicts
 
     async def delete_memory(self, memory_id: str) -> bool:
         memory = await self.get_memory(memory_id)
@@ -625,6 +784,58 @@ class Database:
         await self.connection.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
         await self.connection.commit()
         return True
+
+    async def expire_memories(self) -> int:
+        async with self.connection.execute(
+            "SELECT id FROM memories WHERE expires_at IS NOT NULL AND expires_at <= CURRENT_TIMESTAMP"
+        ) as cursor:
+            rows = await cursor.fetchall()
+        for row in rows:
+            await self.delete_memory(row["id"])
+        return len(rows)
+
+    async def rebuild_memory_indexes(self) -> dict:
+        await self.connection.execute("DELETE FROM memories_fts")
+        await self.connection.execute("DELETE FROM memory_vectors")
+        async with self.connection.execute("SELECT id, category, content FROM memories WHERE status = 'active'") as cursor:
+            rows = await cursor.fetchall()
+        for row in rows:
+            await self.connection.execute(
+                "INSERT INTO memories_fts(memory_id, category, content) VALUES (?, ?, ?)",
+                (row["id"], row["category"], row["content"]),
+            )
+            await self._index_memory(row["id"], row["category"], row["content"])
+        await self.connection.commit()
+        return {"indexed": len(rows), "encoder": "jarvis-feature-hash-v1"}
+
+    async def export_memories(self, project_id: str | None = None) -> dict:
+        memories = await self.list_memories(
+            project_id=project_id, include_expired=True, limit=500, include_history=True
+        )
+        relations = []
+        for item in memories:
+            relations.extend(await self.get_memory_relations(item["id"]))
+        return {"schema_version": 1, "memories": memories, "relations": relations}
+
+    async def delete_memories_by_source(self, source_type: str, source_id: str) -> int:
+        async with self.connection.execute(
+            "SELECT id FROM memories WHERE json_extract(provenance_json, '$.source_type') = ? "
+            "AND json_extract(provenance_json, '$.source_id') = ?",
+            (source_type, source_id),
+        ) as cursor:
+            rows = await cursor.fetchall()
+        for row in rows:
+            await self.delete_memory(row["id"])
+        return len(rows)
+
+    async def delete_all_memories(self, project_id: str | None = None) -> int:
+        sql = "SELECT id FROM memories" + (" WHERE project_id = ?" if project_id is not None else "")
+        async with self.connection.execute(sql, ([project_id] if project_id is not None else [])) as cursor:
+            rows = await cursor.fetchall()
+        for row in rows:
+            await self.delete_memory(row["id"])
+        return len(rows)
+
 
     async def get_conversation_summary(self, conversation_id: str) -> dict:
         async with self.connection.execute(
@@ -686,6 +897,17 @@ class Database:
         exists = await self.conversation_exists(conversation_id)
         if not exists:
             return False
+        await self.connection.execute(
+            "DELETE FROM memories_fts WHERE memory_id IN ("
+            "SELECT id FROM memories WHERE json_extract(provenance_json, '$.source_type') = 'conversation' "
+            "AND json_extract(provenance_json, '$.source_id') = ?)",
+            (conversation_id,),
+        )
+        await self.connection.execute(
+            "DELETE FROM memories WHERE json_extract(provenance_json, '$.source_type') = 'conversation' "
+            "AND json_extract(provenance_json, '$.source_id') = ?",
+            (conversation_id,),
+        )
         await self.connection.execute(
             "DELETE FROM messages_fts WHERE conversation_id = ?",
             (conversation_id,),

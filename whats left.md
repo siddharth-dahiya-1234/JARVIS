@@ -13,7 +13,7 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 ## Current checkpoint
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Latest PR head before this implementation commit: `13cde60ef5bbbb71a85dedd7f79ca946708213f9`.
+- Latest PR head before this long-term memory implementation: `12d832ed993192718c06e0986448259da5bfbade`.
 - On that head, Backend CI passed (run `52271618860`) and Desktop Frontend CI passed, including keyboard navigation and axe-core WCAG A/AA checks (run `52271618734`).
 - Native Desktop CI is still running (run `52271618726`). Security/Supply Chain run `52271618730`: secret/artifact scan passed; Windows Python/npm audit and Linux RustSec/license audit are still running.
 - Three committed lockfiles exist: `apps/backend/uv.lock`, `apps/desktop/frontend/package-lock.json` and `apps/desktop/src-tauri/Cargo.lock`. Python lock resolution is scoped to the supported Windows platform.
@@ -85,6 +85,19 @@ Evidence: `apps/backend/jarvis/{brain,llm,app,orchestrator}.py`, `apps/backend/t
 - [ ] Build evaluation suites for routing, hallucination, prompt injection and task quality.
 - [ ] Show model usage, latency, tokens and estimated costs.
 - [ ] Acceptance: multi-turn tasks use permitted capabilities, recover from provider errors and report only verified outcomes.
+
+### Long-term memory — implementation checkpoint (2026-12-28)
+
+Migration 3 and the memory service now provide structured types, project scope, provenance, confidence, sensitivity, expiry, status and supersession metadata; typed provenance-bearing relations; conflict candidates and explicit superseding corrections; hybrid FTS5 + rebuildable local vector retrieval; approval-gated ingestion; expiry cleanup; JSON export; source-derived deletion; and project/sensitivity-aware automatic retrieval. The desktop manager exposes metadata and export/delete-all controls.
+
+Evidence: `apps/backend/jarvis/database.py`, `apps/backend/jarvis/models.py`, `apps/backend/jarvis/app.py`, `apps/backend/tests/test_database.py`, `apps/backend/tests/test_api.py`, `apps/desktop/frontend/src/MemoryManager.tsx`, and `docs/architecture/LONG_TERM_MEMORY.md`.
+
+**Remaining acceptance gaps (do not mark the system complete yet):**
+- The current 256-dimensional feature-hash encoder is a deterministic local vector baseline, not a transformer semantic embedding. Add a real local/provider embedding adapter and benchmark semantic relevance before calling semantic retrieval complete.
+- Conversation ingestion reads actual stored messages. File/integration ingestion currently accepts explicitly approved bounded content with provenance; native workspace-file and connected-app adapters still need to be wired into this boundary.
+- Add measured retention-policy controls and a Windows UI flow for inspecting/superseding relationship history; the API and database primitives exist.
+- Run backend pytest, frontend typecheck/build, migration upgrade tests from a real v2 database, and exact-head Windows acceptance.
+- Verify full deletion/export across backup/restore and all future derived indexes before release.
 
 ### 2. Long-term memory
 - [ ] Add structured memory types, relationships, provenance, confidence, sensitivity and expiry.
@@ -339,6 +352,8 @@ Evidence: `apps/backend/jarvis/{brain,llm,app,orchestrator}.py`, `apps/backend/t
 - [ ] Final user acceptance test passes on the target Windows PC.
 
 ## Completed work log
+- 2026-12-28 — Long-term memory implementation foundation: structured migration, hybrid local FTS/vector index, provenance and relationship records, approval-gated ingestion, conflict/supersession flow, retention cleanup, project/sensitivity scoping, export and derived deletion. Semantic model embeddings, native source adapters and exact-head/Windows acceptance remain open.
+
 - 2026-12-28 — Central AI brain implementation foundations: provider-aware context windows, latest-turn overflow protection, task routing through the bounded planner, compare-and-set step transitions and prompt-injection/context evaluation tests. Production acceptance remains open pending exact-head CI and Windows qualification.
 
 Move tasks here only after acceptance evidence is recorded. This log does not replace full system verification.

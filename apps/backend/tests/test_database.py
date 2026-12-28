@@ -106,7 +106,7 @@ async def test_versioned_migrations_are_idempotent_and_preserve_existing_data(tm
         assert row is not None
         assert row["content"] == "preserve me"
         version = await second.connection.execute_fetchall("PRAGMA user_version")
-        assert version[0][0] == 2
+        assert version[0][0] == 3
     finally:
         await second.close()
 
@@ -168,5 +168,126 @@ async def test_brain_migration_persists_summary_plan_dependencies_and_idempotenc
         }
         with pytest.raises(ValueError):
             await database.get_idempotent_action("retry-key-123", "hash-b")
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+async def test_structured_memory_vector_rebuild_relations_supersede_and_delete(tmp_path):
+    database = Database(tmp_path / "structured-memory.sqlite3")
+    await database.connect()
+    try:
+        original = await database.create_memory(
+            "preference",
+            "Prefers concise explanations for technical subjects",
+            "user",
+            0.95,
+            memory_type="preference",
+            project_id="jarvis",
+            provenance={"kind": "explicit_user_statement", "reference": "chat:42"},
+            sensitivity="normal",
+        )
+        assert original["memory_type"] == "preference"
+        assert original["project_id"] == "jarvis"
+        assert original["provenance"]["reference"] == "chat:42"
+        assert original["sensitivity"] == "normal"
+
+        results = await database.search_relevant_memories("concise technical explanations", project_id="jarvis")
+        assert results and results[0]["id"] == original["id"]
+        assert results[0]["retrieval"]["vector_score"] > 0
+
+        related = await database.create_memory(
+            "project", "JARVIS is the active assistant project", "user", 1.0,
+            memory_type="project", project_id="jarvis",
+        )
+        relation = await database.add_memory_relation(original["id"], related["id"], "supports")
+        assert relation["relation_type"] == "supports"
+        assert await database.get_memory_relations(original["id"])
+
+        corrected = await database.create_memory(
+            "preference", "Prefers detailed explanations for technical subjects",
+            "user_correction", 1.0, memory_type="preference", project_id="jarvis",
+            supersedes_id=original["id"],
+        )
+        assert corrected["supersedes_id"] == original["id"]
+        assert (await database.get_memory(original["id"]))["status"] == "superseded"
+
+        rebuilt = await database.rebuild_memory_indexes()
+        assert rebuilt["indexed"] == 2
+        assert await database.search_memories("detailed explanations", project_id="jarvis")
+
+        exported = await database.export_memories("jarvis")
+        assert any(item["id"] == corrected["id"] for item in exported["memories"])
+        assert exported["relations"]
+
+        assert await database.delete_memory(corrected["id"])
+        assert not await database.get_memory(corrected["id"])
+        async with database.connection.execute(
+            "SELECT 1 FROM memory_vectors WHERE memory_id = ?", (corrected["id"],)
+        ) as cursor:
+            assert await cursor.fetchone() is None
+        async with database.connection.execute(
+            "SELECT 1 FROM memories_fts WHERE memory_id = ?", (corrected["id"],)
+        ) as cursor:
+            assert await cursor.fetchone() is None
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+async def test_memory_project_scope_expiry_and_delete_all(tmp_path):
+    database = Database(tmp_path / "memory-scope.sqlite3")
+    await database.connect()
+    try:
+        await database.create_memory("fact", "Project alpha secret", "user", 1.0, project_id="alpha")
+        await database.create_memory("fact", "Project beta detail", "user", 1.0, project_id="beta")
+        assert len(await database.list_memories(project_id="alpha")) == 1
+        assert len(await database.search_relevant_memories("project detail", project_id="beta")) <= 1
+        removed = await database.delete_all_memories(project_id="alpha")
+        assert removed == 1
+        assert len(await database.list_memories(project_id="alpha")) == 0
+        assert len(await database.list_memories(project_id="beta")) == 1
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+async def test_memory_retrieval_is_project_scoped_and_excludes_sensitive(tmp_path):
+    database = Database(tmp_path / "memory-privacy.sqlite3")
+    await database.connect()
+    try:
+        await database.create_memory("fact", "Shared global project conventions", "user", 1.0)
+        await database.create_memory("fact", "Alpha private design notes", "user", 1.0, project_id="alpha")
+        await database.create_memory("fact", "Alpha sensitive access token details", "user", 1.0, project_id="alpha", sensitivity="sensitive")
+        global_results = await database.search_relevant_memories("project conventions")
+        assert all(item["project_id"] is None for item in global_results)
+        alpha_results = await database.search_relevant_memories("design notes access token", project_id="alpha")
+        assert all(item["sensitivity"] != "sensitive" for item in alpha_results)
+        assert any(item["project_id"] == "alpha" for item in alpha_results)
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+async def test_deleting_source_conversation_deletes_derived_memory_and_indexes(tmp_path):
+    database = Database(tmp_path / "memory-source-delete.sqlite3")
+    await database.connect()
+    try:
+        conversation_id = await database.create_conversation("Source conversation")
+        await database.add_message(conversation_id, "user", "Keep this only while source exists.")
+        memory = await database.create_memory(
+            "fact", "Derived from source conversation", "approved_ingestion", 0.9,
+            provenance={
+                "source_type": "conversation",
+                "source_id": conversation_id,
+                "approved_by_user": True,
+            },
+        )
+        assert await database.delete_conversation(conversation_id)
+        assert await database.get_memory(memory["id"]) is None
+        async with database.connection.execute(
+            "SELECT 1 FROM memory_vectors WHERE memory_id = ?", (memory["id"],)
+        ) as cursor:
+            assert await cursor.fetchone() is None
     finally:
         await database.close()
