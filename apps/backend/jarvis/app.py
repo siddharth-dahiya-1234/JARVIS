@@ -65,6 +65,7 @@ from .tools import ToolDefinition, ToolRegistry, register_builtin_tools
 from .voice import VoiceService, VoiceUnavailable, VoiceTranscriptionError
 from .browser import BrowserFetchError, BrowserURLPolicyError, validate_public_https_url
 from .research import research_page, search_web, ResearchProviderUnavailable
+from .live_information import get_weather, LiveInformationUnavailable
 from .observability import RequestMetrics, TraceStore, configure_logging
 from .resource_budget import ResourceBudget
 from .system import get_system_overview
@@ -662,7 +663,7 @@ async def health():
         ("productivity", ServiceState.DEGRADED, "LOCAL_REMINDERS_READY_CALENDAR_PENDING", "Local reminder CRUD, daily/weekday/weekly/monthly recurrence, snooze, idempotent due-item claiming and opt-in desktop notifications are available while JARVIS is running; external calendar sync is not configured."),
         ("communication", ServiceState.NOT_CONFIGURED, "COMMUNICATION_ADAPTERS_MISSING", "Mail OAuth and mailbox adapters are not connected."),
         ("entertainment", ServiceState.NOT_CONFIGURED, "MEDIA_ADAPTERS_MISSING", "Media provider adapters and playback controls are not connected."),
-        ("live_information", ServiceState.NOT_CONFIGURED, "LIVE_INFORMATION_ADAPTERS_MISSING", "Current information provider adapters are not connected."),
+        ("live_information", ServiceState.DEGRADED, "WEATHER_READY_OTHER_LIVE_SOURCES_PENDING", "Keyless current weather and a three-day forecast are available through Open-Meteo; news, maps and sports adapters are not connected."),
         ("smart_home", ServiceState.NOT_CONFIGURED, "SMART_HOME_ADAPTERS_MISSING", "No smart-home device registry or command adapter is connected."),
         ("proactive_intelligence", ServiceState.NOT_CONFIGURED, "PROACTIVE_TRIGGERS_MISSING", "User-configured proactive triggers and notification policy are not connected."),
         ("system_administration", ServiceState.NOT_CONFIGURED, "SYSTEM_TELEMETRY_MISSING", "Target-PC resource telemetry and gated maintenance controls are not connected."),
@@ -2012,6 +2013,19 @@ async def search_research_sources(payload: ResearchSearchRequest, request: Reque
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/live/weather")
+async def live_weather(city: str, request: Request):
+    _require_local_session(request)
+    try:
+        await network_rate_limiter.acquire("live_weather")
+        async with network_semaphore:
+            return await get_weather(city)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except LiveInformationUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.post("/api/v1/browser/research")
