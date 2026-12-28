@@ -195,9 +195,16 @@ async def health():
             ),
         )
     )
+    services.append(
+        ServiceHealth(
+            service_id="browser_research",
+            state=ServiceState.READY,
+            message="Read-only public HTTPS research is available with DNS pinning and bounded extraction.",
+        )
+    )
     for service_id, message in (
         ("desktop_automation", "Native Windows automation is not connected."),
-        ("browser", "The browser automation worker is not connected."),
+        ("browser", "Interactive browser automation is not connected."),
         ("vision", "Vision inference is not connected."),
     ):
         services.append(
