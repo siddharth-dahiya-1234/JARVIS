@@ -9,7 +9,7 @@ This document describes the implemented versioned contract baseline and the rema
 - Version routes under `/api/v1`.
 - Stream lifecycle and task events over `WS /api/v1/events`; authenticate with a first-frame `{type: auth, token}` message within five seconds (never put the session token in a URL).
 - WebSocket delivery is at-least-once. Consumers deduplicate by `event_id`; the backend acknowledges an outbox row only after sending it.
-- Include `request_id`, `correlation_id` and, where applicable, `task_id`.
+- Include `request_id`, `correlation_id` and, where applicable, `task_id`; HTTP responses echo validated `X-Request-ID` and `X-Correlation-ID` and return `X-Trace-ID`.
 - Enforce request size, timeout and concurrency limits.
 - Never expose raw provider credentials or sensitive OS details.
 
@@ -153,3 +153,15 @@ Workspace file endpoints (`GET /api/v1/files`, `POST /api/v1/files/search`, and 
 
 
 Settings import/export is schema-versioned and excludes provider credentials, local session tokens, filesystem locations and machine identifiers. Imported values are validated by strict Pydantic models before persistence. Runtime settings are stored in SQLite and revalidated at startup.
+
+
+## Generated frontend API contracts
+
+The full OpenAPI schema is exported from the FastAPI application using `scripts/export_openapi.py`. The Windows `Generate API TypeScript contracts` workflow runs `openapi-typescript` against that live schema and commits `apps/desktop/frontend/src/openapi.generated.d.ts`. The handwritten `api-contracts.ts` remains the stable ergonomic application layer; generated declarations provide coverage for every registered OpenAPI path, operation and schema. Regenerate whenever backend routes or Pydantic API models change.
+
+## Runtime budget and diagnostics additions
+
+- `GET /api/v1/diagnostics` includes process-local CPU, memory, disk and optional NVIDIA GPU memory aggregates; current provider/network rate-window counts; HTTP metrics; and bounded HTTP/task-worker traces.
+- `GET /api/v1/metrics` remains a process-local HTTP aggregate.
+- Resource thresholds and admission behaviour are documented in `docs/architecture/RESOURCE_BUDGETS.md`.
+- Diagnostics never include credentials, request bodies, host names, serial numbers or filesystem paths.
