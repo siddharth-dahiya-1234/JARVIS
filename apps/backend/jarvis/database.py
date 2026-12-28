@@ -268,6 +268,17 @@ class Database:
         await self.connection.commit()
         return cursor.rowcount == 1
 
+    async def cancel_task(self, task_id: str, reason: str = "Task cancelled by user.") -> bool:
+        """Atomically cancel queued/running work without overwriting a terminal result."""
+        result_json = json.dumps({"code": "CANCELLED", "error": reason})
+        cursor = await self.connection.execute(
+            "UPDATE tasks SET status = 'CANCELLED', result_json = ?, "
+            "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('QUEUED', 'RUNNING')",
+            (result_json, task_id),
+        )
+        await self.connection.commit()
+        return cursor.rowcount == 1
+
     async def replace_task_steps(self, task_id: str, steps: list[dict]) -> list[dict]:
         await self.connection.execute("DELETE FROM task_steps WHERE task_id = ?", (task_id,))
         for index, step in enumerate(steps, start=1):
