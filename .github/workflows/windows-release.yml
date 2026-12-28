@@ -1,0 +1,49 @@
+name: Windows Release Bundle
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.11"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+      - name: Build bundled backend executable
+        shell: pwsh
+        run: ./scripts/build-backend.ps1
+      - name: Install pinned Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/desktop/frontend/package-lock.json
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@1.101.0
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.405
+      - name: Install frontend dependencies
+        working-directory: apps/desktop/frontend
+        run: npm ci
+      - name: Build Windows NSIS installer
+        working-directory: apps/desktop/frontend
+        run: npm run tauri:build
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-windows-installer
+          path: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
