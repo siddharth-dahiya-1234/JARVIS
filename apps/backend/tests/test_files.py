@@ -49,7 +49,7 @@ def test_workspace_content_search_skips_oversized_and_unsupported_files(tmp_path
 def test_workspace_content_search_respects_match_limit(tmp_path: Path):
     service = WorkspaceFileService(tmp_path)
     (tmp_path / "many.txt").write_text(
-        "\\n".join(["needle"] * 20), encoding="utf-8"
+        "\n".join(["needle"] * 20), encoding="utf-8"
     )
     matches = service.search_content("needle", limit=3)
     assert len(matches) == 3
