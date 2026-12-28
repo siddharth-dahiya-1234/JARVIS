@@ -94,3 +94,38 @@ def test_workspace_content_search_rejects_non_positive_limits(tmp_path: Path):
     service = WorkspaceFileService(tmp_path)
     with pytest.raises(ValueError):
         service.search_content("needle", max_total_bytes=0)
+
+def test_storage_analysis_reports_exact_duplicates_and_reclaimable_bytes(tmp_path: Path):
+    service = WorkspaceFileService(tmp_path)
+    (tmp_path / "one.txt").write_bytes(b"same payload")
+    (tmp_path / "two.bin").write_bytes(b"same payload")
+    (tmp_path / "different.txt").write_bytes(b"other payload")
+
+    report = service.analyze_storage()
+
+    assert report["scanned_files"] == 3
+    assert report["total_bytes"] == len(b"same payload") * 2 + len(b"other payload")
+    assert report["duplicate_file_count"] == 2
+    assert report["reclaimable_bytes"] == len(b"same payload")
+    assert report["duplicate_groups"][0]["files"] == ["one.txt", "two.bin"]
+    assert report["read_only"] is True
+    assert (tmp_path / "one.txt").read_bytes() == b"same payload"
+
+
+def test_storage_analysis_respects_hash_budget(tmp_path: Path):
+    service = WorkspaceFileService(tmp_path)
+    (tmp_path / "one.bin").write_bytes(b"123456")
+    (tmp_path / "two.bin").write_bytes(b"123456")
+
+    report = service.analyze_storage(max_hash_bytes=5)
+
+    assert report["duplicate_groups"] == []
+    assert report["hashed_bytes"] == 0
+    assert report["skipped_duplicate_candidates"] == 2
+
+
+def test_storage_analysis_rejects_invalid_limits(tmp_path: Path):
+    service = WorkspaceFileService(tmp_path)
+    with pytest.raises(ValueError):
+        service.analyze_storage(max_files=0)
+
