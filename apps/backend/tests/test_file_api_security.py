@@ -53,7 +53,9 @@ def test_workspace_file_routes_require_local_session(monkeypatch, tmp_path: Path
         assert read.json()["content"] == "private workspace content"
 
 
-def test_workspace_file_routes_fail_closed_without_configured_token():
+def test_workspace_file_routes_fail_closed_without_configured_token(monkeypatch):
+    monkeypatch.setattr(settings, "local_token", None)
+    monkeypatch.setattr(settings, "env", "production")
     with TestClient(app) as client:
         response = client.get("/api/v1/files")
         assert response.status_code == 503
