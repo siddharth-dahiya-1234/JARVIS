@@ -24,6 +24,7 @@ from .models import (
     HealthResponse,
     MemoryCreate,
     MemorySearch,
+    MemoryUpdate,
     ServiceHealth,
     ServiceState,
     TaskCreate,
@@ -395,6 +396,14 @@ async def create_memory(payload: MemoryCreate):
 @app.post("/api/v1/memory/search")
 async def search_memory(payload: MemorySearch):
     return {"memories": await database.search_memories(payload.query, payload.limit)}
+
+
+@app.put("/api/v1/memory/{memory_id}")
+async def update_memory(memory_id: str, payload: MemoryUpdate):
+    memory = await database.update_memory(memory_id, payload.category, payload.content)
+    if memory is None:
+        raise HTTPException(status_code=404, detail="Memory not found.")
+    return memory
 
 
 @app.delete("/api/v1/memory/{memory_id}")
