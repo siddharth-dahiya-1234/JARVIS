@@ -547,7 +547,7 @@ async def stream_events(websocket: WebSocket):
     try:
         try:
             auth = await asyncio.wait_for(websocket.receive_json(), timeout=5)
-        except (asyncio.TimeoutError, ValueError):
+        except (TimeoutError, ValueError):
             await websocket.close(code=4408, reason="WebSocket authentication timed out.")
             return
         supplied_token = auth.get("token", "") if isinstance(auth, dict) and auth.get("type") == "auth" else ""
@@ -698,7 +698,7 @@ async def create_task(payload: TaskCreate, request: Request):
 async def _execute_task(task_id: str, goal: str, provider: str, model: str | None) -> None:
     try:
         async with task_semaphore:
-            result = await _complete_with_budget(
+            result = await model_router.complete(
                 provider,
                 [
                     {"role": "system", "content": "You are JARVIS Task Engine. Complete the user's task carefully. State assumptions, provide actionable results, and never claim external actions were performed unless verified."},
