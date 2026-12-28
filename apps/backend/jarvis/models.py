@@ -1,0 +1,58 @@
+from datetime import datetime, timezone
+from enum import StrEnum
+from typing import Any
+from uuid import uuid4
+
+from pydantic import BaseModel, Field
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class ServiceState(StrEnum):
+    NOT_CONFIGURED = "NOT_CONFIGURED"
+    STARTING = "STARTING"
+    READY = "READY"
+    DEGRADED = "DEGRADED"
+    UNAVAILABLE = "UNAVAILABLE"
+    FAILED = "FAILED"
+    STOPPED = "STOPPED"
+
+
+class ServiceHealth(BaseModel):
+    service_id: str
+    state: ServiceState
+    message: str
+    checked_at: datetime = Field(default_factory=utc_now)
+
+
+class HealthResponse(BaseModel):
+    status: str
+    version: str
+    services: list[ServiceHealth]
+
+
+class ErrorDetail(BaseModel):
+    code: str
+    message: str
+    retryable: bool = False
+    request_id: str = Field(default_factory=lambda: str(uuid4()))
+
+
+class ErrorResponse(BaseModel):
+    error: ErrorDetail
+
+
+class TaskCreate(BaseModel):
+    goal: str = Field(min_length=1, max_length=4000)
+    priority: int = Field(default=5, ge=1, le=10)
+
+
+class TaskRecord(BaseModel):
+    task_id: str
+    goal: str
+    status: str
+    priority: int
+    created_at: datetime
+    result: dict[str, Any] | None = None
