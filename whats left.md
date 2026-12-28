@@ -14,7 +14,11 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
 - Browser research, desktop research panel and task cancellation are being developed in this PR.
-- On the previously checked head, frontend CI passed; backend CI failed one asynchronous task test. The test was corrected afterward and needs a fresh run. Native Windows CI was still running at last check.
+- Latest implementation commit reviewed: `856ed7d250a2e37f4ddebc658cfc40185fa84730`.
+- Backend CI on that commit: passed (lint and tests).
+- Desktop Frontend CI on that commit: passed.
+- Native Windows CI on that commit: still running at last check.
+- A tracker/README documentation commit may produce a newer CI run; always judge checks against the exact latest PR head.
 - Keep PR draft/unmerged until the latest backend, frontend and native Windows checks pass and the security review is complete.
 
 ## Existing foundations (present; not full system acceptance)
@@ -320,3 +324,6 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 
 - 2026-12-28 — Created this tracker from the 21-system roadmap, feature acceptance register, architecture, threat model, data model, API contracts, operations guide and service registry.
 - 2026-12-28 — Inventoried existing implementation foundations above; they are not counted as complete systems.
+
+- 2026-12-28 — Backend CI passed after fixing asynchronous task-test expectations and enforcing compare-and-set specialist-step transitions; a late worker can no longer overwrite a cancelled step.
+- 2026-12-28 — Tightened public research URL validation to reject port 0, require an exact HTML/XHTML media type, and move HTML parsing off the API event loop. Backend tests passed on implementation commit `856ed7d`.
