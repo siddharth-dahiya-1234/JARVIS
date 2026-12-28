@@ -10,7 +10,7 @@ from typing import Annotated
 
 import httpx
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -43,6 +43,7 @@ from .models import (
     ReminderCreate,
     DocumentReadResponse,
     ReminderUpdate,
+    ReminderSnooze,
     HealthResponse,
     MemoryCreate,
     MemorySearch,
@@ -1218,7 +1219,9 @@ async def create_reminder(payload: ReminderCreate, request: Request):
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=422, detail="Unknown IANA time zone.") from exc
     due_at = payload.due_at.astimezone(UTC).isoformat()
-    return await database.create_reminder(payload.title.strip(), payload.notes.strip(), due_at, payload.timezone)
+    return await database.create_reminder(
+        payload.title.strip(), payload.notes.strip(), due_at, payload.timezone, payload.recurrence
+    )
 
 
 @app.patch("/api/v1/reminders/{reminder_id}")
@@ -1238,6 +1241,18 @@ async def update_reminder(reminder_id: str, payload: ReminderUpdate, request: Re
     result = await database.update_reminder(reminder_id, changes)
     if result is None:
         raise HTTPException(status_code=404, detail="Reminder not found.")
+    return result
+
+
+@app.post("/api/v1/reminders/{reminder_id}/snooze")
+async def snooze_reminder(reminder_id: str, payload: ReminderSnooze, request: Request):
+    _require_local_session(request)
+    due_at = (datetime.now(UTC) + timedelta(minutes=payload.minutes)).isoformat()
+    result = await database.snooze_reminder(reminder_id, due_at)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Reminder not found.")
+    if result.get("completed_at") is not None:
+        raise HTTPException(status_code=409, detail="A completed reminder cannot be snoozed.")
     return result
 
 
