@@ -1,27 +1,12 @@
 import { useState, type FormEvent } from "react";
+import type { WeatherResponse } from "./api-contracts";
 
 const API = "http://127.0.0.1:8765/api/v1";
 
-type Weather = {
-  location: { name: string; admin1?: string; country: string; timezone: string };
-  current: {
-    time: string | null;
-    temperature_c: number | null;
-    feels_like_c: number | null;
-    humidity_percent: number | null;
-    precipitation_mm: number | null;
-    weather_code: number | null;
-    wind_speed_kmh: number | null;
-  };
-  forecast: Array<{ date: string; high_c: number | null; low_c: number | null; precipitation_probability_percent: number | null }>;
-  provider: string;
-  source: string;
-  retrieved_at: string | null;
-};
 
 export default function WeatherWorkbench({ sessionToken }: { sessionToken: string | null }) {
   const [city, setCity] = useState("");
-  const [weather, setWeather] = useState<Weather | null>(null);
+  const [weather, setWeather] = useState<WeatherResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -36,7 +21,7 @@ export default function WeatherWorkbench({ sessionToken }: { sessionToken: strin
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Weather lookup failed.");
-      setWeather(data as Weather);
+      setWeather(data as WeatherResponse);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Weather lookup failed.");
       setWeather(null);
