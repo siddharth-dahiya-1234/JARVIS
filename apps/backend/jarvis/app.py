@@ -496,7 +496,7 @@ tool_registry.register(
     ToolDefinition(
         tool_id="reminders.complete",
         description="Mark a local reminder as completed. Requires explicit user approval.",
-        permission=PermissionClass.REVERSIBLE_LOCAL,
+        permission=PermissionClass.EXTERNAL_SIDE_EFFECT,
         required_arguments=frozenset({"reminder_id"}),
         allowed_arguments=frozenset({"reminder_id"}),
         postcondition=lambda result: isinstance(result, dict) and bool(result.get("completed_at")),
