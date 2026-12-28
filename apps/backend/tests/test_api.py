@@ -1374,6 +1374,7 @@ def test_live_weather_rejects_invalid_city(monkeypatch):
         )
         assert response.status_code == 422
 
+
 @pytest.mark.asyncio
 async def test_agent_reminder_tool_preserves_recurrence(monkeypatch):
     from jarvis import app as app_module
@@ -1404,6 +1405,7 @@ async def test_agent_reminder_tool_preserves_recurrence(monkeypatch):
     assert captured["due_at"] == "2027-01-04T03:30:00+00:00"
 
 
+
 @pytest.mark.asyncio
 async def test_agent_reminder_tool_rejects_unsupported_recurrence():
     from jarvis import app as app_module
@@ -1415,6 +1417,7 @@ async def test_agent_reminder_tool_rejects_unsupported_recurrence():
             "timezone": "Asia/Kolkata",
             "recurrence": "every-other-tuesday",
         })
+
 
 def test_reminders_reject_unknown_iana_time_zones_on_create_and_update(monkeypatch):
     from jarvis import app as app_module
