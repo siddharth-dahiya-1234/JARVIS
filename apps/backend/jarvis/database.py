@@ -111,6 +111,34 @@ class Database:
             await self._connection.close()
             self._connection = None
 
+    async def recover_interrupted_tasks(self) -> int:
+        """Mark in-flight work as interrupted after an unclean backend shutdown."""
+        interrupted_result = {
+            "code": "INTERRUPTED_BY_RESTART",
+            "error": (
+                "The backend restarted while this task was running. "
+                "Review the task and run it again."
+            ),
+        }
+        result_json = json.dumps(interrupted_result)
+        await self.connection.execute(
+            "UPDATE task_steps SET status = CASE "
+            "WHEN status = 'RUNNING' THEN 'FAILED' ELSE 'SKIPPED' END, "
+            "result_text = CASE WHEN status = 'RUNNING' "
+            "THEN 'Interrupted by backend restart.' "
+            "ELSE 'Not started because the backend restarted.' END, "
+            "updated_at = CURRENT_TIMESTAMP "
+            "WHERE task_id IN (SELECT id FROM tasks WHERE status = 'RUNNING') "
+            "AND status IN ('RUNNING', 'QUEUED')"
+        )
+        cursor = await self.connection.execute(
+            "UPDATE tasks SET status = 'FAILED', result_json = ?, "
+            "updated_at = CURRENT_TIMESTAMP WHERE status = 'RUNNING'",
+            (result_json,),
+        )
+        await self.connection.commit()
+        return cursor.rowcount
+
     @property
     def connection(self) -> aiosqlite.Connection:
         if self._connection is None:
