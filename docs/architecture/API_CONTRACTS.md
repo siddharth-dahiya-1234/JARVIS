@@ -106,7 +106,10 @@ Payloads must be redacted and sized. Durable events are committed to the outbox 
 - `GET /api/v1/tasks/{task_id}/steps` (durable specialist-step state and outputs)
 - `GET /api/v1/agents`
 - `GET /api/v1/tools`
-- `POST /api/v1/tools/{tool_id}/execute`
+- `GET /api/v1/approvals` (requires local session token)
+- `POST /api/v1/approvals` (creates a short-lived, argument-bound approval request; requires local session token)
+- `POST /api/v1/approvals/{approval_id}/approve` (explicit user approval; requires local session token)
+- `POST /api/v1/tools/{tool_id}/execute` (sensitive tools require and consume a matching one-time approval)
 - `POST /api/v1/memory`
 - `POST /api/v1/memory/search`
 - `DELETE /api/v1/memory/{memory_id}`
@@ -116,4 +119,4 @@ Payloads must be redacted and sized. Durable events are committed to the outbox 
 - `POST /api/v1/files/search`
 - `GET /api/v1/files/content`
 
-Task execution is available as an explicit background operation. The single-model runner submits the saved goal to the selected provider. The multi-agent runner asks a planning model for a bounded 1–5 step JSON plan, validates each specialist against the agent catalogue, executes the specialist steps sequentially, persists every step state/output, and synthesizes the findings. These agents currently perform model-only reasoning: external tools, browser actions, desktop control, and other side effects remain unavailable until the approval broker and dedicated execution adapters are implemented. The current built-in tool catalog contains a safe UTC-time tool. The agent catalogue defines specialist roles but does not yet provide full autonomous agent execution.
+Task execution is available as an explicit background operation. The single-model runner submits the saved goal to the selected provider. The multi-agent runner asks a planning model for a bounded 1–5 step JSON plan, validates each specialist against the agent catalogue, executes the specialist steps sequentially, persists every step state/output, and synthesizes the findings. These agents currently perform model-only reasoning. A single-use approval broker is now implemented for future sensitive tools: approvals expire, are bound to the exact tool and canonicalized arguments, require the local session token for approval, and are consumed before execution to prevent replay. The current built-in tool catalog still contains only a safe UTC-time tool, so browser actions, desktop control, and other external side effects are not yet available. The agent catalogue defines specialist roles but does not yet provide full autonomous agent execution.
