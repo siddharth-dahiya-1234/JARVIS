@@ -22,7 +22,7 @@ Open http://127.0.0.1:8765/docs for the local API documentation.
 
 ## API key storage
 
-For credential writes through the API, configure a long random `JARVIS_LOCAL_TOKEN` locally and send it as `X-Jarvis-Session`. Without it, credential API writes are intentionally locked. The hidden-input CLI setup path does not need this API token.
+For credential writes through the API, configure a long random `JARVIS_LOCAL_TOKEN` locally and send it as `X-Jarvis-Session`. Without it, credential API writes are intentionally locked. The hidden-input CLI setup path does not need this API token. Workspace file listing, search, and content reads also require this token because workspace files may contain private information. Those endpoints fail closed with `503` when the token is not configured and reject missing or invalid session headers with `401`.
 
 Provider keys are written to the OS credential backend through Python keyring. They are not stored in SQLite or source files. Use the provider credential endpoint only over the local desktop session. Never put keys in GitHub, screenshots, logs or chat.
 
