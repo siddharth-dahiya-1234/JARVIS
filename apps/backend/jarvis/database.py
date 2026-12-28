@@ -105,6 +105,24 @@ CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(
 # in both schema_version and SQLite PRAGMA user_version.
 MIGRATIONS = (
     (1, "initial_schema", SCHEMA),
+    (2, "brain_context_plans_and_idempotency", """
+        ALTER TABLE conversations ADD COLUMN summary TEXT;
+        ALTER TABLE conversations ADD COLUMN summary_updated_at TEXT;
+        ALTER TABLE task_steps ADD COLUMN depends_on_json TEXT NOT NULL DEFAULT '[]';
+        ALTER TABLE task_steps ADD COLUMN budget_seconds INTEGER NOT NULL DEFAULT 60;
+        ALTER TABLE task_steps ADD COLUMN checkpoint TEXT NOT NULL DEFAULT '';
+        ALTER TABLE task_steps ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE idempotency_records (
+            idempotency_key TEXT PRIMARY KEY,
+            request_hash TEXT NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('PENDING','COMPLETED')),
+            response_json TEXT,
+            expires_at TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX idx_idempotency_expiry ON idempotency_records(expires_at);
+    """),
 )
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1][0]
 
@@ -332,6 +350,51 @@ class Database:
             )
         await self.connection.commit()
 
+    async def begin_idempotent_action(self, key: str, request_hash: str, ttl_seconds: int = 86400) -> bool:
+        if not key or len(key) > 128:
+            raise ValueError("Idempotency key must contain 1 to 128 characters.")
+        await self.connection.execute(
+            "DELETE FROM idempotency_records WHERE expires_at <= CURRENT_TIMESTAMP"
+        )
+        cursor = await self.connection.execute(
+            "INSERT OR IGNORE INTO idempotency_records(idempotency_key, request_hash, status, expires_at) "
+            "VALUES (?, ?, 'PENDING', datetime('now', ?))",
+            (key, request_hash, f"+{ttl_seconds} seconds"),
+        )
+        await self.connection.commit()
+        return cursor.rowcount == 1
+
+    async def get_idempotent_action(self, key: str, request_hash: str) -> dict | None:
+        async with self.connection.execute(
+            "SELECT request_hash, status, response_json FROM idempotency_records "
+            "WHERE idempotency_key = ? AND expires_at > CURRENT_TIMESTAMP",
+            (key,),
+        ) as cursor:
+            row = await cursor.fetchone()
+        if row is None:
+            return None
+        if row["request_hash"] != request_hash:
+            raise ValueError("Idempotency key was already used with different arguments.")
+        return {
+            "status": row["status"],
+            "response": json.loads(row["response_json"]) if row["response_json"] else None,
+        }
+
+    async def complete_idempotent_action(self, key: str, response: dict) -> None:
+        await self.connection.execute(
+            "UPDATE idempotency_records SET status = 'COMPLETED', response_json = ?, "
+            "updated_at = CURRENT_TIMESTAMP WHERE idempotency_key = ? AND status = 'PENDING'",
+            (json.dumps(response, ensure_ascii=False), key),
+        )
+        await self.connection.commit()
+
+    async def abandon_idempotent_action(self, key: str) -> None:
+        await self.connection.execute(
+            "DELETE FROM idempotency_records WHERE idempotency_key = ? AND status = 'PENDING'",
+            (key,),
+        )
+        await self.connection.commit()
+
     async def create_task(
         self, goal: str, priority: int, max_active: int | None = None
     ) -> dict:
@@ -432,8 +495,13 @@ class Database:
         await self.connection.execute("DELETE FROM task_steps WHERE task_id = ?", (task_id,))
         for index, step in enumerate(steps, start=1):
             await self.connection.execute(
-                "INSERT INTO task_steps(id, task_id, sequence, agent_id, instruction) VALUES (?, ?, ?, ?, ?)",
-                (str(uuid4()), task_id, index, step["agent_id"], step["instruction"]),
+                "INSERT INTO task_steps(id, task_id, sequence, agent_id, instruction, depends_on_json, budget_seconds, checkpoint) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    str(uuid4()), task_id, index, step["agent_id"], step["instruction"],
+                    json.dumps(step.get("depends_on", [])), int(step.get("budget_seconds", 60)),
+                    step.get("checkpoint", ""),
+                ),
             )
         await self.connection.commit()
         return await self.list_task_steps(task_id)
@@ -465,7 +533,13 @@ class Database:
             (task_id,),
         ) as cursor:
             rows = await cursor.fetchall()
-        return [dict(row) for row in rows]
+        output = []
+        for row in rows:
+            item = dict(row)
+            if "depends_on_json" in item:
+                item["depends_on"] = json.loads(item.pop("depends_on_json"))
+            output.append(item)
+        return output
 
     async def create_memory(self, category: str, content: str, source: str, confidence: float) -> dict:
         memory_id = str(uuid4())
@@ -550,6 +624,20 @@ class Database:
         await self.connection.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
         await self.connection.commit()
         return True
+
+    async def get_conversation_summary(self, conversation_id: str) -> str | None:
+        async with self.connection.execute(
+            "SELECT summary FROM conversations WHERE id = ?", (conversation_id,)
+        ) as cursor:
+            row = await cursor.fetchone()
+        return row["summary"] if row else None
+
+    async def save_conversation_summary(self, conversation_id: str, summary: str) -> None:
+        await self.connection.execute(
+            "UPDATE conversations SET summary = ?, summary_updated_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (summary[:12000], conversation_id),
+        )
+        await self.connection.commit()
 
     async def create_conversation(self, title: str = "New conversation") -> str:
         conversation_id = str(uuid4())
