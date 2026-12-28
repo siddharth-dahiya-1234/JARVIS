@@ -67,12 +67,12 @@ Start here:
 | Security model | Default-deny tool policies, single-use approvals, redacted audit trail, authenticated approval/audit and workspace APIs, browser-origin filtering, provider-key management UI and desktop approval console implemented; native Windows Credential Manager bridge and backend process lifecycle awaiting native CI verification |
 | Service contracts | To be implemented in Phase 1–2 |
 | Application code | Desktop/backend vertical slice, native backend start/stop/restart and logs, saved/resumable/deletable conversations, editable/deletable local memories, provider credential controls, read-only workspace browser, background tasks and multi-agent reasoning committed |
-| Windows frontend build | Production frontend build verified by CI; task orchestration, specialist-step details, conversation manager and memory manager added |
+| Windows frontend build | Production frontend build verified by CI; task orchestration, specialist-step details, conversation manager, memory manager and push-to-talk voice controls added |
 | Backend lint/tests | Backend lint and all tests passing in CI, including orchestration and approval-security coverage and desktop approval/audit console |
 | Model providers | OpenAI, Anthropic, Gemini and Ollama adapters implemented; credentials remain user-supplied |
 | Memory | Local SQLite storage, full-text search, create/edit/delete API, conversation title/history/deletion and desktop memory manager implemented |
 | Agents/tools | Specialist-agent reasoning orchestration, persisted task steps, and single-use approval-gated tool execution foundation implemented |
-| Voice/desktop/browser agents | Voice, browser automation and Windows UI automation remain planned; native backend process management is implemented for development and packaged backend distribution remains unfinished |
+| Voice/desktop/browser agents | Local push-to-talk speech-to-text API using optional faster-whisper, microphone recording UI and system-voice playback added; continuous wake-word, browser automation and Windows UI automation remain outstanding. Native backend process management is implemented for development; packaged backend distribution remains unfinished |
 
 ## Principles
 
