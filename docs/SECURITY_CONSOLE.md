@@ -16,7 +16,7 @@ $env:JARVIS_LOCAL_TOKEN = ([BitConverter]::ToString($bytes) -replace '-', '').To
 
 Keep the generated value private. Start or restart the JARVIS backend from that same PowerShell session so it inherits the variable. Enter the value in the desktop Security Console to unlock it. If the backend runs as a Windows service, configure the variable in that service's environment instead and restart the service.
 
-The desktop UI keeps the token in React memory only. It is not persisted to localStorage, sessionStorage, SQLite, or the audit trail. Locking the console or closing the application clears the UI copy. Restarting the backend does not preserve the token unless its service environment is configured again.
+The desktop UI keeps the active token in React memory. If you select **Remember securely on this Windows device**, the Tauri native bridge stores it in Windows Credential Manager using the `JARVIS` / `local-session` credential entry. On later launches the console retrieves it from the native bridge and attempts to unlock the session. The token is not persisted to localStorage, sessionStorage, SQLite, or the audit trail. **Lock** clears the current UI session; **Forget device** removes the saved Windows credential. The backend still needs `JARVIS_LOCAL_TOKEN` in its own process environment; storing the desktop copy does not configure or restart the backend.
 
 ## Approval semantics
 
