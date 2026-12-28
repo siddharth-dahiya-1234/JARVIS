@@ -218,6 +218,7 @@ class AgentOrchestrator:
         final_text = synthesis.get("text")
         if not isinstance(final_text, str) or not final_text.strip() or len(final_text) > 30000:
             raise OrchestrationError("Final synthesis failed its response contract.")
+        self._validate_citations(final_text, browser_sources)
         if len(completed_by_id) != len(ordered):
             raise OrchestrationError("Plan postcondition failed: not every step completed.")
         return {
@@ -253,6 +254,16 @@ class AgentOrchestrator:
                 "external_actions_performed": False,
             },
         }
+
+    @staticmethod
+    def _validate_citations(text: str, sources: list[dict[str, Any]]) -> None:
+        cited = {
+            match.rstrip(".,;:!?\\\"'")
+            for match in re.findall(r"https?://[^\\s<>()]+", text)
+        }
+        allowed = {source["source_url"] for source in sources if source.get("source_url")}
+        if cited - allowed:
+            raise OrchestrationError("Final synthesis cited a source URL that was not retrieved and verified.")
 
     async def _skip_queued_steps(self, task_id: str, reason: str) -> None:
         for step in await self.database.list_task_steps(task_id):
