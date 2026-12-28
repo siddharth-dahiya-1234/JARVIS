@@ -67,3 +67,5 @@ button,input{font:inherit}.shell{display:flex;min-height:100vh}.sidebar{width:23
 @media(max-width:700px){.research-session-head,.research-report-controls{flex-direction:column;align-items:stretch}.research-session-row{align-items:stretch;flex-direction:column}}
 
 .documents-workbench{margin-top:14px}
+
+.system-workbench{margin-top:14px}.system-platform{color:#89a8bd;font:9px 'DM Mono';margin:5px 0 12px}.system-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.system-metrics div{padding:13px;border:1px solid #1b3a52;border-radius:6px;background:#07111d}.system-metrics b{display:block;color:#d9eafa;font:20px 'DM Mono'}.system-metrics span{display:block;color:#86a3b8;font:9px/1.5 'DM Mono';margin-top:5px}.system-processes{margin-top:15px}.system-processes>b{display:block;color:#b9d9ed;font-size:10px;margin-bottom:7px}

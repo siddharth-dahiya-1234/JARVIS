@@ -63,6 +63,7 @@ from .browser import BrowserFetchError, BrowserURLPolicyError, validate_public_h
 from .research import research_page, search_web, ResearchProviderUnavailable
 from .observability import RequestMetrics, TraceStore, configure_logging
 from .resource_budget import ResourceBudget
+from .system import get_system_overview
 from .rate_limit import SlidingWindowRateLimiter
 
 settings = get_settings()
@@ -351,6 +352,18 @@ tool_registry.register(
 )
 
 
+tool_registry.register(
+    ToolDefinition(
+        tool_id="system.get_overview",
+        description="Return a privacy-conscious, read-only overview of CPU, memory, disk and top process usage.",
+        permission=PermissionClass.PUBLIC_READ,
+        required_arguments=frozenset(),
+        allowed_arguments=frozenset(),
+    ),
+    lambda _: asyncio.to_thread(get_system_overview),
+)
+
+
 @app.get("/api/v1/contracts")
 async def api_contract_manifest():
     return {
@@ -511,6 +524,12 @@ async def service_registry():
 async def get_request_metrics(request: Request):
     _require_local_session(request)
     return request_metrics.snapshot()
+
+
+@app.get("/api/v1/system/overview")
+async def get_system_overview_api(request: Request):
+    _require_local_session(request)
+    return await asyncio.to_thread(get_system_overview)
 
 
 @app.get("/api/v1/diagnostics")

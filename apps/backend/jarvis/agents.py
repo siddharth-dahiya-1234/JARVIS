@@ -21,7 +21,7 @@ AGENT_DEFINITIONS = (
     AgentDefinition("data_analyst", "Data Analyst", "Data cleaning, analysis and visualization.", ("workspace.list", "workspace.search", "workspace.read_text", "workspace.analyze_csv")),
     AgentDefinition("personal", "Personal Agent", "Tasks, reminders and calendar assistance.", ()),
     AgentDefinition("communication", "Communication Agent", "Email and messaging workflows.", ()),
-    AgentDefinition("system", "System Agent", "System diagnostics and safe maintenance.", ("system.get_time", "workspace.list")),
+    AgentDefinition("system", "System Agent", "System diagnostics and safe maintenance.", ("system.get_time", "system.get_overview", "workspace.list")),
     AgentDefinition("media", "Media Agent", "Music, video and local media control.", ()),
     AgentDefinition("smart_home", "Smart Home Agent", "Connected home device operations.", ()),
     AgentDefinition("security", "Security Agent", "Risk assessment and policy explanations.", ()),

@@ -1158,3 +1158,21 @@ def test_documents_agent_has_scoped_document_reader_tool():
         )
         assert response.status_code == 200
         assert response.json()["result"]["format"] == "docx"
+
+
+def test_system_overview_api_and_agent_tool_are_read_only():
+    with TestClient(app) as client:
+        response = client.get("/api/v1/system/overview")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["read_only"] is True
+        assert 0 <= data["cpu_percent"] <= 100
+        assert data["memory"]["total_bytes"] > 0
+        assert isinstance(data["top_processes"], list)
+
+        tool = client.post(
+            "/api/v1/agents/system/tools/system.get_overview/execute",
+            json={"arguments": {}},
+        )
+        assert tool.status_code == 200
+        assert tool.json()["result"]["read_only"] is True

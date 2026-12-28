@@ -8,6 +8,7 @@ import StorageAnalysis from "./StorageAnalysis";
 import AgentManager from "./AgentManager";
 import DataWorkbench from "./DataWorkbench";
 import DocumentsWorkbench from "./DocumentsWorkbench";
+import SystemWorkbench from "./SystemWorkbench";
 import { API_CONTRACT_VERSION, type EventEnvelope, type HealthResponse } from "./api-contracts";
 import {
   Activity, Bot, BrainCircuit, Cpu, Database, FolderSearch, Gauge, Volume2,
@@ -510,6 +511,7 @@ function App() {
         <StorageAnalysis sessionToken={sessionToken} />
         <DataWorkbench sessionToken={sessionToken} />
         <DocumentsWorkbench sessionToken={sessionToken} />
+        <SystemWorkbench sessionToken={sessionToken} />
         <SecurityConsole onSessionToken={setSessionToken} />
         <MemoryManager sessionToken={sessionToken} />
 
