@@ -1,5 +1,4 @@
 import json
-import re
 from typing import Any
 
 from .agents import AgentRegistry
@@ -131,7 +130,10 @@ class AgentOrchestrator:
     @staticmethod
     def _parse_plan(raw: str) -> list[dict[str, str]]:
         candidate = raw.strip()
-        candidate = re.sub(r"^\`\`\`(?:json)?\\s*|\\s*\`\`\`$", "", candidate)
+        if candidate.startswith("```"):
+            candidate = candidate.removeprefix("```json").removeprefix("```").strip()
+        if candidate.endswith("```"):
+            candidate = candidate[:-3].strip()
         try:
             payload = json.loads(candidate)
         except json.JSONDecodeError as exc:
