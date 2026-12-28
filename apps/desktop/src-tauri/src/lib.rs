@@ -1,6 +1,138 @@
+use std::net::TcpStream;
+use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
+use std::time::Duration;
+
+use tauri::State;
+
+#[derive(Default)]
+struct BackendProcess(Mutex<Option<Child>>);
+
+impl Drop for BackendProcess {
+    fn drop(&mut self) {
+        if let Ok(slot) = self.0.get_mut() {
+            if let Some(child) = slot.as_mut() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+    }
+}
+
+fn backend_port_is_open() -> bool {
+    TcpStream::connect_timeout(
+        &"127.0.0.1:8765".parse().expect("valid loopback socket"),
+        Duration::from_millis(250),
+    )
+    .is_ok()
+}
+
 #[tauri::command]
 fn app_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
+}
+
+#[tauri::command]
+fn start_backend(state: State<'_, BackendProcess>) -> Result<String, String> {
+    let mut slot = state
+        .0
+        .lock()
+        .map_err(|_| "Backend process state is unavailable.".to_string())?;
+
+    if let Some(child) = slot.as_mut() {
+        match child.try_wait() {
+            Ok(None) => return Ok("JARVIS backend is already running.".into()),
+            Ok(Some(_)) => *slot = None,
+            Err(_) => return Err("Could not inspect the existing JARVIS backend process.".into()),
+        }
+    }
+
+    if backend_port_is_open() {
+        return Ok("A service is already listening on the JARVIS API port.".into());
+    }
+
+    let mut command = if let Some(executable) = std::env::var_os("JARVIS_BACKEND_EXE") {
+        Command::new(executable)
+    } else {
+        let backend_dir = std::env::var_os("JARVIS_BACKEND_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| {
+                std::env::current_dir()
+                    .unwrap_or_default()
+                    .join("apps")
+                    .join("backend")
+            });
+        if !backend_dir.join("jarvis").join("app.py").is_file() {
+            return Err(
+                "JARVIS backend source was not found. Set JARVIS_BACKEND_DIR or package JARVIS_BACKEND_EXE."
+                    .into(),
+            );
+        }
+        let python = std::env::var_os("JARVIS_PYTHON_EXECUTABLE")
+            .unwrap_or_else(|| "python".into());
+        let mut process = Command::new(python);
+        process
+            .args([
+                "-m",
+                "uvicorn",
+                "jarvis.app:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "8765",
+            ])
+            .current_dir(backend_dir);
+        process
+    };
+
+    let child = command
+        .env("PYTHONUNBUFFERED", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| {
+            "Could not start the JARVIS backend. Check Python/packaged backend configuration."
+                .to_string()
+        })?;
+
+    *slot = Some(child);
+    Ok("JARVIS backend process started.".into())
+}
+
+#[tauri::command]
+fn stop_backend(state: State<'_, BackendProcess>) -> Result<String, String> {
+    let mut slot = state
+        .0
+        .lock()
+        .map_err(|_| "Backend process state is unavailable.".to_string())?;
+    if let Some(mut child) = slot.take() {
+        child
+            .kill()
+            .map_err(|_| "Could not stop the JARVIS backend process.".to_string())?;
+        child
+            .wait()
+            .map_err(|_| "Could not confirm backend process shutdown.".to_string())?;
+        Ok("JARVIS backend stopped.".into())
+    } else {
+        Ok("No backend process is managed by this desktop session.".into())
+    }
+}
+
+#[tauri::command]
+fn backend_status(state: State<'_, BackendProcess>) -> Result<bool, String> {
+    let mut slot = state
+        .0
+        .lock()
+        .map_err(|_| "Backend process state is unavailable.".to_string())?;
+    if let Some(child) = slot.as_mut() {
+        match child.try_wait() {
+            Ok(None) => return Ok(true),
+            Ok(Some(_)) => *slot = None,
+            Err(_) => return Err("Could not inspect the JARVIS backend process.".into()),
+        }
+    }
+    Ok(backend_port_is_open())
 }
 
 #[tauri::command]
@@ -53,7 +185,7 @@ fn forget_local_session_token() -> Result<(), String> {
         match entry.delete_credential() {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == keyring::ErrorKind::NoEntry => Ok(()),
-            Err(_) => Err("Could not remove the saved token from Windows Credential Manager.".into()),
+            Err(_) => Err("Could not remove the saved token from Windows Credential Manager.".to_string()),
         }
     }
 
@@ -66,8 +198,12 @@ fn forget_local_session_token() -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(BackendProcess::default())
         .invoke_handler(tauri::generate_handler![
             app_version,
+            start_backend,
+            stop_backend,
+            backend_status,
             store_local_session_token,
             load_local_session_token,
             forget_local_session_token
