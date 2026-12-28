@@ -83,7 +83,9 @@ class ToolRegistry:
             result = await result
         try:
             import json
-            json.dumps(result, ensure_ascii=False)
+            serialized = json.dumps(result, ensure_ascii=False)
+            if len(serialized.encode("utf-8")) > 262144:
+                raise RuntimeError("Tool result exceeds the 256 KiB response limit.")
         except (TypeError, ValueError) as exc:
             raise RuntimeError("Tool result is not JSON-serializable and cannot be verified.") from exc
         verified = definition.postcondition(result) if definition.postcondition else False

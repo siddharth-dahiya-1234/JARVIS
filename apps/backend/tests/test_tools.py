@@ -68,3 +68,22 @@ async def test_side_effect_tool_does_not_report_success_when_postcondition_fails
     )
     with pytest.raises(RuntimeError, match="postcondition"):
         await registry.execute("test.verify", {}, approved=True)
+
+
+@pytest.mark.asyncio
+async def test_tool_registry_rejects_oversized_results():
+    from jarvis.security import AuthorizationService, PermissionClass
+
+    registry = ToolRegistry(AuthorizationService())
+    registry.register(
+        ToolDefinition(
+            tool_id="test.large",
+            description="Large result test",
+            permission=PermissionClass.PUBLIC_READ,
+            required_arguments=frozenset(),
+            allowed_arguments=frozenset(),
+        ),
+        lambda _: {"content": "x" * 300000},
+    )
+    with pytest.raises(RuntimeError, match="256 KiB"):
+        await registry.execute("test.large", {})

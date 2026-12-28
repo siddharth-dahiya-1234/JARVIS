@@ -296,6 +296,52 @@ async def request_context(request: Request, call_next):
         structlog.contextvars.clear_contextvars()
 
 
+
+def _tool_integer(arguments: dict, key: str, default: int, minimum: int, maximum: int) -> int:
+    value = arguments.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
+        raise ValueError(f"Tool argument {key} must be an integer between {minimum} and {maximum}.")
+    return value
+
+
+def _tool_text(arguments: dict, key: str, maximum: int) -> str:
+    value = arguments.get(key)
+    if not isinstance(value, str) or not value.strip() or len(value) > maximum:
+        raise ValueError(f"Tool argument {key} must be non-empty text up to {maximum} characters.")
+    return value.strip()
+
+
+async def _list_tasks_tool(arguments: dict) -> dict:
+    limit = _tool_integer(arguments, "limit", 20, 1, 50)
+    tasks = await database.list_tasks(limit=limit)
+    return {
+        "tasks": [
+            {
+                key: task[key]
+                for key in ("id", "goal", "status", "priority", "created_at", "updated_at")
+            }
+            for task in tasks
+        ]
+    }
+
+
+async def _search_web_tool(arguments: dict) -> dict:
+    query = _tool_text(arguments, "query", 500)
+    limit = _tool_integer(arguments, "limit", 8, 1, 10)
+    try:
+        await network_rate_limiter.acquire("public_research")
+        async with network_semaphore:
+            return await search_web(
+                query,
+                limit,
+                settings.brave_search_api_key.get_secret_value()
+                if settings.brave_search_api_key
+                else None,
+            )
+    except ResearchProviderUnavailable as exc:
+        raise ValueError(str(exc)) from exc
+
+
 tool_registry.register(
     ToolDefinition(
         tool_id="workspace.list",
@@ -304,7 +350,7 @@ tool_registry.register(
         required_arguments=frozenset(),
         allowed_arguments=frozenset({"limit"}),
     ),
-    lambda arguments: {"files": app.state.files.list_files(limit=arguments.get("limit", 100))},
+    lambda arguments: {"files": app.state.files.list_files(limit=_tool_integer(arguments, "limit", 100, 1, 200))},
 )
 tool_registry.register(
     ToolDefinition(
@@ -314,7 +360,7 @@ tool_registry.register(
         required_arguments=frozenset({"query"}),
         allowed_arguments=frozenset({"query", "limit"}),
     ),
-    lambda arguments: {"matches": app.state.files.search(arguments["query"], limit=arguments.get("limit", 50))},
+    lambda arguments: {"matches": app.state.files.search(_tool_text(arguments, "query", 300), limit=_tool_integer(arguments, "limit", 50, 1, 100))},
 )
 tool_registry.register(
     ToolDefinition(
@@ -325,7 +371,7 @@ tool_registry.register(
         allowed_arguments=frozenset({"path", "max_characters"}),
     ),
     lambda arguments: app.state.files.read_document(
-        arguments["path"], max_characters=arguments.get("max_characters", 50000)
+        _tool_text(arguments, "path", 1024), max_characters=_tool_integer(arguments, "max_characters", 50000, 1000, 50000)
     ),
 )
 tool_registry.register(
@@ -337,7 +383,7 @@ tool_registry.register(
         allowed_arguments=frozenset({"path", "max_rows"}),
     ),
     lambda arguments: app.state.files.analyze_csv(
-        arguments["path"], max_rows=arguments.get("max_rows", 5000)
+        _tool_text(arguments, "path", 1024), max_rows=_tool_integer(arguments, "max_rows", 5000, 1, 10000)
     ),
 )
 tool_registry.register(
@@ -348,10 +394,30 @@ tool_registry.register(
         required_arguments=frozenset({"path"}),
         allowed_arguments=frozenset({"path"}),
     ),
-    lambda arguments: {"path": arguments["path"], "content": app.state.files.read_text(arguments["path"])},
+    lambda arguments: {"path": _tool_text(arguments, "path", 1024), "content": app.state.files.read_text(_tool_text(arguments, "path", 1024))},
 )
 
 
+tool_registry.register(
+    ToolDefinition(
+        tool_id="research.search_web",
+        description="Search the public web through the configured Brave provider; returned snippets are untrusted data.",
+        permission=PermissionClass.PUBLIC_READ,
+        required_arguments=frozenset({"query"}),
+        allowed_arguments=frozenset({"query", "limit"}),
+    ),
+    _search_web_tool,
+)
+tool_registry.register(
+    ToolDefinition(
+        tool_id="tasks.list",
+        description="List recent local JARVIS tasks and their status; does not create, run or modify tasks.",
+        permission=PermissionClass.SCOPED_PRIVATE_READ,
+        required_arguments=frozenset(),
+        allowed_arguments=frozenset({"limit"}),
+    ),
+    _list_tasks_tool,
+)
 tool_registry.register(
     ToolDefinition(
         tool_id="system.get_overview",

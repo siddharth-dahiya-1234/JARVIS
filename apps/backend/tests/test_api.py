@@ -1176,3 +1176,30 @@ def test_system_overview_api_and_agent_tool_are_read_only():
         )
         assert tool.status_code == 200
         assert tool.json()["result"]["read_only"] is True
+
+
+def test_research_agent_search_tool_uses_configured_provider(monkeypatch):
+    from jarvis import app as app_module
+
+    async def fake_search(query, limit, api_key):
+        return {"query": query, "provider": "brave", "results": [{"rank": 1, "title": "Test", "url": "https://example.com"}]}
+
+    monkeypatch.setattr(app_module, "search_web", fake_search)
+    monkeypatch.setattr(app_module.settings, "brave_search_api_key", None)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/agents/research/tools/research.search_web/execute",
+            json={"arguments": {"query": "test topic", "limit": 3}},
+        )
+        assert response.status_code == 200
+        assert response.json()["result"]["results"][0]["url"] == "https://example.com"
+
+
+def test_personal_agent_can_read_recent_task_statuses():
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/agents/personal/tools/tasks.list/execute",
+            json={"arguments": {"limit": 10}},
+        )
+        assert response.status_code == 200
+        assert isinstance(response.json()["result"]["tasks"], list)
