@@ -234,6 +234,7 @@ function App() {
       const decoder = new TextDecoder();
       let buffer = "";
       let completed = false;
+      let completedConversationId = conversationId;
       let activeIntent: { intent?: string; route?: string } | undefined;
 
       const handleFrame = (frame: string) => {
@@ -252,6 +253,7 @@ function App() {
         }
         if (eventName === "done") {
           completed = true;
+          completedConversationId = data.conversation_id;
           setConversationId(data.conversation_id);
           setChatMetrics({
             provider: data.provider,
@@ -284,7 +286,7 @@ function App() {
       setChatReply("");
       setChatText("");
       const privateHeaders: Record<string, string> = sessionToken ? { "X-Jarvis-Session": sessionToken } : {};
-      const historyResponse = await fetch(`${API}/conversations/${conversationId || ""}/messages`, { headers: privateHeaders });
+      const historyResponse = await fetch(`${API}/conversations/${completedConversationId || ""}/messages`, { headers: privateHeaders });
       if (historyResponse.ok) setChatHistory((await historyResponse.json()).messages);
       const conversationResponse = await fetch(`${API}/conversations`, { headers: privateHeaders });
       if (conversationResponse.ok) setConversations((await conversationResponse.json()).conversations);
@@ -314,6 +316,7 @@ function App() {
       setConversationId(id);
       setChatHistory(data.messages);
       setChatReply("");
+      setChatMetrics(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load conversation.");
     } finally {
@@ -534,7 +537,7 @@ function App() {
           {chatReply && <div className="chat-reply" aria-live="polite">{chatReply}</div>}
           {chatMetrics && <small className="chat-note">
             {chatMetrics.provider} · {chatMetrics.model} · {chatMetrics.latency_ms} ms ·
-            {chatMetrics.input_tokens ?? "—"} input tokens · {chatMetrics.output_tokens ?? "—"} output tokens ·
+            ~{chatMetrics.input_tokens ?? "—"} input tokens · ~{chatMetrics.output_tokens ?? "—"} output tokens ·
             Cost: {chatMetrics.estimated_cost_usd == null ? "not configured" : `${chatMetrics.estimated_cost_usd.toFixed(4)}`} ·
             Route: {chatMetrics.intent?.intent || "chat"}
           </small>}
