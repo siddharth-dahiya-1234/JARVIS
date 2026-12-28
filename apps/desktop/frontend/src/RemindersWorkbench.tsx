@@ -10,7 +10,7 @@ export default function RemindersWorkbench({ sessionToken }: { sessionToken: str
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const headers = sessionToken ? { "X-Jarvis-Session": sessionToken } : {};
+  const headers: Record<string, string> = sessionToken ? { "X-Jarvis-Session": sessionToken } : {};
 
   async function refresh() {
     if (!sessionToken) { setItems([]); return; }
