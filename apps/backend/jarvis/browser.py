@@ -55,7 +55,10 @@ def normalize_https_url(raw_url: str) -> tuple[str, str, int]:
     if port != 443:
         raise BrowserURLPolicyError("Only the standard HTTPS port 443 is permitted.")
 
-    host = parsed.hostname.rstrip(".").encode("idna").decode("ascii").lower()
+    try:
+        host = parsed.hostname.rstrip(".").encode("idna").decode("ascii").lower()
+    except UnicodeError as exc:
+        raise BrowserURLPolicyError("The hostname contains invalid international characters.") from exc
     if not host or host == "localhost" or host.endswith(_BLOCKED_SUFFIXES):
         raise BrowserURLPolicyError("Local and reserved hostnames are blocked.")
 
