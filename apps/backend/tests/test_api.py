@@ -619,7 +619,10 @@ def test_authenticated_websocket_delivers_durable_events(monkeypatch):
         )
         assert created.status_code == 202
         task_id = created.json()["id"]
-        with client.websocket_connect("/api/v1/events", headers=headers) as websocket:
+        with client.websocket_connect("/api/v1/events") as websocket:
+            websocket.send_json({"type": "auth", "token": token})
+            ready = websocket.receive_json()
+            assert ready["type"] == "connection.ready"
             event = websocket.receive_json()
             assert event["type"] == "task.created"
             assert event["payload"]["task_id"] == task_id
@@ -634,11 +637,9 @@ def test_websocket_rejects_invalid_session(monkeypatch):
     monkeypatch.setattr(settings, "local_token", "x" * 48)
     with TestClient(app) as client:
         with pytest.raises(WebSocketDisconnect):
-            with client.websocket_connect(
-                "/api/v1/events",
-                headers={"X-Jarvis-Session": "wrong"},
-            ):
-                pass
+            with client.websocket_connect("/api/v1/events") as websocket:
+                websocket.send_json({"type": "auth", "token": "wrong"})
+                websocket.receive_json()
 
 def test_task_queue_rejects_work_beyond_configured_limit(monkeypatch):
     from jarvis.app import settings
