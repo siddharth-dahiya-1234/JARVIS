@@ -12,4 +12,4 @@ The runtime migration registry is in `jarvis/database.py` as append-only `MIGRAT
 6. Test backup/restore and schema compatibility before changing the production schema.
 7. Do not put user data, credentials or migration test databases in Git.
 
-Current schema baseline: version 1. Future changes must append version 2 rather than changing version 1.
+Current schema baseline: version 7. The reminder recurrence migration (v7) adds a constrained recurrence rule with a default of `none`; prior reminder rows are preserved. Future changes must append version 8 rather than editing released migrations.

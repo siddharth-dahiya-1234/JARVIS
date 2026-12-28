@@ -1,5 +1,5 @@
 /** Shared client contracts for the versioned JARVIS HTTP and event APIs. */
-export const API_CONTRACT_VERSION = "1.1.0" as const;
+export const API_CONTRACT_VERSION = "1.2.0" as const;
 
 export type ServiceState =
   | "NOT_CONFIGURED"
@@ -108,4 +108,38 @@ export interface ModelCapability {
   context_tokens: number;
   local: boolean;
   health: "READY" | "DEGRADED" | "NOT_CONFIGURED" | "UNAVAILABLE" | "UNKNOWN" | "UNSUPPORTED";
+}
+
+
+export interface Reminder {
+  id: string;
+  title: string;
+  notes: string;
+  due_at: string;
+  timezone: string;
+  completed_at: string | null;
+  notified_at: string | null;
+  recurrence: "none" | "daily" | "weekdays" | "weekly" | "monthly";
+  created_at: string;
+  updated_at: string;
+}
+
+
+export interface DocumentReadResponse {
+  path: string;
+  format: string;
+  page_count: number | null;
+  text: string;
+  character_count: number;
+  truncated: boolean;
+  read_only: true;
+}
+
+export interface WeatherResponse {
+  location: { name: string; admin1: string; country: string; timezone: string };
+  current: { time: string | null; temperature_c: number | null; feels_like_c: number | null; humidity_percent: number | null; precipitation_mm: number | null; weather_code: number | null; wind_speed_kmh: number | null };
+  forecast: Array<{ date: string; high_c: number | null; low_c: number | null; precipitation_probability_percent: number | null }>;
+  provider: "Open-Meteo";
+  source: string;
+  retrieved_at: string | null;
 }

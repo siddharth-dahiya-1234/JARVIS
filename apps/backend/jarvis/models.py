@@ -2,12 +2,23 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Literal
 from uuid import uuid4
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+def _validate_iana_timezone(value: str | None) -> str | None:
+    if value is None:
+        return None
+    try:
+        ZoneInfo(value)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError("timezone must be a valid IANA time zone.") from exc
+    return value
 
 
 class ServiceState(StrEnum):
@@ -233,3 +244,47 @@ class ResearchReportRequest(BaseModel):
 class DocumentReadRequest(BaseModel):
     path: str = Field(min_length=1, max_length=1024)
     max_characters: int = Field(default=50000, ge=1000, le=100000)
+
+
+class DocumentReadResponse(BaseModel):
+    path: str
+    format: str
+    page_count: int | None = None
+    text: str
+    character_count: int
+    truncated: bool
+    read_only: Literal[True] = True
+
+
+class ReminderCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+    title: str = Field(min_length=1, max_length=160)
+    due_at: datetime
+    notes: str = Field(default="", max_length=2000)
+    timezone: str = Field(default="Asia/Kolkata", min_length=1, max_length=80)
+    recurrence: Literal["none", "daily", "weekdays", "weekly", "monthly"] = "none"
+
+    @field_validator("timezone")
+    @classmethod
+    def validate_timezone(cls, value: str) -> str:
+        return _validate_iana_timezone(value)
+
+
+class ReminderUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    due_at: datetime | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+    timezone: str | None = Field(default=None, min_length=1, max_length=80)
+    recurrence: Literal["none", "daily", "weekdays", "weekly", "monthly"] | None = None
+    completed: bool | None = None
+
+    @field_validator("timezone")
+    @classmethod
+    def validate_timezone(cls, value: str | None) -> str | None:
+        return _validate_iana_timezone(value)
+
+
+class ReminderSnooze(BaseModel):
+    model_config = {"extra": "forbid"}
+    minutes: int = Field(default=15, ge=1, le=10080)

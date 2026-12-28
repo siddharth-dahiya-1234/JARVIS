@@ -11,15 +11,15 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 - The project is complete only when all 21 systems and all final release gates are verified.
 
 ## Current checkpoint
-- Branch: `feat/secure-browser-fetch`
-- Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Current branch head: 52f51642f501d0a659063ed73066500c4845b7b1. Part 1 is verified: Backend, Frontend, Native Desktop and Security/Supply Chain passed on exact SHA `530c1dd`.
-- Backend CI on the earlier head `5220ecce504c4676e7db8f160f86a75a5bba777b` exposed 3 failures (174 passed): stop-word-only memory retrieval returned a zero-score vector candidate; approved ingestion returned HTTP 200 despite its declared 201 contract; and migration-version assertions expected 2 after migration 3. The schema-version assertions have since been corrected in commits `b506388` and `9622a02`.
-- Commit `13d42b0` is now verified: Backend, Native Desktop, Frontend, Security/Supply Chain and API TypeScript contract generation all passed on that exact SHA.
-- Feature-first implementation is now the active phase. Build vertical slices end-to-end before scheduling the full regression/security qualification pass.
+- Active integration branch: `feat/part-3-integrations`; head: `a3751094ce94aad90d0b551f38f8ffea8424b794`.
+- Stacked draft PRs: Part 1/2 secure browser foundation [PR #1](https://github.com/siddharth-dahiya-1234/JARVIS/pull/1); Part 3 integrations and Windows bundle [PR #2](https://github.com/siddharth-dahiya-1234/JARVIS/pull/2), based on `feat/secure-browser-fetch`.
+- Exact-head CI on `a3751094` completed successfully: Backend CI, Desktop Frontend CI, Native Desktop CI, Security and Supply Chain, and Windows Release Bundle. Runs: [Backend](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52314569372), [Frontend](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52314569435), [Native](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52314569367), [Security](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52314569348), [Windows bundle](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52314569410).
+- Windows Release Bundle on this exact head completed successfully, including packaged backend health smoke test, NSIS installer compilation and artifact upload. This is CI packaging evidence only; clean-machine install/upgrade/uninstall and target-PC acceptance remain outstanding.
+- The latest successful Windows bundle supersedes the earlier pending checkpoint. Do not treat earlier cancelled workflow runs on superseded commits as failures of the current head.
+- Feature-first implementation remains active. Keep the 21-system acceptance register authoritative; do not mark a system Verified without integration tests and relevant real-Windows/provider acceptance evidence.
 - Three committed lockfiles exist: `apps/backend/uv.lock`, `apps/desktop/frontend/package-lock.json` and `apps/desktop/src-tauri/Cargo.lock`. Python lock resolution is scoped to the supported Windows platform.
-- Complete generated OpenAPI TypeScript declarations are committed at `apps/desktop/frontend/src/openapi.generated.d.ts`; generation workflow passed on the previous implementation head and the schema is unchanged since.
-- Keep PR draft/unmerged until Native Desktop and Security/Supply Chain pass on the exact latest head, repository protection is verified, and security review is complete.
+- Complete generated OpenAPI TypeScript declarations are committed at `apps/desktop/frontend/src/openapi.generated.d.ts`.
+- Repository branch protection, target-PC hardware inventory, manual screen-reader testing, external provider OAuth/device consent, installer lifecycle tests, signing, checksums and SBOM remain owner/device/release acceptance dependencies.
 
 ## Existing foundations (present; not full system acceptance)
 These are already represented in the codebase. They are foundations, not claims that the corresponding system is complete:
@@ -411,14 +411,54 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - [x] Update `whats left.md` and move advanced integrations into Part 3 explicitly.
 
 ### Part 3 — Advanced integrations, final qualification and release (third chat)
-- [ ] Add PDF extraction and richer document workflows.
-- [ ] Implement Windows desktop automation and remaining file-system workflows with explicit approval gates.
-- [ ] Integrate productivity scheduling/reminders, communication/email, media and smart-home capabilities where supported.
-- [ ] Complete remaining multimodal, voice, vision and proactive assistant integrations.
-- [ ] Run full end-to-end regression, migration/recovery, performance, accessibility and security qualification on Windows.
-- [ ] Fix release blockers and verify dependency, license and supply-chain scans.
-- [ ] Build, install and smoke-test the Windows installer on a clean Windows environment.
-- [ ] Record release artifacts, checksums, setup instructions and final acceptance evidence.
+
+#### Delivered in this continuation
+- [x] Restore the optional `pypdf` parser extra and regenerate the committed Windows `uv.lock`; the bundled backend build installs the PDF extra.
+- [x] Keep PDF extraction bounded and read-only: 5 MB input, 250 pages, 2,000,000 output characters; reject malformed and encrypted files. OCR/scanned-PDF, layout/table preservation, XLSX and PPTX remain open.
+- [x] Add SQLite migration 6 for idempotent reminder delivery and migration 7 for constrained daily, weekday, weekly and monthly recurrence.
+- [x] Add an authenticated snooze endpoint; snoozing resets the delivery claim so the reminder can be delivered again at its new due time.
+- [x] Add an opt-in desktop notification switch. While JARVIS is running and Windows/WebView notifications are permitted, the Reminders Workbench polls due reminders and displays desktop notifications.
+- [x] Add recurrence selection and a Snooze 15m control to the desktop Reminders Workbench.
+- [x] Bundle the backend with PyInstaller and configure Tauri to launch the packaged executable from its resource directory. Store runtime data under the Tauri per-user app-data directory.
+- [x] Add a Windows NSIS release workflow and an executable-backend health smoke test before installer compilation.
+- [x] Exact Part 3 CI on commit `60f432f`: backend, frontend/accessibility, native compile and security/supply-chain all passed; packaged backend smoke test and NSIS build/upload passed.
+- [x] Make the 21-system capability matrix display live backend service states instead of hardcoded "planned" labels.
+
+#### Delivered in this continuation
+- [x] Restore the optional pypdf parser extra and regenerate the committed Windows uv.lock; the bundled backend build installs the PDF extra.
+- [x] Keep PDF extraction bounded and read-only: 5 MB input, 250 pages, 2,000,000 output characters; reject malformed and encrypted files. OCR/scanned-PDF, layout/table preservation, XLSX and PPTX remain open.
+- [x] Add SQLite migration 6 for idempotent reminder delivery and migration 7 for constrained daily, weekday, weekly and monthly recurrence.
+- [x] Add an authenticated snooze endpoint; snoozing resets the delivery claim so the reminder can be delivered again at its new due time.
+- [x] Add an opt-in desktop notification switch. While JARVIS is running and Windows/WebView notifications are permitted, the Reminders Workbench polls due reminders and displays desktop notifications.
+- [x] Add recurrence selection and a Snooze 15m control to the desktop Reminders Workbench.
+- [x] Add a keyless Open-Meteo weather adapter: fixed geocoding/forecast endpoints, no user-supplied URLs, disabled ambient proxies/redirects, bounded timeouts and a protected API.
+- [x] Add the Weather Workbench to the desktop dashboard with current conditions, three-day forecast, timezone and source attribution.
+- [x] Bundle the backend with PyInstaller and configure Tauri to launch the packaged executable from its resource directory. Store runtime data under the Tauri per-user app-data directory.
+- [x] Add a Windows NSIS release workflow and an executable-backend health smoke test before installer compilation.
+- [x] Exact core Part 3 CI on commit 60f432f: backend, frontend/accessibility, native compile and security/supply-chain all passed; packaged backend smoke test and NSIS build/upload passed.
+- [x] Make the 21-system capability matrix display live backend service states instead of hardcoded planned labels.
+
+#### Still not implemented / requires user configuration
+- [ ] Windows desktop UI Automation: allowlisted UIA actions, single-use approvals, cancellation and post-action verification. Arbitrary shell/PowerShell or unrestricted keystrokes/clicks remain intentionally unavailable.
+- [ ] Quiet hours, delivery history, missed-alert recovery when the app was closed, Windows notification scheduling independent of the running UI, and calendar sync.
+- [ ] Gmail/Outlook OAuth integrations. These need registered OAuth client IDs/redirect configuration and the user's mailbox consent; sending/forwarding/deleting must remain separately approval-gated.
+- [ ] Spotify/YouTube integrations and Windows media-session controls. These need provider authorization and playback-state testing.
+- [ ] Home Assistant/MQTT integration. This needs an authorized Home Assistant endpoint/token or broker/device details and an allowlisted test device.
+- [ ] Complete multimodal pipeline: image/video ingestion, OCR, vision routing, wake-word/interruption, microphone recovery and privacy controls.
+- [ ] Extend live information beyond weather: news, maps, sports, currency and additional timestamped source adapters.
+- [ ] End-to-end clean Windows install/launch/upgrade/uninstall test, persistent-data migration test, resource/performance qualification, and signed installer. CI cannot substitute for testing on the user's actual PC.
+- [ ] Produce release notes, checksums and SBOM after the installer artifact is accepted.
+
+#### Latest qualification evidence
+- Exact core Part 3 qualification head: `60f432f1a41f9cb57376e760d24cec5c9180f178`; backend, frontend/accessibility, native and security/supply-chain workflows all passed, as did the packaged backend smoke test and NSIS installer upload.
+- Follow-up recurrence/snooze and weather integration commits are undergoing a new exact-head CI and Windows bundle run; do not treat the earlier `60f432f` installer as containing these latest changes.
+- Backend CI: passed (Ruff + full pytest suite), run [52298339321](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52298339321).
+- Desktop Frontend CI: passed, run [52298339520](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52298339520).
+- Native Desktop CI: passed, run [52298339427](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52298339427).
+- Security and Supply Chain: dependency/license audit, RustSec/license audit and secret/artifact scan all passed, run [52298339322](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52298339322).
+- Windows NSIS installer workflow passed on earlier commit `bcb4bb6b5ee4140c0ca4cb7b48b5d53d87208664`; artifact `jarvis-windows-installer` uploaded by run [52297788300](https://github.com/siddharth-dahiya-1234/JARVIS/actions/runs/52297788300). It is not a current-head installer.
+- Follow-up commit `e264663` makes the service registry report local reminders as DEGRADED (rather than unavailable) and reports PDF parser readiness from the actual optional dependency. Commit `7264602` adds service-health assertions; exact-head CI is pending for these two commits.
+- PR #2 remains draft and stacked on PR #1 (`feat/secure-browser-fetch`). Keep it unmerged until the dependent PR sequence and Windows acceptance are complete.
 
 ## Part 1 completion log
 - 2026-12-28 — Verified exact Part 1 head `530c1dd5375ab7987c5e3f7cf0db36ebe187bef8`: Backend CI, Desktop Frontend CI, Native Desktop CI and Security/Supply Chain all passed. Part 1 is complete and verified.
@@ -452,3 +492,5 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - 2026-12-28 — Coding workbench added: Coding Agent can request creation of new source/text files only; existing files are never overwritten, content and extensions are bounded, and execution requires a single-use approval bound to exact arguments plus SHA-256 postcondition verification. Backend/Frontend/Native CI passed on parent `1b355b0`; Security/Supply Chain was still running at last check. New exact-head verification is pending.
 
 - 2026-12-28 — Part 2 feature implementation reached code head `52f51642f501d0a659063ed73066500c4845b7b1`. Backend CI, Desktop Frontend CI, Native Desktop CI and API TypeScript contract generation passed on that head; Security and Supply Chain remains in progress. Part 2 is feature-complete for its scoped core-integration set, with final two workflow results pending. Advanced PDF, Windows automation, communications/media and smart-home work is explicitly assigned to Part 3.
+
+- 2026-12-28 — Reminder integration hardening: agent-created reminders now preserve recurrence and reject malformed recurrence values; the reminder tool schema exposes recurrence. Reminder create/update APIs now validate IANA time zones at the request boundary, preventing invalid zones from being persisted and later breaking recurrence delivery. Added regression tests for agent recurrence propagation and invalid create/update time zones. Exact-head CI and Windows installer qualification are pending on 77040c2.

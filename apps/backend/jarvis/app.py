@@ -10,7 +10,7 @@ from typing import Annotated
 
 import httpx
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -40,6 +40,10 @@ from .models import (
     FileContentSearch,
     CSVAnalysisRequest,
     DocumentReadRequest,
+    ReminderCreate,
+    DocumentReadResponse,
+    ReminderUpdate,
+    ReminderSnooze,
     HealthResponse,
     MemoryCreate,
     MemorySearch,
@@ -61,6 +65,7 @@ from .tools import ToolDefinition, ToolRegistry, register_builtin_tools
 from .voice import VoiceService, VoiceUnavailable, VoiceTranscriptionError
 from .browser import BrowserFetchError, BrowserURLPolicyError, validate_public_https_url
 from .research import research_page, search_web, ResearchProviderUnavailable
+from .live_information import get_weather, LiveInformationUnavailable
 from .observability import RequestMetrics, TraceStore, configure_logging
 from .resource_budget import ResourceBudget
 from .system import get_system_overview
@@ -325,6 +330,48 @@ async def _list_tasks_tool(arguments: dict) -> dict:
     }
 
 
+
+async def _list_reminders_tool(arguments: dict) -> dict:
+    limit = _tool_integer(arguments, "limit", 50, 1, 100)
+    include_completed = arguments.get("include_completed", False)
+    if not isinstance(include_completed, bool):
+        raise ValueError("include_completed must be a boolean.")
+    return {"reminders": await database.list_reminders(include_completed, limit)}
+
+
+async def _create_reminder_tool(arguments: dict) -> dict:
+    title = _tool_text(arguments, "title", 160)
+    notes = arguments.get("notes", "")
+    timezone = _tool_text(arguments, "timezone", 80)
+    due_at = _tool_text(arguments, "due_at", 64)
+    recurrence = arguments.get("recurrence", "none")
+    if not isinstance(notes, str) or len(notes) > 2000:
+        raise ValueError("Reminder notes must be text up to 2000 characters.")
+    if not isinstance(recurrence, str) or recurrence not in {"none", "daily", "weekdays", "weekly", "monthly"}:
+        raise ValueError("Unsupported reminder recurrence.")
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    try:
+        parsed = datetime.fromisoformat(due_at.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            raise ValueError("Reminder due_at must include a UTC offset.")
+        ZoneInfo(timezone)
+    except ZoneInfoNotFoundError as exc:
+        raise ValueError("Unknown IANA time zone.") from exc
+    except ValueError as exc:
+        raise ValueError("Reminder due_at must be an ISO-8601 datetime with a UTC offset.") from exc
+    return await database.create_reminder(
+        title, notes, parsed.astimezone(UTC).isoformat(), timezone, recurrence
+    )
+
+
+async def _complete_reminder_tool(arguments: dict) -> dict:
+    reminder_id = _tool_text(arguments, "reminder_id", 80)
+    result = await database.update_reminder(reminder_id, {"completed": True})
+    if result is None:
+        raise ValueError("Reminder not found.")
+    return result
+
+
 async def _search_web_tool(arguments: dict) -> dict:
     query = _tool_text(arguments, "query", 500)
     limit = _tool_integer(arguments, "limit", 8, 1, 10)
@@ -430,6 +477,39 @@ tool_registry.register(
         allowed_arguments=frozenset({"limit"}),
     ),
     _list_tasks_tool,
+)
+
+tool_registry.register(
+    ToolDefinition(
+        tool_id="reminders.list",
+        description="List local reminders; read-only.",
+        permission=PermissionClass.SCOPED_PRIVATE_READ,
+        required_arguments=frozenset(),
+        allowed_arguments=frozenset({"limit", "include_completed"}),
+    ),
+    lambda arguments: _list_reminders_tool(arguments),
+)
+tool_registry.register(
+    ToolDefinition(
+        tool_id="reminders.create",
+        description="Create a local reminder. Requires explicit user approval.",
+        permission=PermissionClass.EXTERNAL_SIDE_EFFECT,
+        required_arguments=frozenset({"title", "due_at", "timezone"}),
+        allowed_arguments=frozenset({"title", "due_at", "timezone", "notes", "recurrence"}),
+        postcondition=lambda result: isinstance(result, dict) and bool(result.get("id")),
+    ),
+    lambda arguments: _create_reminder_tool(arguments),
+)
+tool_registry.register(
+    ToolDefinition(
+        tool_id="reminders.complete",
+        description="Mark a local reminder as completed. Requires explicit user approval.",
+        permission=PermissionClass.EXTERNAL_SIDE_EFFECT,
+        required_arguments=frozenset({"reminder_id"}),
+        allowed_arguments=frozenset({"reminder_id"}),
+        postcondition=lambda result: isinstance(result, dict) and bool(result.get("completed_at")),
+    ),
+    lambda arguments: _complete_reminder_tool(arguments),
 )
 tool_registry.register(
     ToolDefinition(
@@ -558,6 +638,23 @@ async def health():
         services.append(
             ServiceHealth(service_id=service_id, state=ServiceState.NOT_CONFIGURED, message=message, reason_code=reason_code)
         )
+    try:
+        import importlib.util
+        pdf_parser_available = importlib.util.find_spec("pypdf") is not None
+    except (ImportError, ValueError):
+        pdf_parser_available = False
+    services.append(
+        ServiceHealth(
+            service_id="documents",
+            state=ServiceState.READY if pdf_parser_available else ServiceState.DEGRADED,
+            message=(
+                "Bounded PDF text extraction and workspace document discovery are available; OCR and layout extraction are not included."
+                if pdf_parser_available
+                else "Workspace document discovery is available; install the optional PDF extra to enable PDF text extraction."
+            ),
+            reason_code="PDF_TEXT_EXTRACTION_READY" if pdf_parser_available else "PDF_PARSER_OPTIONAL_DEPENDENCY_MISSING",
+        )
+    )
     for service_id, state, reason_code, message in (
         ("memory", ServiceState.READY, "LOCAL_MEMORY_READY", "Local SQLite memory APIs are available."),
         ("multi_agent", ServiceState.READY, "SPECIALIST_ORCHESTRATION_READY", "Bounded specialist planning, persisted steps and cancellation are available."),
@@ -568,10 +665,10 @@ async def health():
         ("desktop_interface", ServiceState.READY, "DESKTOP_CONSOLE_FOUNDATION", "The React/Tauri desktop console is available; full accessibility acceptance is pending."),
         ("multimodal", ServiceState.NOT_CONFIGURED, "MULTIMODAL_PIPELINE_MISSING", "A unified mixed text, audio, image, video and document pipeline is not connected."),
         ("coding_intelligence", ServiceState.NOT_CONFIGURED, "CODING_AGENT_MISSING", "No isolated project coding agent and test runner are connected."),
-        ("productivity", ServiceState.NOT_CONFIGURED, "PRODUCTIVITY_ADAPTERS_MISSING", "Calendar, reminder and notification adapters are not connected."),
+        ("productivity", ServiceState.DEGRADED, "LOCAL_REMINDERS_READY_CALENDAR_PENDING", "Local reminder CRUD, daily/weekday/weekly/monthly recurrence, snooze, idempotent due-item claiming and opt-in desktop notifications are available while JARVIS is running; external calendar sync is not configured."),
         ("communication", ServiceState.NOT_CONFIGURED, "COMMUNICATION_ADAPTERS_MISSING", "Mail OAuth and mailbox adapters are not connected."),
         ("entertainment", ServiceState.NOT_CONFIGURED, "MEDIA_ADAPTERS_MISSING", "Media provider adapters and playback controls are not connected."),
-        ("live_information", ServiceState.NOT_CONFIGURED, "LIVE_INFORMATION_ADAPTERS_MISSING", "Current information provider adapters are not connected."),
+        ("live_information", ServiceState.DEGRADED, "WEATHER_READY_OTHER_LIVE_SOURCES_PENDING", "Keyless current weather and a three-day forecast are available through Open-Meteo; news, maps and sports adapters are not connected."),
         ("smart_home", ServiceState.NOT_CONFIGURED, "SMART_HOME_ADAPTERS_MISSING", "No smart-home device registry or command adapter is connected."),
         ("proactive_intelligence", ServiceState.NOT_CONFIGURED, "PROACTIVE_TRIGGERS_MISSING", "User-configured proactive triggers and notification policy are not connected."),
         ("system_administration", ServiceState.NOT_CONFIGURED, "SYSTEM_TELEMETRY_MISSING", "Target-PC resource telemetry and gated maintenance controls are not connected."),
@@ -1107,6 +1204,79 @@ async def list_task_steps(task_id: str, request: Request):
         raise HTTPException(status_code=404, detail="Task not found.")
     return {"task_id": task_id, "steps": await database.list_task_steps(task_id)}
 
+
+
+@app.get("/api/v1/reminders")
+async def list_reminders(request: Request, include_completed: bool = False, limit: int = 100):
+    _require_local_session(request)
+    if not 1 <= limit <= 200:
+        raise HTTPException(status_code=422, detail="Reminder limit must be between 1 and 200.")
+    return {"reminders": await database.list_reminders(include_completed, limit)}
+
+
+@app.post("/api/v1/reminders", status_code=status.HTTP_201_CREATED)
+async def create_reminder(payload: ReminderCreate, request: Request):
+    _require_local_session(request)
+    if payload.due_at.tzinfo is None or payload.due_at.utcoffset() is None:
+        raise HTTPException(status_code=422, detail="Reminder due_at must include a UTC offset.")
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    try:
+        ZoneInfo(payload.timezone)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="Unknown IANA time zone.") from exc
+    due_at = payload.due_at.astimezone(UTC).isoformat()
+    return await database.create_reminder(
+        payload.title.strip(), payload.notes.strip(), due_at, payload.timezone, payload.recurrence
+    )
+
+
+@app.patch("/api/v1/reminders/{reminder_id}")
+async def update_reminder(reminder_id: str, payload: ReminderUpdate, request: Request):
+    _require_local_session(request)
+    changes = payload.model_dump(exclude_unset=True)
+    if "due_at" in changes and changes["due_at"] is not None:
+        if changes["due_at"].tzinfo is None:
+            raise HTTPException(status_code=422, detail="Reminder due_at must include a UTC offset.")
+        changes["due_at"] = changes["due_at"].astimezone(UTC).isoformat()
+    if "timezone" in changes and changes["timezone"] is not None:
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+        try:
+            ZoneInfo(changes["timezone"])
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail="Unknown IANA time zone.") from exc
+    result = await database.update_reminder(reminder_id, changes)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Reminder not found.")
+    return result
+
+
+@app.post("/api/v1/reminders/{reminder_id}/snooze")
+async def snooze_reminder(reminder_id: str, payload: ReminderSnooze, request: Request):
+    _require_local_session(request)
+    due_at = (datetime.now(UTC) + timedelta(minutes=payload.minutes)).isoformat()
+    result = await database.snooze_reminder(reminder_id, due_at)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Reminder not found.")
+    if result.get("completed_at") is not None:
+        raise HTTPException(status_code=409, detail="A completed reminder cannot be snoozed.")
+    return result
+
+
+@app.delete("/api/v1/reminders/{reminder_id}")
+async def delete_reminder(reminder_id: str, request: Request):
+    _require_local_session(request)
+    deleted = await database.delete_reminder(reminder_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Reminder not found.")
+    return {"deleted": True, "reminder_id": reminder_id}
+
+
+@app.post("/api/v1/reminders/due/claim")
+async def claim_due_reminders(request: Request):
+    _require_local_session(request)
+    now_utc = datetime.now(UTC).isoformat()
+    reminders = await database.claim_due_reminders(now_utc, limit=50)
+    return {"reminders": reminders, "claimed_at": now_utc}
 
 @app.get("/api/v1/tasks")
 async def list_tasks(request: Request):
@@ -1850,6 +2020,19 @@ async def search_research_sources(payload: ResearchSearchRequest, request: Reque
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.get("/api/v1/live/weather")
+async def live_weather(city: str, request: Request):
+    _require_local_session(request)
+    try:
+        await network_rate_limiter.acquire("live_weather")
+        async with network_semaphore:
+            return await get_weather(city)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except LiveInformationUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
 @app.post("/api/v1/browser/research")
 async def research_browser_page(payload: BrowserURLRequest, request: Request):
     """Fetch a bounded public HTML page and return readable text with source citation."""
@@ -1877,7 +2060,7 @@ async def list_workspace_files(request: Request):
     return {"files": app.state.files.list_files()}
 
 
-@app.post("/api/v1/files/read-document")
+@app.post("/api/v1/files/read-document", response_model=DocumentReadResponse)
 async def read_workspace_document(payload: DocumentReadRequest, request: Request):
     _require_local_session(request)
     try:
@@ -1888,6 +2071,8 @@ async def read_workspace_document(payload: DocumentReadRequest, request: Request
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.post("/api/v1/files/analyze-csv")

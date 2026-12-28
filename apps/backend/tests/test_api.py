@@ -264,7 +264,8 @@ def test_provider_credentials_reject_invalid_or_wrong_session(monkeypatch):
         assert denied.status_code == 401
 
 
-def test_service_registry_reports_unconfigured_capabilities():
+def test_service_registry_reports_unconfigured_capabilities(monkeypatch):
+    monkeypatch.setattr("jarvis.app.voice_service.status", lambda: {"speech_to_text": "NOT_CONFIGURED"})
     with TestClient(app) as client:
         response = client.get("/api/v1/services")
         assert response.status_code == 200
@@ -273,6 +274,9 @@ def test_service_registry_reports_unconfigured_capabilities():
         assert services["voice"]["state"] == "NOT_CONFIGURED"
         assert services["browser"]["state"] == "NOT_CONFIGURED"
         assert services["browser_research"]["state"] == "READY"
+        assert services["productivity"]["state"] == "DEGRADED"
+        assert services["productivity"]["reason_code"] == "LOCAL_REMINDERS_READY_CALENDAR_PENDING"
+        assert services["documents"]["state"] in {"READY", "DEGRADED"}
 
 
 def test_task_cannot_be_started_twice_after_completion(monkeypatch):
@@ -425,8 +429,8 @@ def test_chat_includes_saved_memories_only_after_explicit_opt_in(monkeypatch):
         memory = client.post(
             "/api/v1/memory",
             json={
-                "category": "communication_preference",
-                "content": "Prefers concise technical explanation with examples",
+                "category": f"test_preference_{__import__('uuid').uuid4().hex}",
+                "content": f"Prefers concise technical explanation with examples [{__import__('uuid').uuid4().hex}]",
             },
         )
         assert memory.status_code == 201
@@ -700,7 +704,7 @@ def test_versioned_api_manifest_exposes_tool_contract_versions():
         manifest = response.json()
         assert manifest["api_contract_version"] == "1.1.0"
         assert manifest["event_protocol_version"] == "1.0.0"
-        assert manifest["database_schema_version"] == 4
+        assert manifest["database_schema_version"] == 7
         assert manifest["tools"]
         assert all(tool["contract_version"] == "1.0.0" for tool in manifest["tools"])
 
@@ -804,7 +808,7 @@ def test_streaming_chat_emits_deltas_and_persists_only_completed_turn(monkeypatc
     with TestClient(app) as client:
         payload = {
             "provider": "openai",
-            "idempotency_key": "stream-retry-0001",
+            "idempotency_key": f"stream-retry-{__import__('uuid').uuid4().hex}",
             "messages": [{"role": "user", "content": "Say hello"}],
         }
         response = client.post("/api/v1/chat/stream", json=payload)
@@ -1212,7 +1216,7 @@ def test_coding_agent_file_creation_requires_single_use_approval(monkeypatch):
 
     monkeypatch.setattr(app_module.settings, "local_token", "create-file-test-token")
     headers = {"X-Jarvis-Session": "create-file-test-token"}
-    arguments = {"path": "generated/hello.py", "content": "print('hello')\n"}
+    arguments = {"path": f"generated/hello-{__import__('uuid').uuid4().hex}.py", "content": "print('hello')\n"}
     with TestClient(app) as client:
         app.state.files.root.mkdir(parents=True, exist_ok=True)
         (app.state.files.root / "generated").mkdir(exist_ok=True)
@@ -1240,4 +1244,217 @@ def test_coding_agent_file_creation_requires_single_use_approval(monkeypatch):
         )
         assert executed.status_code == 200
         assert executed.json()["result"]["verified"] is True
-        assert (app.state.files.root / "generated" / "hello.py").exists()
+        assert (app.state.files.root / arguments["path"]).exists()
+
+
+def test_reminders_api_is_session_protected_and_persists_due_time(monkeypatch):
+    from jarvis import app as app_module
+    monkeypatch.setattr(app_module.settings, "local_token", "reminder-test-token")
+    payload = {
+        "title": "Review JARVIS build",
+        "due_at": "2027-01-02T10:30:00+05:30",
+        "timezone": "Asia/Kolkata",
+        "notes": "Check CI after the next change.",
+        "recurrence": "weekly",
+    }
+    with TestClient(app) as client:
+        denied = client.post("/api/v1/reminders", json=payload)
+        assert denied.status_code == 401
+        headers = {"X-Jarvis-Session": "reminder-test-token"}
+        created = client.post("/api/v1/reminders", headers=headers, json=payload)
+        assert created.status_code == 201, created.text
+        item = created.json()
+        assert item["title"] == payload["title"]
+        assert item["timezone"] == "Asia/Kolkata"
+        assert item["recurrence"] == "weekly"
+        assert item["due_at"] == "2027-01-02T05:00:00+00:00"
+        listed = client.get("/api/v1/reminders", headers=headers)
+        assert listed.status_code == 200
+        assert any(row["id"] == item["id"] for row in listed.json()["reminders"])
+        completed = client.patch(
+            f"/api/v1/reminders/{item['id']}",
+            headers=headers,
+            json={"completed": True},
+        )
+        assert completed.status_code == 200
+        assert completed.json()["completed_at"] is not None
+        deleted = client.delete(f"/api/v1/reminders/{item['id']}", headers=headers)
+        assert deleted.status_code == 200
+
+
+def test_reminder_rejects_naive_datetime(monkeypatch):
+    from jarvis import app as app_module
+    monkeypatch.setattr(app_module.settings, "local_token", "reminder-test-token")
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/reminders",
+            headers={"X-Jarvis-Session": "reminder-test-token"},
+            json={"title": "No timezone", "due_at": "2027-01-02T10:30:00", "timezone": "Asia/Kolkata"},
+        )
+        assert response.status_code == 422
+
+
+def test_due_reminder_claim_endpoint_requires_session_and_claims_once(monkeypatch, tmp_path):
+    from jarvis import app as app_module
+    from jarvis.database import Database
+
+    # Use an isolated database so this endpoint test cannot claim real user reminders.
+    monkeypatch.setattr(app_module, "database", Database(tmp_path / "reminder-claims.sqlite3"))
+    monkeypatch.setattr(app_module.settings, "local_token", "reminder-delivery-token")
+    with TestClient(app) as client:
+        denied = client.post("/api/v1/reminders/due/claim")
+        assert denied.status_code == 401
+        headers = {"X-Jarvis-Session": "reminder-delivery-token"}
+        created = client.post("/api/v1/reminders", headers=headers, json={
+            "title": "Past reminder",
+            "due_at": "2020-01-01T00:00:00+00:00",
+            "timezone": "UTC",
+        })
+        assert created.status_code == 201
+        first = client.post("/api/v1/reminders/due/claim", headers=headers)
+        assert first.status_code == 200
+        assert [item["id"] for item in first.json()["reminders"]] == [created.json()["id"]]
+        second = client.post("/api/v1/reminders/due/claim", headers=headers)
+        assert second.status_code == 200
+        assert second.json()["reminders"] == []
+
+
+def test_reminder_snooze_requires_session_and_resets_due_delivery(monkeypatch):
+    from jarvis import app as app_module
+    monkeypatch.setattr(app_module.settings, "local_token", "reminder-snooze-token")
+    with TestClient(app) as client:
+        headers = {"X-Jarvis-Session": "reminder-snooze-token"}
+        created = client.post("/api/v1/reminders", headers=headers, json={
+            "title": "Snooze me", "due_at": "2020-01-01T00:00:00+00:00", "timezone": "UTC"
+        })
+        assert created.status_code == 201
+        reminder_id = created.json()["id"]
+        denied = client.post(f"/api/v1/reminders/{reminder_id}/snooze", json={"minutes": 10})
+        assert denied.status_code == 401
+        response = client.post(
+            f"/api/v1/reminders/{reminder_id}/snooze",
+            headers=headers, json={"minutes": 10}
+        )
+        assert response.status_code == 200
+        assert response.json()["notified_at"] is None
+        assert response.json()["due_at"] > "2020-01-01T00:00:00+00:00"
+
+
+def test_live_weather_endpoint_is_session_protected_and_returns_provider_data(monkeypatch):
+    from jarvis import app as app_module
+
+    async def fake_weather(city):
+        assert city == "Rohtak"
+        return {
+            "location": {"name": "Rohtak", "country": "India", "timezone": "Asia/Kolkata"},
+            "current": {"temperature_c": 28.0, "humidity_percent": 40},
+            "forecast": [],
+            "provider": "Open-Meteo",
+            "source": "https://open-meteo.com/",
+        }
+
+    monkeypatch.setattr(app_module.settings, "local_token", "weather-test-token")
+    monkeypatch.setattr(app_module, "get_weather", fake_weather)
+    with TestClient(app) as client:
+        denied = client.get("/api/v1/live/weather", params={"city": "Rohtak"})
+        assert denied.status_code == 401
+        response = client.get(
+            "/api/v1/live/weather",
+            params={"city": "Rohtak"},
+            headers={"X-Jarvis-Session": "weather-test-token"},
+        )
+        assert response.status_code == 200
+        assert response.json()["provider"] == "Open-Meteo"
+        assert response.json()["current"]["temperature_c"] == 28.0
+
+
+def test_live_weather_rejects_invalid_city(monkeypatch):
+    from jarvis import app as app_module
+    monkeypatch.setattr(app_module.settings, "local_token", "weather-test-token")
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/live/weather",
+            params={"city": " "},
+            headers={"X-Jarvis-Session": "weather-test-token"},
+        )
+        assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_agent_reminder_tool_preserves_recurrence(monkeypatch):
+    from jarvis import app as app_module
+
+    captured = {}
+
+    async def fake_create_reminder(title, notes, due_at, timezone, recurrence):
+        captured.update({
+            "title": title,
+            "notes": notes,
+            "due_at": due_at,
+            "timezone": timezone,
+            "recurrence": recurrence,
+        })
+        return {"id": "reminder-agent-test", **captured}
+
+    monkeypatch.setattr(app_module.database, "create_reminder", fake_create_reminder)
+    result = await app_module._create_reminder_tool({
+        "title": "Weekly review",
+        "notes": "Review project progress.",
+        "due_at": "2027-01-04T09:00:00+05:30",
+        "timezone": "Asia/Kolkata",
+        "recurrence": "weekly",
+    })
+
+    assert result["id"] == "reminder-agent-test"
+    assert captured["recurrence"] == "weekly"
+    assert captured["due_at"] == "2027-01-04T03:30:00+00:00"
+
+
+
+@pytest.mark.asyncio
+async def test_agent_reminder_tool_rejects_unsupported_recurrence():
+    from jarvis import app as app_module
+
+    with pytest.raises(ValueError, match="Unsupported reminder recurrence"):
+        await app_module._create_reminder_tool({
+            "title": "Invalid recurrence",
+            "due_at": "2027-01-04T09:00:00+05:30",
+            "timezone": "Asia/Kolkata",
+            "recurrence": "every-other-tuesday",
+        })
+
+
+def test_reminders_reject_unknown_iana_time_zones_on_create_and_update(monkeypatch):
+    from jarvis import app as app_module
+
+    monkeypatch.setattr(app_module.settings, "local_token", "reminder-timezone-token")
+    headers = {"X-Jarvis-Session": "reminder-timezone-token"}
+    with TestClient(app) as client:
+        invalid_create = client.post(
+            "/api/v1/reminders",
+            headers=headers,
+            json={
+                "title": "Invalid timezone",
+                "due_at": "2027-01-02T10:30:00+05:30",
+                "timezone": "Mars/Olympus_Mons",
+                "recurrence": "daily",
+            },
+        )
+        assert invalid_create.status_code == 422
+
+        created = client.post(
+            "/api/v1/reminders",
+            headers=headers,
+            json={
+                "title": "Valid timezone",
+                "due_at": "2027-01-02T10:30:00+05:30",
+                "timezone": "Asia/Kolkata",
+            },
+        )
+        assert created.status_code == 201, created.text
+        invalid_update = client.patch(
+            f"/api/v1/reminders/{created.json()['id']}",
+            headers=headers,
+            json={"timezone": "Mars/Olympus_Mons"},
+        )
+        assert invalid_update.status_code == 422

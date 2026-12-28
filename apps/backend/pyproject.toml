@@ -18,12 +18,15 @@ dependencies = [
   "structlog>=25,<26",
   "python-multipart>=0.0.20,<1",
   "beautifulsoup4>=4.12,<5",
-  "psutil>=6,<8"
+  "psutil>=6,<8",
+  "tzdata>=2025.2,<2027"
 ]
 
 [project.optional-dependencies]
 ai = ["openai>=1.60,<3", "openai-agents>=0.0.7"]
 voice = ["openwakeword>=0.6", "faster-whisper>=1.1"]
+pdf = ["pypdf>=5.1,<7"]
+build = ["pyinstaller>=6.17,<7"]
 dev = ["pytest>=8.3", "pytest-asyncio>=0.25", "httpx>=0.28", "ruff>=0.9", "mypy>=1.14", "trustme>=1.2,<2"]
 
 [tool.hatch.build.targets.wheel]
