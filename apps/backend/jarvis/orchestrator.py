@@ -42,7 +42,7 @@ class AgentOrchestrator:
                     "role": "system",
                     "content": (
                         "You are the JARVIS planning coordinator. Return ONLY valid JSON with "
-                        "one object: {\\"steps\\":[{\\"agent_id\\":string,\\"instruction\\":string}]}. "
+                        'one object: {"steps":[{"agent_id":string,"instruction":string}]}. '
                         "Choose 1 to 5 useful specialist steps from the supplied agent catalogue. "
                         "Do not request external actions, tool execution, credential access, or "
                         "side effects. Make each instruction independently actionable."
