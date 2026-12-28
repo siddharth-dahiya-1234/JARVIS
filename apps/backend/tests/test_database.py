@@ -110,3 +110,17 @@ async def test_versioned_migrations_are_idempotent_and_preserve_existing_data(tm
     finally:
         await second.close()
 
+@pytest.mark.asyncio
+async def test_task_admission_limit_is_enforced_inside_database(tmp_path):
+    from jarvis.database import TaskQueueFullError
+
+    database = Database(tmp_path / "queue.sqlite3")
+    await database.connect()
+    try:
+        await database.create_task("first", 5, max_active=1)
+        with pytest.raises(TaskQueueFullError):
+            await database.create_task("second", 5, max_active=1)
+        assert await database.count_active_tasks() == 1
+    finally:
+        await database.close()
+
