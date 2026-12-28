@@ -39,3 +39,17 @@ The dashboard should show:
 - Safe export of diagnostic bundle after preview.
 
 Telemetry export is off by default unless the user opts in. Local diagnostics remain available without external telemetry.
+
+## Implemented baseline (2026-12-28)
+
+- Backend request logs are JSON and include request/correlation/trace identifiers, HTTP method, route template, status and duration.
+- Request bodies, query strings, authorization headers, credentials and file paths are not logged. Structured fields with sensitive names are redacted; common inline bearer and key/token/password assignments are masked.
+- Exception logging records the exception class rather than raw exception text or traceback.
+- Accepts validated `X-Request-ID` and `X-Correlation-ID` values; invalid or missing values are replaced with generated opaque IDs. Responses return `X-Request-ID`, `X-Correlation-ID` and `X-Trace-ID`.
+- Bounded HTTP request spans retain at most 500 spans in process memory. No payloads, full URLs or user text are stored.
+- `GET /api/v1/metrics` returns bounded process-local HTTP counts and aggregate latency by route template.
+- `GET /api/v1/diagnostics` is session-protected and includes service readiness, runtime budgets, resource aggregates, rate-window counts, HTTP metrics and the bounded trace snapshot. It excludes credentials, request bodies and filesystem paths.
+
+## Explicit remaining gaps
+
+The current trace implementation is process-local HTTP request tracing, not distributed tracing. Worker/task spans, orchestrator/agent/provider child spans, cross-process propagation and an OTLP exporter remain outstanding. Metrics are process-local and do not yet include full provider cost/usage, worker queue histograms or long-term retention. Diagnostics are generated on demand and are not uploaded automatically; users should review an export before sharing it because operational metrics can reveal approximate resource capacity and service configuration.
