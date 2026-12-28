@@ -43,3 +43,6 @@ ignore = ["E501", "I001"]
 
 [dependency-groups]
 audit = ["pip-audit==2.9.0", "pip-licenses==5.0.0"]
+
+[tool.uv]
+environments = ["sys_platform == 'win32'"]
