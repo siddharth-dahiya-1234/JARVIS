@@ -415,14 +415,14 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 #### Delivered in this continuation
 - [x] Restore the optional `pypdf` parser extra and regenerate the committed Windows `uv.lock`; the bundled backend build installs the PDF extra.
 - [x] Keep PDF extraction bounded and read-only: 5 MB input, 250 pages, 2,000,000 output characters; reject malformed and encrypted files. OCR/scanned-PDF, layout/table preservation, XLSX and PPTX remain open.
-- [x] Add SQLite migration 6 for reminder delivery state and an atomic, session-protected due-reminder claim endpoint. Claims are idempotent and reminders cannot be delivered twice.
-- [x] Add an opt-in desktop notification switch. While JARVIS is running and Windows/WebView notifications are permitted, the Reminders Workbench polls due reminders and displays desktop alerts.
+- [x] Add SQLite migration 6 for idempotent reminder delivery and migration 7 for constrained daily, weekday, weekly and monthly recurrence.
+- [x] Add an authenticated snooze endpoint; snoozing resets the delivery claim so the reminder can be delivered again at its new due time.
+- [x] Add an opt-in desktop notification switch. While JARVIS is running and Windows/WebView notifications are permitted, the Reminders Workbench polls due reminders and displays desktop notifications.
+- [x] Add recurrence selection and a Snooze 15m control to the desktop Reminders Workbench.
 - [x] Bundle the backend with PyInstaller and configure Tauri to launch the packaged executable from its resource directory. Store runtime data under the Tauri per-user app-data directory.
-- [x] Add a Windows NSIS release workflow that builds the backend, frontend and installer, then uploads the installer artifact.
-- [x] Fix Tauri CLI project-root discovery and frontend build-hook paths.
-- [x] Keep routine CI fast while verifying the actual bundled backend in the release workflow.
-- [x] Fix the reminder timezone test fixture and bundle `tzdata` for Windows.
-- [x] Add a dedicated push-triggered qualification path for this stacked feature branch.
+- [x] Add a Windows NSIS release workflow and an executable-backend health smoke test before installer compilation.
+- [x] Exact Part 3 CI on commit `60f432f`: backend, frontend/accessibility, native compile and security/supply-chain all passed; packaged backend smoke test and NSIS build/upload passed.
+- [x] Make the 21-system capability matrix display live backend service states instead of hardcoded "planned" labels.
 
 #### Still not implemented / requires user configuration
 - [ ] Windows desktop UI Automation: allowlisted UIA actions, single-use approvals, cancellation and post-action verification. Arbitrary shell/PowerShell or unrestricted keystrokes/clicks remain intentionally unavailable.
