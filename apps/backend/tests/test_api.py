@@ -389,7 +389,7 @@ def test_tauri_preflight_allows_provider_credential_put():
 
 
 def test_chat_includes_saved_memories_only_after_explicit_opt_in(monkeypatch):
-    from jarvis.app import database, settings
+    from jarvis.app import settings
 
     monkeypatch.setattr(settings, "local_token", None)
     monkeypatch.setattr(settings, "env", "development")
