@@ -155,6 +155,19 @@ MIGRATIONS = (
         );
         CREATE INDEX idx_memory_vectors_encoder ON memory_vectors(encoder);
     """),
+    (5, "local_reminders", """
+        CREATE TABLE reminders (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            due_at TEXT NOT NULL,
+            timezone TEXT NOT NULL,
+            completed_at TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX idx_reminders_due ON reminders(completed_at, due_at);
+    """),
     (4, "persistent_research_sessions_and_sources", """
         CREATE TABLE research_sessions (
             id TEXT PRIMARY KEY,
@@ -457,6 +470,58 @@ class Database:
             (key,),
         )
         await self.connection.commit()
+
+
+    async def create_reminder(self, title: str, notes: str, due_at: str, timezone: str) -> dict:
+        reminder_id = str(uuid4())
+        await self.connection.execute(
+            "INSERT INTO reminders(id, title, notes, due_at, timezone) VALUES (?, ?, ?, ?, ?)",
+            (reminder_id, title, notes, due_at, timezone),
+        )
+        await self.connection.commit()
+        return await self.get_reminder(reminder_id)
+
+    async def get_reminder(self, reminder_id: str) -> dict | None:
+        async with self.connection.execute(
+            "SELECT * FROM reminders WHERE id = ?", (reminder_id,)
+        ) as cursor:
+            row = await cursor.fetchone()
+        return dict(row) if row else None
+
+    async def list_reminders(self, include_completed: bool = False, limit: int = 100) -> list[dict]:
+        query = "SELECT * FROM reminders"
+        if not include_completed:
+            query += " WHERE completed_at IS NULL"
+        query += " ORDER BY due_at ASC LIMIT ?"
+        async with self.connection.execute(query, (limit,)) as cursor:
+            rows = await cursor.fetchall()
+        return [dict(row) for row in rows]
+
+    async def update_reminder(self, reminder_id: str, values: dict) -> dict | None:
+        allowed = {"title", "notes", "due_at", "timezone"}
+        updates = {key: value for key, value in values.items() if key in allowed}
+        if values.get("completed") is not None:
+            updates["completed_at"] = "CURRENT_TIMESTAMP" if values["completed"] else None
+        if not updates:
+            return await self.get_reminder(reminder_id)
+        assignments = []
+        params = []
+        for key, value in updates.items():
+            assignments.append(f"{key} = ?" if value != "CURRENT_TIMESTAMP" else f"{key} = CURRENT_TIMESTAMP")
+            if value != "CURRENT_TIMESTAMP":
+                params.append(value)
+        assignments.append("updated_at = CURRENT_TIMESTAMP")
+        params.append(reminder_id)
+        await self.connection.execute(
+            f"UPDATE reminders SET {', '.join(assignments)} WHERE id = ?", params
+        )
+        await self.connection.commit()
+        return await self.get_reminder(reminder_id)
+
+    async def delete_reminder(self, reminder_id: str) -> bool:
+        cursor = await self.connection.execute("DELETE FROM reminders WHERE id = ?", (reminder_id,))
+        await self.connection.commit()
+        return cursor.rowcount == 1
 
     async def create_task(
         self, goal: str, priority: int, max_active: int | None = None
