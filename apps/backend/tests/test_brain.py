@@ -103,3 +103,25 @@ async def test_brain_rejects_unverified_action_completion_claims():
         await CentralAIBrain(Router()).respond(
             [{"role": "user", "content": "Did you send it?"}], "openai"
         )
+
+
+def test_configured_token_pricing_estimates_cost_without_hardcoded_vendor_prices():
+    class Router:
+        async def complete_resilient(self, provider, messages, model=None):
+            return {
+                "provider": provider,
+                "model": "local-test-model",
+                "text": "A grounded answer.",
+                "usage": {"prompt_tokens": 1000, "completion_tokens": 500},
+            }
+
+    brain = CentralAIBrain(
+        Router(),
+        pricing={"local-test-model": {
+            "input_per_million_usd": 2.0,
+            "output_per_million_usd": 4.0,
+        }},
+    )
+    assert brain.estimate_cost("openai", "local-test-model", {
+        "prompt_tokens": 1000, "completion_tokens": 500
+    }) == 0.004
