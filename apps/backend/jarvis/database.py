@@ -124,10 +124,13 @@ class Database:
             await self.connection.backup(target)
             target.close()
             target = None
-            with sqlite3.connect(temporary) as verification:
+            verification = sqlite3.connect(temporary)
+            try:
                 check = verification.execute("PRAGMA integrity_check").fetchone()
                 if not check or check[0] != "ok":
                     raise sqlite3.DatabaseError("Backup integrity check failed.")
+            finally:
+                verification.close()
             os.replace(temporary, destination)
         except Exception:
             if target is not None:
