@@ -1,5 +1,6 @@
 import asyncio
 import secrets
+from time import perf_counter
 
 import httpx
 from contextlib import asynccontextmanager
@@ -347,6 +348,37 @@ async def remove_provider_credential(provider_id: str, request: Request):
         raise HTTPException(status_code=404, detail="Unknown provider.")
     vault.delete_secret(provider_id)
     return {"provider_id": provider_id, "configured": False}
+
+
+@app.post("/api/v1/providers/{provider_id}/test")
+async def test_provider_connection(provider_id: str, request: Request):
+    _require_local_session(request)
+    if provider_id not in {"openai", "anthropic", "google", "ollama"}:
+        raise HTTPException(status_code=404, detail="Unknown provider.")
+    started = perf_counter()
+    try:
+        result = await model_router.complete(
+            provider_id,
+            [{"role": "user", "content": "Reply with exactly: JARVIS connection verified."}],
+            None,
+        )
+    except ModelUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="The provider connection test failed. Check provider configuration and local logs.",
+        ) from exc
+    response_text = str(result.get("text", "")).strip()
+    if not response_text:
+        raise HTTPException(status_code=502, detail="The provider returned an empty response.")
+    return {
+        "success": True,
+        "provider_id": provider_id,
+        "model": result.get("model"),
+        "latency_ms": round((perf_counter() - started) * 1000),
+        "response_preview": response_text[:160],
+    }
 
 
 @app.post("/api/v1/tasks", status_code=status.HTTP_202_ACCEPTED)
