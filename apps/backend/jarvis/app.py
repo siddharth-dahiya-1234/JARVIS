@@ -160,11 +160,17 @@ async def chat(payload: ChatRequest):
     elif not await database.conversation_exists(conversation_id):
         raise HTTPException(status_code=404, detail="Conversation not found.")
 
+    if any(message.role != "user" for message in payload.messages):
+        raise HTTPException(status_code=422, detail="Only user messages may be submitted to this endpoint.")
+
     for message in payload.messages:
         await database.add_message(conversation_id, message.role, message.content)
 
     history = await database.get_messages(conversation_id)
-    model_messages = [{"role": item["role"], "content": item["content"]} for item in history]
+    model_messages = [
+        {"role": "system", "content": "You are JARVIS, a helpful desktop AI assistant. Be accurate, concise, and never claim to have performed an action unless a registered service verified it."},
+        *[{"role": item["role"], "content": item["content"]} for item in history],
+    ]
     try:
         result = await model_router.complete(
             payload.provider,
