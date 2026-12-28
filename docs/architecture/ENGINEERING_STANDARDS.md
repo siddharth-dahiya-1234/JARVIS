@@ -12,7 +12,7 @@
 ## Python
 
 - Supported baseline: Windows 11 25H2+ x64; CI uses `windows-2025`.
-- Exact toolchain pins: Python 3.12.16 (`.python-version`), Node 26.15.1 (`.nvmrc`), Rust 1.101.0 (`rust-toolchain.toml`), and .NET SDK 10.0.405 (`global.json`). WebView2 uses the self-updating Evergreen Runtime by design; see `docs/architecture/PLATFORM_SUPPORT.md`.
+- Exact toolchain pins: Python 3.14.11 (`.python-version`), Node 26.15.1 (`.nvmrc`), Rust 1.101.0 (`rust-toolchain.toml`), and .NET SDK 10.0.405 (`global.json`). WebView2 uses the self-updating Evergreen Runtime by design; see `docs/architecture/PLATFORM_SUPPORT.md`.
 - The intended target PC must be inventoried with `eng/collect-hardware-inventory.ps1` before hardware tiers are declared supported.
 - Type hints for public functions and boundaries.
 - Pydantic models for external/tool/API payloads.
