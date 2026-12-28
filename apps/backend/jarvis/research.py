@@ -1,3 +1,5 @@
+import asyncio
+
 from bs4 import BeautifulSoup
 
 from .browser import fetch_public_page
@@ -30,7 +32,7 @@ def extract_readable_content(html: str, *, max_characters: int = 30000) -> dict:
 async def research_page(url: str) -> dict:
     """Fetch one safe page and expose readable text with its canonical source URL."""
     page = await fetch_public_page(url)
-    extracted = extract_readable_content(page["html"])
+    extracted = await asyncio.to_thread(extract_readable_content, page["html"])
     return {
         "source_url": page["source_url"],
         "status_code": page["status_code"],
