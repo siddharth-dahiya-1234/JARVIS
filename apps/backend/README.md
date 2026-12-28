@@ -34,4 +34,4 @@ pytest
 ruff check .
 ```
 
-This is the first backend vertical slice. Task creation is durable, but task execution/orchestration is not yet implemented. Provider credentials can be stored and status checked; model invocation is a later adapter milestone.
+This backend now supports provider-backed chat, explicit background task execution, and bounded multi-agent reasoning workflows. The orchestrator creates a 1–5 step specialist plan, validates agent IDs, runs each specialist sequentially, persists step status and results, and synthesizes the final answer. This is model-only orchestration for now: external tool execution, browser control, desktop automation, and durable recovery after a process crash are separate upcoming milestones.
