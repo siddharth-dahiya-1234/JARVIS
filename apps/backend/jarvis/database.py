@@ -132,6 +132,15 @@ class Database:
             result.append(item)
         return result
 
+    async def update_task(self, task_id: str, status: str, result: dict | None = None) -> bool:
+        result_json = json.dumps(result) if result is not None else None
+        cursor = await self.connection.execute(
+            "UPDATE tasks SET status = ?, result_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (status, result_json, task_id),
+        )
+        await self.connection.commit()
+        return cursor.rowcount > 0
+
     async def create_memory(self, category: str, content: str, source: str, confidence: float) -> dict:
         memory_id = str(uuid4())
         await self.connection.execute(
