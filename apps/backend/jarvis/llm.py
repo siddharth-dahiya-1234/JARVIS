@@ -2,6 +2,7 @@ import asyncio
 
 import httpx
 
+from .rate_limit import RateLimitExceeded, SlidingWindowRateLimiter
 from .security import CredentialVault
 
 
@@ -12,12 +13,12 @@ class ModelUnavailable(RuntimeError):
 class ModelRouter:
     """Provider-neutral text generation adapter for cloud and local models."""
 
-    def __init__(self, vault: CredentialVault, max_concurrency: int = 4):
+    def __init__(\n        self,\n        vault: CredentialVault,\n        max_concurrency: int = 4,\n        requests_per_minute: int = 60,\n    ):
         if max_concurrency < 1:
             raise ValueError("Provider concurrency must be positive.")
         self.vault = vault
         self._provider_slots = asyncio.Semaphore(max_concurrency)
-        self._local_model_slots = asyncio.Semaphore(1)
+        self._local_model_slots = asyncio.Semaphore(1)\n        self._request_limiter = SlidingWindowRateLimiter(requests_per_minute)
 
     async def complete(
         self,
