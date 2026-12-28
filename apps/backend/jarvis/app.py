@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.responses import JSONResponse
 
 from .agents import AgentRegistry
 from .approvals import ApprovalError, ApprovalService
@@ -69,11 +70,28 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["tauri://localhost", "http://tauri.localhost", "http://localhost:1420"],
+    allow_origins=["tauri://localhost", "http://tauri.localhost", "http://localhost:1420", "http://127.0.0.1:1420"],
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type", "Authorization", "X-Jarvis-Session"],
 )
+
+
+@app.middleware("http")
+async def reject_untrusted_browser_origins(request: Request, call_next):
+    origin = request.headers.get("origin")
+    allowed_origins = {
+        "tauri://localhost",
+        "http://tauri.localhost",
+        "http://localhost:1420",
+        "http://127.0.0.1:1420",
+    }
+    if origin and origin not in allowed_origins:
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Requests from this browser origin are not permitted."},
+        )
+    return await call_next(request)
 
 
 @app.middleware("http")
