@@ -433,6 +433,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brain/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Classify Brain Route */
+        post: operations["classify_brain_route_api_v1_brain_route_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chat": {
         parameters: {
             query?: never;
@@ -750,6 +767,11 @@ export interface components {
              */
             audio: string;
         };
+        /** BrainRouteRequest */
+        BrainRouteRequest: {
+            /** Text */
+            text: string;
+        };
         /** BrowserURLRequest */
         BrowserURLRequest: {
             /** Url */
@@ -815,8 +837,17 @@ export interface components {
              * @default 0
              */
             latency_ms: number;
+            /** Input Tokens */
+            input_tokens?: number | null;
+            /** Output Tokens */
+            output_tokens?: number | null;
             /** Estimated Cost Usd */
             estimated_cost_usd?: number | null;
+            /**
+             * Cost Estimate Status
+             * @default pricing_not_configured
+             */
+            cost_estimate_status: string;
             /**
              * Fallback Used
              * @default false
@@ -1805,6 +1836,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    classify_brain_route_api_v1_brain_route_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrainRouteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
