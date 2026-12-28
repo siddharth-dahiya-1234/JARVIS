@@ -24,11 +24,14 @@ async def test_database_backup_is_atomic_and_integrity_checked(tmp_path):
         assert result["size_bytes"] == destination.stat().st_size
         assert not destination.with_name(destination.name + ".partial").exists()
 
-        with sqlite3.connect(destination) as backup:
+        backup = sqlite3.connect(destination)
+        try:
             assert backup.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
             row = backup.execute(
                 "SELECT content FROM memories WHERE category = 'test'"
             ).fetchone()
             assert row[0] == "Backup should preserve this record"
+        finally:
+            backup.close()
     finally:
         await database.close()
