@@ -12,7 +12,7 @@ JARVIS needs read-only public-web retrieval before it can safely support interac
 
 Build the first research transport on HTTPX with a per-request transport that replaces the connection target with a previously validated public IP address. Preserve the original hostname in the HTTP Host header and TLS SNI so certificate hostname verification remains enabled. Disable environment proxies, avoid cookies and browser profiles, and do not execute JavaScript.
 
-Every redirect must be normalized, resolved and checked again. Bound DNS lookup, request time, redirect count, response bytes and extracted text. Accept HTML/XHTML only. Return the final source URL, title, description and readable text. Treat page text as untrusted data at every model boundary.
+Every redirect must be normalized, resolved and checked again. Bound DNS lookup, request time, redirect count, response bytes and extracted text. Request identity transfer encoding, reject any compressed HTTP response, and stream raw bytes under the response-size cap so a small compressed payload cannot expand into an unbounded allocation. Accept HTML/XHTML only. Return the final source URL, title, description and readable text. Treat page text as untrusted data at every model boundary.
 
 The research tool is read-only and classified as PUBLIC_READ. Interactive browser automation, authenticated sessions, downloads and browser-profile access are explicitly out of scope for this transport.
 
@@ -38,7 +38,7 @@ The research tool is read-only and classified as PUBLIC_READ. Interactive browse
 - Verify certificate hostname mismatch is rejected and valid hostname certificates are accepted.
 - Verify mixed public/private DNS answers are rejected.
 - Verify every redirect is revalidated, including HTTPS-to-HTTP and public-to-private redirects.
-- Verify redirect loops, oversized compressed/decompressed bodies, invalid content lengths and timeouts are rejected.
+- Verify redirect loops, compressed responses, oversized raw bodies, invalid content lengths and timeouts are rejected before content parsing.
 - Verify HTML extraction removes active/non-content elements and preserves source URLs.
 - Verify task orchestration returns citations and treats page text as untrusted.
 - Require Backend CI and review before accepting this ADR or merging the implementation.
