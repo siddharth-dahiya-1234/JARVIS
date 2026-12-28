@@ -85,7 +85,7 @@ tool_registry.register(
 )
 agent_registry = AgentRegistry()
 orchestrator = AgentOrchestrator(database, model_router, agent_registry)
-central_brain = CentralAIBrain(model_router)
+central_brain = CentralAIBrain(model_router, pricing=json.loads(settings.model_pricing_json))
 approval_service = ApprovalService(database)
 voice_service = VoiceService(settings.voice_model, settings.voice_model_dir)
 task_semaphore = asyncio.Semaphore(settings.task_concurrency)
@@ -1211,6 +1211,8 @@ async def stream_chat(payload: ChatRequest, request: Request):
                 raise ValueError("Provider stream returned an empty or out-of-contract response.")
             elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
             output_tokens = central_brain.context_assembler.estimate_tokens(answer)
+            stream_usage = {"prompt_tokens": token_estimate, "completion_tokens": output_tokens}
+            estimated_cost = central_brain.estimate_cost(selected_provider, selected_model, stream_usage)
             response_data = {
                 "conversation_id": conversation_id,
                 "provider": selected_provider,
@@ -1223,8 +1225,8 @@ async def stream_chat(payload: ChatRequest, request: Request):
                 "input_tokens": token_estimate,
                 "output_tokens": output_tokens,
                 "latency_ms": elapsed_ms,
-                "estimated_cost_usd": None,
-                "cost_estimate_status": "pricing_not_configured",
+                "estimated_cost_usd": estimated_cost,
+                "cost_estimate_status": "estimated_from_configured_rates" if estimated_cost is not None else "pricing_not_configured",
                 "fallback_used": fallback_used,
                 "verified": False,
             }
