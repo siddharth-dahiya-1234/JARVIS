@@ -687,3 +687,14 @@ def test_safe_diagnostics_and_metrics_require_session_and_exclude_secrets(monkey
         assert metrics.status_code == 200
         assert "requests" in metrics.json()
 
+def test_versioned_api_manifest_exposes_tool_contract_versions():
+    with TestClient(app) as client:
+        response = client.get("/api/v1/contracts")
+        assert response.status_code == 200
+        manifest = response.json()
+        assert manifest["api_contract_version"] == "1.0.0"
+        assert manifest["event_protocol_version"] == "1.0.0"
+        assert manifest["database_schema_version"] == 1
+        assert manifest["tools"]
+        assert all(tool["contract_version"] == "1.0.0" for tool in manifest["tools"])
+
