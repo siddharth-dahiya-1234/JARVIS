@@ -553,3 +553,40 @@ def test_task_cancellation_endpoint_is_authenticated_and_terminal(monkeypatch):
             headers=headers,
         )
         assert repeated.status_code == 409
+
+
+def test_running_task_can_be_cancelled_without_late_success(monkeypatch):
+    import asyncio
+    from jarvis.app import settings
+
+    token = "running-task-cancel-session-token-123456"
+    monkeypatch.setattr(settings, "local_token", token)
+
+    async def slow_complete(provider, messages, model=None):
+        await asyncio.sleep(30)
+        return {"provider": provider, "model": "test", "text": "Late success", "usage": {}}
+
+    monkeypatch.setattr("jarvis.app.model_router.complete", slow_complete)
+    headers = {"X-Jarvis-Session": token}
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/v1/tasks",
+            headers=headers,
+            json={"goal": "Cancel a running model request", "priority": 5},
+        )
+        task_id = created.json()["id"]
+        started = client.post(
+            f"/api/v1/tasks/{task_id}/execute",
+            headers=headers,
+            json={"provider": "openai"},
+        )
+        assert started.status_code == 202
+
+        cancelled = client.post(
+            f"/api/v1/tasks/{task_id}/cancel",
+            headers=headers,
+        )
+        assert cancelled.status_code == 200
+        stored = client.get(f"/api/v1/tasks/{task_id}", headers=headers).json()
+        assert stored["status"] == "CANCELLED"
+        assert stored["result"]["code"] == "CANCELLED"
