@@ -1,6 +1,7 @@
 import asyncio
 import json
 import secrets
+import sqlite3
 from time import perf_counter
 
 import httpx
@@ -216,6 +217,31 @@ async def provider_status():
 @app.get("/api/v1/voice/status")
 async def voice_status():
     return voice_service.status()
+
+
+@app.post("/api/v1/maintenance/backup")
+async def create_database_backup(request: Request):
+    _require_local_session(request)
+    timestamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    destination = (
+        settings.data_dir
+        / "Backups"
+        / f"jarvis-{timestamp}-{uuid4().hex[:8]}.sqlite3"
+    )
+    try:
+        backup = await database.backup_to(destination)
+    except (OSError, sqlite3.Error) as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="The database backup could not be completed or verified.",
+        ) from exc
+    return {
+        "created": True,
+        "filename": destination.name,
+        "size_bytes": backup["size_bytes"],
+        "integrity": backup["integrity"],
+        "stored_in": "data/Backups",
+    }
 
 
 @app.post("/api/v1/voice/transcribe")
