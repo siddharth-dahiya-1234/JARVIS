@@ -1,3 +1,5 @@
+import hashlib
+from collections import Counter, defaultdict
 from pathlib import Path, PureWindowsPath
 
 
@@ -135,3 +137,99 @@ class WorkspaceFileService:
                     if len(matches) >= limit:
                         break
         return matches
+
+    def analyze_storage(
+        self,
+        max_files: int = 5000,
+        max_hash_bytes: int = 100_000_000,
+        largest_limit: int = 20,
+    ) -> dict:
+        """Return a bounded workspace inventory and exact-duplicate report.
+
+        Only same-size candidates are hashed. Hashing is capped by a total byte
+        budget, reads are chunked, and files that change during hashing are
+        excluded. This method never modifies workspace contents.
+        """
+        if max_files < 1 or max_hash_bytes < 1 or largest_limit < 1:
+            raise ValueError("Storage analysis limits must be positive integers.")
+
+        inventory = self.list_files(limit=max_files)
+        extensions = Counter(item["suffix"] or "[no extension]" for item in inventory)
+        total_bytes = sum(item["size"] for item in inventory)
+        largest = sorted(inventory, key=lambda item: item["size"], reverse=True)[:largest_limit]
+
+        candidates: dict[int, list[dict]] = defaultdict(list)
+        for item in inventory:
+            if item["size"] > 0:
+                candidates[item["size"]].append(item)
+
+        digest_groups: dict[str, list[dict]] = defaultdict(list)
+        hashed_bytes = 0
+        skipped_candidates = 0
+        for size, items in sorted(candidates.items()):
+            if len(items) < 2:
+                continue
+            for item in items:
+                if hashed_bytes + size > max_hash_bytes:
+                    skipped_candidates += 1
+                    continue
+                try:
+                    path = self._resolve(item["path"])
+                    before = path.stat()
+                    if not path.is_file() or before.st_size != size:
+                        skipped_candidates += 1
+                        continue
+                    digest = hashlib.sha256()
+                    bytes_read = 0
+                    with path.open("rb") as source:
+                        while chunk := source.read(1024 * 1024):
+                            bytes_read += len(chunk)
+                            if bytes_read > size:
+                                break
+                            digest.update(chunk)
+                    after = path.stat()
+                    if (
+                        bytes_read != size
+                        or before.st_size != after.st_size
+                        or before.st_mtime_ns != after.st_mtime_ns
+                    ):
+                        skipped_candidates += 1
+                        continue
+                    hashed_bytes += bytes_read
+                    digest_groups[digest.hexdigest()].append(item)
+                except (OSError, RuntimeError, FileScopeError):
+                    skipped_candidates += 1
+
+        duplicates = []
+        for digest, items in digest_groups.items():
+            if len(items) < 2:
+                continue
+            duplicates.append({
+                "sha256": digest,
+                "size": items[0]["size"],
+                "copies": len(items),
+                "reclaimable_bytes": items[0]["size"] * (len(items) - 1),
+                "files": [item["path"] for item in items],
+            })
+        duplicates.sort(key=lambda group: group["reclaimable_bytes"], reverse=True)
+
+        return {
+            "scanned_files": len(inventory),
+            "total_bytes": total_bytes,
+            "by_extension": [
+                {"extension": extension, "count": count}
+                for extension, count in extensions.most_common()
+            ],
+            "largest_files": largest,
+            "duplicate_groups": duplicates,
+            "duplicate_file_count": sum(group["copies"] for group in duplicates),
+            "reclaimable_bytes": sum(group["reclaimable_bytes"] for group in duplicates),
+            "hashed_bytes": hashed_bytes,
+            "skipped_duplicate_candidates": skipped_candidates,
+            "limits": {
+                "max_files": max_files,
+                "max_hash_bytes": max_hash_bytes,
+                "largest_limit": largest_limit,
+            },
+            "read_only": True,
+        }
