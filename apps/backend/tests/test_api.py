@@ -31,7 +31,11 @@ def test_task_persistence():
         assert fetched.json()["goal"] == "Test persisted task"
 
 
-def test_credential_write_is_locked_without_session_token():
+def test_credential_write_is_locked_without_session_token(monkeypatch):
+    from jarvis.app import settings
+
+    monkeypatch.setattr(settings, "env", "production")
+    monkeypatch.setattr(settings, "local_token", None)
     with TestClient(app) as client:
         response = client.put(
             "/api/v1/providers/openai/credential",
