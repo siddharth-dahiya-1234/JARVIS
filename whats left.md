@@ -13,7 +13,7 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 ## Current checkpoint
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Current branch head: 7d0b3ebfa02d45c64677909121f3c62d8a0d6387. Part 1 is verified: Backend, Frontend, Native Desktop and Security/Supply Chain passed on exact SHA `530c1dd`.
+- Current branch head: 52f51642f501d0a659063ed73066500c4845b7b1. Part 1 is verified: Backend, Frontend, Native Desktop and Security/Supply Chain passed on exact SHA `530c1dd`.
 - Backend CI on the earlier head `5220ecce504c4676e7db8f160f86a75a5bba777b` exposed 3 failures (174 passed): stop-word-only memory retrieval returned a zero-score vector candidate; approved ingestion returned HTTP 200 despite its declared 201 contract; and migration-version assertions expected 2 after migration 3. The schema-version assertions have since been corrected in commits `b506388` and `9622a02`.
 - Commit `13d42b0` is now verified: Backend, Native Desktop, Frontend, Security/Supply Chain and API TypeScript contract generation all passed on that exact SHA.
 - Feature-first implementation is now the active phase. Build vertical slices end-to-end before scheduling the full regression/security qualification pass.
@@ -399,18 +399,24 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - [x] Complete backend/frontend/native CI and Security/Supply Chain on Part 1 head `530c1dd`; all four workflows passed.
 - [x] Confirm Part 1 feature acceptance and define Part 2/3 scope; PR remains draft and unmerged.
 
-### Part 2 — Remaining feature integration (active chat)
-- [ ] Implement remaining specialist tools and agent handoffs using default-deny permissions and approval gates. Read-only tool calls are now planner-driven and allowlist-checked; coding file creation is create-only and requires a single-use explicit approval. Data Analyst CSV analysis, Documents read-only extraction, System diagnostics, Research web search and Personal task-list access have scoped tools. Coding now has an approval-gated create-only workspace writer; orchestration remains read-only and cannot bypass approval. This slice adds bounded planner-requested tool calls for assigned read-only tools; end-to-end agent tool invocation remains pending CI verification.
-- [ ] Verify and qualify the Data Analyst CSV analysis slice: bounded parsing, numeric/categorical summaries, protected API, scoped agent tool, desktop Data Workbench and API contract generation are implemented; CI is awaiting workflow approval on the PR.
-- [ ] Complete browser research reports, citations, PDF/document reading and persistent research sessions.
-- [ ] Integrate Windows desktop automation, file/document workflows, data analysis, productivity, communication and media capabilities. CSV Data Workbench and read-only TXT/Markdown/CSV/JSON/YAML/XML/DOCX extraction have been implemented; PDF extraction and native file picker/import remain open.
-- [ ] Connect remaining roadmap systems to real backend services and desktop workflows; remove decorative-only capability claims.
-- [ ] Update this tracker with evidence and exact commit SHA.
+### Part 2 — Core feature integration (this chat)
+- [x] Add planner-driven specialist tool calls, per-agent allowlists, read-only execution restrictions, bounded results and persisted tool outputs.
+- [x] Add scoped Research web search and Personal task-list tools.
+- [x] Complete bounded CSV analysis, protected endpoint, Data Analyst tool and desktop Data Workbench.
+- [x] Add persistent SQLite research sessions, safe source reading, source retention and reports validated against fetched source URLs.
+- [x] Add bounded TXT/Markdown/CSV/JSON/YAML/XML/DOCX extraction, Documents-agent tool and desktop Documents Workbench.
+- [x] Add authenticated read-only system diagnostics and desktop System Monitor.
+- [x] Add Coding-agent create-only workspace file creation, single-use approval, no-overwrite protection and SHA-256 postcondition; add Code Workbench.
+- [ ] Finish exact-head CI verification: Backend and Frontend passed on `52f5164`; Native Desktop and Security/Supply Chain were still running at last check.
+- [x] Update `whats left.md` and move advanced integrations into Part 3 explicitly.
 
-### Part 3 — Final build and release (third chat)
-- [ ] Finish remaining multimodal, voice, vision, proactive and smart-home integrations or explicitly document unsupported scope.
+### Part 3 — Advanced integrations, final qualification and release (third chat)
+- [ ] Add PDF extraction and richer document workflows.
+- [ ] Implement Windows desktop automation and remaining file-system workflows with explicit approval gates.
+- [ ] Integrate productivity scheduling/reminders, communication/email, media and smart-home capabilities where supported.
+- [ ] Complete remaining multimodal, voice, vision and proactive assistant integrations.
 - [ ] Run full end-to-end regression, migration/recovery, performance, accessibility and security qualification on Windows.
-- [ ] Fix all release-blocking defects and verify dependency/license/security scans.
+- [ ] Fix release blockers and verify dependency, license and supply-chain scans.
 - [ ] Build, install and smoke-test the Windows installer on a clean Windows environment.
 - [ ] Record release artifacts, checksums, setup instructions and final acceptance evidence.
 
@@ -444,3 +450,5 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - 2026-12-28 — Added approval-gated `workspace.create_text`: create-only, no overwrite, relative workspace path, allowlisted text/code extensions, 100 KB cap, exclusive file creation and SHA-256 postcondition verification. Coding Agent receives the tool; Code Workbench requests a single-use argument-bound approval, then executes only after explicit approval. Added service/API tests.
 
 - 2026-12-28 — Coding workbench added: Coding Agent can request creation of new source/text files only; existing files are never overwritten, content and extensions are bounded, and execution requires a single-use approval bound to exact arguments plus SHA-256 postcondition verification. Backend/Frontend/Native CI passed on parent `1b355b0`; Security/Supply Chain was still running at last check. New exact-head verification is pending.
+
+- 2026-12-28 — Part 2 feature implementation reached code head `52f51642f501d0a659063ed73066500c4845b7b1`. Backend CI, Desktop Frontend CI and API TypeScript contract generation passed on that head; Native Desktop and Security/Supply Chain were still running. Part 2 is feature-complete for its scoped core-integration set, with final two workflow results pending. Advanced PDF, Windows automation, communications/media and smart-home work is explicitly assigned to Part 3.
