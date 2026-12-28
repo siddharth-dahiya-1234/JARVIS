@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from threading import Lock
-from time import perf_counter
 from typing import Any
 
 import structlog
@@ -22,18 +21,22 @@ def configure_logging(level: str = "INFO") -> None:
 
 
 class RequestMetrics:
-    """Small process-local HTTP metrics registry; it stores route templates only."""
+    """Bounded process-local HTTP metrics; only route templates are retained."""
 
     def __init__(self) -> None:
         self._lock = Lock()
         self._counts: Counter[tuple[str, str, int]] = Counter()
-        self._durations: defaultdict[tuple[str, str], list[float]] = defaultdict(list)
+        self._latency: defaultdict[tuple[str, str], dict[str, float]] = defaultdict(
+            lambda: {"count": 0, "total_ms": 0.0, "max_ms": 0.0}
+        )
 
     def observe(self, method: str, route: str, status_code: int, duration_ms: float) -> None:
-        key = (method, route, status_code)
         with self._lock:
-            self._counts[key] += 1
-            self._durations[(method, route)].append(duration_ms)
+            self._counts[(method, route, status_code)] += 1
+            aggregate = self._latency[(method, route)]
+            aggregate["count"] += 1
+            aggregate["total_ms"] += duration_ms
+            aggregate["max_ms"] = max(aggregate["max_ms"], duration_ms)
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
@@ -43,10 +46,10 @@ class RequestMetrics:
             ]
             durations = {
                 f"{method} {route}": {
-                    "count": len(values),
-                    "total_ms": round(sum(values), 2),
-                    "max_ms": round(max(values), 2),
+                    "count": int(values["count"]),
+                    "total_ms": round(values["total_ms"], 2),
+                    "max_ms": round(values["max_ms"], 2),
                 }
-                for (method, route), values in sorted(self._durations.items())
+                for (method, route), values in sorted(self._latency.items())
             }
         return {"requests": counts, "latency": durations, "scope": "process_local"}
