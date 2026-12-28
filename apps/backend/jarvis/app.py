@@ -12,6 +12,8 @@ from .llm import ModelRouter, ModelUnavailable
 from .models import (
     ChatRequest,
     ChatResponse,
+    MemoryCreate,
+    MemorySearch,
     HealthResponse,
     ServiceHealth,
     ServiceState,
@@ -164,3 +166,23 @@ async def chat(payload: ChatRequest):
     except Exception as exc:
         # Provider response bodies may contain sensitive content; expose only a safe error.
         raise HTTPException(status_code=502, detail="Model provider request failed. Check provider status and local logs.") from exc
+
+
+@app.post("/api/v1/memory", status_code=status.HTTP_201_CREATED)
+async def create_memory(payload: MemoryCreate):
+    return await database.create_memory(
+        payload.category, payload.content, payload.source, payload.confidence
+    )
+
+
+@app.post("/api/v1/memory/search")
+async def search_memory(payload: MemorySearch):
+    return {"memories": await database.search_memories(payload.query, payload.limit)}
+
+
+@app.delete("/api/v1/memory/{memory_id}")
+async def delete_memory(memory_id: str):
+    deleted = await database.delete_memory(memory_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Memory not found.")
+    return {"deleted": True, "memory_id": memory_id}
