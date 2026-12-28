@@ -52,16 +52,21 @@ Exit: multi-step task through registered mock tools, recover after restart, memo
 
 ## Phase 4 — Voice
 
-Deliver:
-- Audio device manager.
-- Local wake-word worker.
-- VAD and push-to-talk.
-- STT/TTS adapters.
-- Realtime provider adapter.
-- Barge-in and conversation state.
-- Microphone privacy controls.
+Implemented foundation:
+- Authenticated push-to-talk audio upload endpoint with file type and size limits.
+- Lazy local faster-whisper transcription service, CPU/int8 execution and model cache.
+- Desktop microphone recording with echo cancellation, noise suppression and explicit stop control.
+- System-installed WebView speech synthesis for assistant responses.
+- Voice runtime status and failure states; no model download until the first transcription.
 
-Exit: wake, listen, respond, interrupt, mute, recover device; benchmark room-specific false activations.
+Remaining:
+- Device selection and recovery.
+- Voice activity detection and local wake-word worker.
+- Realtime provider adapter, barge-in/interruption and conversation state.
+- Persistent microphone privacy indicator and Windows hardware testing.
+- Latency, transcription quality and resource benchmarks on supported PCs.
+
+Exit: wake, listen, respond, interrupt, mute, recover device; benchmark room-specific false activations. Current push-to-talk foundation is in development, not voice-system acceptance.
 
 ## Phase 5 — Windows and browser automation
 
@@ -160,4 +165,4 @@ For each feature, create a task/issue with:
 
 Do not mark a phase complete merely because code compiles.
 
-Current implementation update (2026-12-28): the current vertical slice includes provider-backed multi-turn chat; SQLite conversations with resume, auto-titles and deletion; local full-text memories with create, search, edit and delete; bounded model-reasoning specialist orchestration with persisted steps; persistent tasks with restart recovery and atomic claims; authenticated read-only workspace file listing/search/preview; provider-key save/remove through the OS credential vault; single-use approvals and redacted audit events; and a React/Tauri desktop console. The native layer now contains Windows Credential Manager commands and a development backend process manager with log capture. The native bridge and backend process manager are awaiting Windows CI verification. Production packaging still requires bundling the Python backend executable and configuring Tauri release resources. Browser automation, voice, vision, native UI automation, external integrations and full acceptance evidence remain outstanding.
+Current implementation update (2026-12-28): the current vertical slice includes provider-backed multi-turn chat; SQLite conversations with resume, auto-titles and deletion; local full-text memories with create, search, edit and delete; bounded model-reasoning specialist orchestration with persisted steps; persistent tasks with restart recovery and atomic claims; authenticated read-only workspace file listing/search/preview; provider-key save/remove through the OS credential vault; single-use approvals and redacted audit events; private API session enforcement; and a React/Tauri desktop console. The voice foundation now includes a local faster-whisper transcription service, bounded authenticated audio uploads, push-to-talk recording UI and system-voice playback. The native layer contains Windows Credential Manager commands and a development backend process manager with log capture; Windows native compilation is still under verification after adding a generated fallback icon. Continuous wake-word, interruption/barge-in, browser automation, vision, native UI automation, external integrations, production packaging and full acceptance evidence remain outstanding. These are active foundation capabilities, not completed end-to-end versions of the 21 systems.
