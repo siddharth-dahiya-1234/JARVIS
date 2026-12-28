@@ -62,14 +62,14 @@ Start here:
 |---|---|
 | Product scope | Defined |
 | Architecture baseline | Documented |
-| Security model | Documented; implementation pending |
+| Security model | Default-deny tool policies and single-use, argument-bound approvals implemented; dedicated adapters still pending |
 | Service contracts | To be implemented in Phase 1–2 |
 | Application code | Desktop/backend vertical slice plus background task and multi-agent orchestration layers committed |
 | Windows frontend build | Production frontend build verified by CI; multi-agent task controls added |
-| Backend lint/tests | Backend lint and tests verified by CI; orchestration coverage added |
+| Backend lint/tests | CI verification in progress after approval-broker and orchestration fixes |
 | Model providers | OpenAI, Anthropic, Gemini and Ollama adapters implemented; credentials remain user-supplied |
 | Memory | Local SQLite storage, FTS search and deletion endpoints implemented |
-| Agents/tools | Specialist-agent reasoning orchestration, persisted task steps and guarded tool registry foundation implemented |
+| Agents/tools | Specialist-agent reasoning orchestration, persisted task steps, and single-use approval-gated tool execution foundation implemented |
 | Voice/desktop/browser agents | Planned; not yet implemented |
 
 ## Principles
