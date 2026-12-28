@@ -4,6 +4,7 @@ import pytest
 
 from jarvis import browser
 from jarvis.browser import (
+    BrowserFetchError,
     BrowserURLPolicyError,
     normalize_https_url,
     validate_public_https_url,
@@ -70,7 +71,7 @@ async def test_browser_validation_returns_public_dns_answers(monkeypatch):
     result = await validate_public_https_url("https://example.com/research")
     assert result["url"] == "https://example.com/research"
     assert result["resolved_addresses"] == ["93.184.216.34"]
-    assert result["fetch_enabled"] is False
+    assert result["fetch_enabled"] is True
 
 
 @pytest.mark.asyncio
@@ -83,3 +84,72 @@ async def test_browser_validation_blocks_dns_rebinding_style_private_resolution(
     monkeypatch.setattr(browser.socket, "getaddrinfo", private_answer)
     with pytest.raises(BrowserURLPolicyError, match="Private"):
         await validate_public_https_url("https://192.168.1.20.nip.io/")
+
+
+@pytest.mark.asyncio
+async def test_fetch_validates_every_redirect_target(monkeypatch):
+    calls = []
+
+    async def validation(url):
+        calls.append(url)
+        if url.endswith("redirect"):
+            return {
+                "url": url,
+                "hostname": "example.com",
+                "resolved_addresses": ["93.184.216.34"],
+            }
+        raise BrowserURLPolicyError("blocked redirect")
+
+    async def request(url, host, address, timeout):
+        return 302, {"location": "https://127.0.0.1/admin"}, b""
+
+    monkeypatch.setattr(browser, "validate_public_https_url", validation)
+    monkeypatch.setattr(browser, "_request_pinned", request)
+    with pytest.raises(BrowserURLPolicyError):
+        await browser.fetch_public_page("https://example.com/redirect")
+    assert calls == ["https://example.com/redirect", "https://127.0.0.1/admin"]
+
+
+@pytest.mark.asyncio
+async def test_fetch_enforces_redirect_limit(monkeypatch):
+    async def validation(url):
+        return {
+            "url": url,
+            "hostname": "example.com",
+            "resolved_addresses": ["93.184.216.34"],
+        }
+
+    async def request(url, host, address, timeout):
+        return 302, {"location": "/next"}, b""
+
+    monkeypatch.setattr(browser, "validate_public_https_url", validation)
+    monkeypatch.setattr(browser, "_request_pinned", request)
+    with pytest.raises(BrowserFetchError, match="redirect limit"):
+        await browser.fetch_public_page("https://example.com/start", max_redirects=1)
+
+
+@pytest.mark.asyncio
+async def test_fetch_enforces_response_size_and_content_type(monkeypatch):
+    async def validation(url):
+        return {
+            "url": url,
+            "hostname": "example.com",
+            "resolved_addresses": ["93.184.216.34"],
+        }
+
+    async def oversized(url, host, address, timeout):
+        return 200, {"content-type": "text/html"}, b"x" * 2048
+
+    monkeypatch.setattr(browser, "validate_public_https_url", validation)
+    monkeypatch.setattr(browser, "_request_pinned", oversized)
+    with pytest.raises(BrowserFetchError, match="response size"):
+        await browser.fetch_public_page(
+            "https://example.com", max_response_bytes=1024
+        )
+
+    async def unsupported(url, host, address, timeout):
+        return 200, {"content-type": "application/pdf"}, b"%PDF"
+
+    monkeypatch.setattr(browser, "_request_pinned", unsupported)
+    with pytest.raises(BrowserFetchError, match="HTML"):
+        await browser.fetch_public_page("https://example.com")
