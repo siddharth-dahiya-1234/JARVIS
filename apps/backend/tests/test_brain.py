@@ -21,7 +21,7 @@ def test_intent_router_selects_deterministic_routes_without_granting_execution()
 
 
 def test_context_assembler_enforces_budget_and_marks_untrusted_sources():
-    assembler = ContextAssembler(BrainLimits(context_tokens=80))
+    assembler = ContextAssembler(BrainLimits(context_tokens=160))
     messages = [
         {"role": "user", "content": "old " * 30},
         {"role": "assistant", "content": "old answer " * 20},
