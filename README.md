@@ -121,3 +121,18 @@ PDF input is read-only and bounded to 5 MB and 250 pages. Encrypted, malformed, 
 ## Local reminders
 
 JARVIS stores reminders in its local SQLite database. The authenticated `/api/v1/reminders` endpoints support creating, listing, updating/completing, and deleting reminders. Due times are stored in UTC with the selected IANA time-zone identifier retained for display. This release does not yet run a Windows notification scheduler or sync to Google/Outlook calendars.
+
+
+## Optional PDF extraction
+
+The Documents Workbench accepts PDF files. To enable actual PDF text extraction, install the optional parser dependency from the backend project:
+
+```powershell
+uv sync --project apps/backend --extra pdf
+```
+
+PDF input is read-only and bounded to 5 MB and 250 pages. Encrypted, malformed, or oversized files are rejected. Text is returned with page markers; scanned-image OCR and layout/table preservation are not yet implemented. The base CI lockfile intentionally does not include the optional parser, so PDF extraction tests run when the PDF extra is installed.
+
+## Local reminders
+
+JARVIS stores reminders in its local SQLite database. The authenticated `/api/v1/reminders` endpoints support creating, listing, updating/completing, and deleting reminders. Due times are stored in UTC with the selected IANA time-zone identifier retained for display. This release does not yet run a Windows notification scheduler or sync to Google/Outlook calendars.
