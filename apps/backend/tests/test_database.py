@@ -89,3 +89,24 @@ async def test_database_records_schema_version_and_rejects_newer_database(tmp_pa
         await incompatible.connect()
     assert incompatible._connection is None
 
+@pytest.mark.asyncio
+async def test_versioned_migrations_are_idempotent_and_preserve_existing_data(tmp_path):
+    path = tmp_path / "upgrade.sqlite3"
+    first = Database(path)
+    await first.connect()
+    await first.create_memory("upgrade", "preserve me", "test", 1.0)
+    await first.close()
+
+    second = Database(path)
+    await second.connect()
+    try:
+        row = await second.get_memory(
+            (await second.search_memories("preserve me", limit=1))[0]["id"]
+        )
+        assert row is not None
+        assert row["content"] == "preserve me"
+        version = await second.connection.execute_fetchall("PRAGMA user_version")
+        assert version[0][0] == 1
+    finally:
+        await second.close()
+
