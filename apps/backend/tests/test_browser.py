@@ -71,7 +71,7 @@ async def test_browser_validation_returns_public_dns_answers(monkeypatch):
     result = await validate_public_https_url("https://example.com/research")
     assert result["url"] == "https://example.com/research"
     assert result["resolved_addresses"] == ["93.184.216.34"]
-    assert result["fetch_enabled"] is True
+    assert result["fetch_enabled"] is False
 
 
 @pytest.mark.asyncio
