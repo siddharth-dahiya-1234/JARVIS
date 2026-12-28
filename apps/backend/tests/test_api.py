@@ -405,7 +405,7 @@ def test_chat_includes_saved_memories_only_after_explicit_opt_in(monkeypatch):
             "/api/v1/memory",
             json={
                 "category": "communication_preference",
-                "content": "Prefers concise technical explanations with examples",
+                "content": "Prefers concise technical explanation with examples",
             },
         )
         assert memory.status_code == 201
@@ -424,7 +424,7 @@ def test_chat_includes_saved_memories_only_after_explicit_opt_in(monkeypatch):
         )
         assert with_memory.status_code == 200
         assert "User-approved saved memory data" in observed[-1]
-        assert "concise technical explanations" in observed[-1]
+        assert "concise technical explanation" in observed[-1]
 
 
 @pytest.mark.asyncio
