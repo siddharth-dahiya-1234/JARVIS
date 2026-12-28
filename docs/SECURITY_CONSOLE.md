@@ -37,3 +37,10 @@ The console also provides an authenticated manual SQLite backup action. It uses 
 The unlocked console also provides read-only workspace file listing, filename search and text preview. The backend enforces the local session token and canonical workspace boundary for these routes. Browser requests carrying an Origin header are restricted to the configured Tauri and local development origins.
 
 Do not expose the backend port beyond loopback or share the local session token. The token is a local administrative credential, not an AI-provider API key. Saved memory entries are not automatically sent to model providers; the chat panel has an explicit per-request opt-in. When enabled, up to five relevant saved entries are included as untrusted context in the selected provider request.
+
+
+## Browser destination policy
+
+The authenticated `POST /api/v1/browser/validate` endpoint is a validation-only boundary for future public-web research. It accepts HTTPS on port 443 only, rejects URL credentials and local/reserved hostnames, and resolves DNS names before checking every returned address. A hostname is rejected if any DNS answer is non-public. This endpoint does not make network requests to the submitted destination or retrieve page content.
+
+Do not enable page fetching by simply adding an HTTP client after this check: the eventual transport must pin the validated DNS addresses through connection establishment, validate every redirect independently, disable environment proxy inheritance, enforce response-size and content-type limits, and prevent DNS rebinding. Until that transport exists, `fetch_enabled` remains false by design.
