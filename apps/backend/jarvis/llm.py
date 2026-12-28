@@ -24,10 +24,10 @@ class ModelCapabilities:
 
 
 MODEL_CAPABILITIES = {
-    "openai": ModelCapabilities("openai", "gpt-4.1", True, True, True, 1000000),
-    "anthropic": ModelCapabilities("anthropic", "claude-3-7-sonnet-latest", True, True, True, 200000),
-    "google": ModelCapabilities("google", "gemini-2.5-flash", True, True, True, 1000000),
-    "ollama": ModelCapabilities("ollama", "qwen2.5:7b", True, False, False, 32768, local=True),
+    "openai": ModelCapabilities("openai", "gpt-4.1", False, False, False, 1000000),
+    "anthropic": ModelCapabilities("anthropic", "claude-3-7-sonnet-latest", False, False, False, 200000),
+    "google": ModelCapabilities("google", "gemini-2.5-flash", False, False, False, 1000000),
+    "ollama": ModelCapabilities("ollama", "qwen2.5:7b", False, False, False, 32768, local=True),
 }
 
 
@@ -82,7 +82,15 @@ class ModelRouter:
             if candidate not in MODEL_CAPABILITIES:
                 continue
             health = self.provider_health(candidate)
-            if health in {"NOT_CONFIGURED", "DEGRADED", "UNSUPPORTED"}:
+            if candidate == "ollama" and health == "UNKNOWN":
+                try:
+                    async with httpx.AsyncClient(timeout=1.0) as client:
+                        response = await client.get("http://127.0.0.1:11434/api/tags")
+                        response.raise_for_status()
+                    health = "READY"
+                except httpx.HTTPError:
+                    health = "UNAVAILABLE"
+            if health in {"NOT_CONFIGURED", "DEGRADED", "UNSUPPORTED", "UNAVAILABLE"}:
                 failures.append(f"{candidate}:{health}")
                 continue
             for attempt in range(max_retries + 1):
