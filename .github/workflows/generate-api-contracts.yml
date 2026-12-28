@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: jarvis-api-contracts-${{ github.ref }}
+  group: jarvis-generated-maintenance-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
