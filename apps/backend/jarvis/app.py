@@ -383,17 +383,20 @@ async def list_conversation_messages(conversation_id: str):
 
 
 @app.get("/api/v1/files")
-async def list_workspace_files():
+async def list_workspace_files(request: Request):
+    _require_local_session(request)
     return {"files": app.state.files.list_files()}
 
 
 @app.post("/api/v1/files/search")
-async def search_workspace_files(payload: FileSearch):
+async def search_workspace_files(payload: FileSearch, request: Request):
+    _require_local_session(request)
     return {"files": app.state.files.search(payload.query, payload.limit)}
 
 
 @app.get("/api/v1/files/content")
-async def read_workspace_text(relative_path: str):
+async def read_workspace_text(relative_path: str, request: Request):
+    _require_local_session(request)
     try:
         return {"path": relative_path, "content": app.state.files.read_text(relative_path)}
     except FileScopeError as exc:
