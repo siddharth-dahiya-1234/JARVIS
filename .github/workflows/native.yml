@@ -2,7 +2,7 @@ name: Native Desktop CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/part-3-integrations]
   pull_request:
     branches: [main, feat/secure-browser-fetch]
 
