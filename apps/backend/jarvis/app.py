@@ -22,7 +22,7 @@ from .agents import AgentRegistry
 from .brain import CentralAIBrain
 from .approvals import ApprovalError, ApprovalService
 from .config import get_settings
-from .database import Database, TaskQueueFullError
+from .database import Database, LATEST_SCHEMA_VERSION, TaskQueueFullError
 from .files import FileScopeError, WorkspaceFileService
 from .llm import ModelRouter, ModelUnavailable
 from .orchestrator import AgentOrchestrator, OrchestrationError
@@ -286,9 +286,9 @@ async def request_context(request: Request, call_next):
 @app.get("/api/v1/contracts")
 async def api_contract_manifest():
     return {
-        "api_contract_version": "1.0.0",
+        "api_contract_version": "1.1.0",
         "event_protocol_version": "1.0.0",
-        "database_schema_version": 1,
+        "database_schema_version": LATEST_SCHEMA_VERSION,
         "openapi": "/openapi.json",
         "tools": tool_registry.list_tools(),
     }
