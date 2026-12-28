@@ -1260,7 +1260,7 @@ def test_reminders_api_is_session_protected_and_persists_due_time(monkeypatch):
         assert created.status_code == 201, created.text
         item = created.json()
         assert item["title"] == payload["title"]
-        assert item["timezone"] == "UTC"
+        assert item["timezone"] == "Asia/Kolkata"
         assert item["due_at"] == "2027-01-02T05:00:00+00:00"
         listed = client.get("/api/v1/reminders", headers=headers)
         assert listed.status_code == 200
@@ -1286,3 +1286,24 @@ def test_reminder_rejects_naive_datetime(monkeypatch):
             json={"title": "No timezone", "due_at": "2027-01-02T10:30:00", "timezone": "Asia/Kolkata"},
         )
         assert response.status_code == 422
+
+
+def test_due_reminder_claim_endpoint_requires_session_and_claims_once(monkeypatch):
+    from jarvis import app as app_module
+    monkeypatch.setattr(app_module.settings, "local_token", "reminder-delivery-token")
+    with TestClient(app) as client:
+        denied = client.post("/api/v1/reminders/due/claim")
+        assert denied.status_code == 401
+        headers = {"X-Jarvis-Session": "reminder-delivery-token"}
+        created = client.post("/api/v1/reminders", headers=headers, json={
+            "title": "Past reminder",
+            "due_at": "2020-01-01T00:00:00+00:00",
+            "timezone": "UTC",
+        })
+        assert created.status_code == 201
+        first = client.post("/api/v1/reminders/due/claim", headers=headers)
+        assert first.status_code == 200
+        assert [item["id"] for item in first.json()["reminders"]] == [created.json()["id"]]
+        second = client.post("/api/v1/reminders/due/claim", headers=headers)
+        assert second.status_code == 200
+        assert second.json()["reminders"] == []
