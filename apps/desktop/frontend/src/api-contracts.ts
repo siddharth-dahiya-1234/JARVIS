@@ -109,3 +109,15 @@ export interface ModelCapability {
   local: boolean;
   health: "READY" | "DEGRADED" | "NOT_CONFIGURED" | "UNAVAILABLE" | "UNKNOWN" | "UNSUPPORTED";
 }
+
+
+export interface Reminder {
+  id: string;
+  title: string;
+  notes: string;
+  due_at: string;
+  timezone: string;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
