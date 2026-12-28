@@ -102,3 +102,31 @@ async def test_expired_approval_is_marked_and_cannot_be_approved(tmp_path):
         assert listed[0]["status"] == "EXPIRED"
     finally:
         await database.close()
+
+@pytest.mark.asyncio
+async def test_approval_lifecycle_writes_redacted_audit_events(tmp_path):
+    database = Database(tmp_path / "jarvis.sqlite3")
+    await database.connect()
+    try:
+        approvals = ApprovalService(database)
+        request = await approvals.create_request(
+            "mail.send",
+            {"to": "private@example.com", "body": "private message"},
+        )
+        await approvals.approve(request["id"])
+        await approvals.consume(
+            request["id"],
+            "mail.send",
+            {"to": "private@example.com", "body": "private message"},
+        )
+        events = await database.list_audit_events()
+        assert [event["action"] for event in reversed(events)] == [
+            "approval.create",
+            "approval.approve",
+            "approval.consume",
+        ]
+        assert all(event["resource"] == "mail.send" for event in events)
+        assert all("private@example.com" not in str(event) for event in events)
+        assert all("private message" not in str(event) for event in events)
+    finally:
+        await database.close()
