@@ -69,3 +69,36 @@ async def test_pending_approval_cannot_be_consumed(tmp_path):
             )
     finally:
         await database.close()
+
+@pytest.mark.asyncio
+async def test_rejected_approval_cannot_be_consumed(tmp_path):
+    database = Database(tmp_path / "jarvis.sqlite3")
+    await database.connect()
+    try:
+        approvals = ApprovalService(database)
+        request = await approvals.create_request("mail.send", {"to": "user@example.com"})
+        rejected = await approvals.reject(request["id"])
+        assert rejected["status"] == "REJECTED"
+        with pytest.raises(ApprovalError):
+            await approvals.consume(
+                request["id"],
+                "mail.send",
+                {"to": "user@example.com"},
+            )
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+async def test_expired_approval_is_marked_and_cannot_be_approved(tmp_path):
+    database = Database(tmp_path / "jarvis.sqlite3")
+    await database.connect()
+    try:
+        approvals = ApprovalService(database, ttl_seconds=-1)
+        request = await approvals.create_request("mail.send", {"to": "user@example.com"})
+        with pytest.raises(ApprovalError, match="expired"):
+            await approvals.approve(request["id"])
+        listed = await approvals.list_requests()
+        assert listed[0]["status"] == "EXPIRED"
+    finally:
+        await database.close()
