@@ -134,6 +134,12 @@ def test_task_execution_runs_in_background_and_persists_result(monkeypatch):
         assert task["status"] == "COMPLETED"
         assert task["result"]["text"] == "Project is progressing."
 
+        duplicate = client.post(
+            f"/api/v1/tasks/{task_id}/execute",
+            json={"provider": "openai"},
+        )
+        assert duplicate.status_code == 409
+
 
 def test_task_execution_rejects_unknown_task():
     with TestClient(app) as client:
