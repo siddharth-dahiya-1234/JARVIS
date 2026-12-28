@@ -101,7 +101,9 @@ Payloads must be redacted and sized. Durable events are committed to the outbox 
 - `POST /api/v1/chat` (provider-backed, persistent conversation history)
 - `GET/POST /api/v1/tasks`
 - `GET /api/v1/tasks/{task_id}`
-- `POST /api/v1/tasks/{task_id}/execute` (background model execution; poll task state for completion)
+- `POST /api/v1/tasks/{task_id}/execute` (single-model background execution)
+- `POST /api/v1/tasks/{task_id}/orchestrate` (planner + specialist-agent delegation + synthesis)
+- `GET /api/v1/tasks/{task_id}/steps` (durable specialist-step state and outputs)
 - `GET /api/v1/agents`
 - `GET /api/v1/tools`
 - `POST /api/v1/tools/{tool_id}/execute`
@@ -114,4 +116,4 @@ Payloads must be redacted and sized. Durable events are committed to the outbox 
 - `POST /api/v1/files/search`
 - `GET /api/v1/files/content`
 
-Task execution is now available as an explicit background operation. The task runner submits the saved goal to the selected model provider, persists `RUNNING`, then stores either a `COMPLETED` result or a safe `FAILED` error. It does not yet execute external tools or multi-agent plans; those require the approval broker and orchestration layer. The current built-in tool catalog contains a safe UTC-time tool. The agent catalogue defines specialist roles but does not yet provide full autonomous agent execution.
+Task execution is available as an explicit background operation. The single-model runner submits the saved goal to the selected provider. The multi-agent runner asks a planning model for a bounded 1–5 step JSON plan, validates each specialist against the agent catalogue, executes the specialist steps sequentially, persists every step state/output, and synthesizes the findings. These agents currently perform model-only reasoning: external tools, browser actions, desktop control, and other side effects remain unavailable until the approval broker and dedicated execution adapters are implemented. The current built-in tool catalog contains a safe UTC-time tool. The agent catalogue defines specialist roles but does not yet provide full autonomous agent execution.
