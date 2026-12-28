@@ -343,7 +343,6 @@ async def _create_reminder_tool(arguments: dict) -> dict:
     due_at = _tool_text(arguments, "due_at", 64)
     if not isinstance(notes, str) or len(notes) > 2000:
         raise ValueError("Reminder notes must be text up to 2000 characters.")
-    from datetime import datetime
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
     try:
         parsed = datetime.fromisoformat(due_at.replace("Z", "+00:00"))
