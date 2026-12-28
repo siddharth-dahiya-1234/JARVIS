@@ -268,7 +268,9 @@ def _require_local_session(request: Request) -> None:
     configured_token = settings.local_token
     supplied_token = request.headers.get("X-Jarvis-Session", "")
     if not configured_token:
-        raise HTTPException(status_code=503, detail="Credential management is locked until JARVIS_LOCAL_TOKEN is configured.")
+        if settings.env.lower() == "development":
+            return
+        raise HTTPException(status_code=503, detail="Protected API access is disabled until JARVIS_LOCAL_TOKEN is configured.")
     if not secrets.compare_digest(supplied_token, configured_token):
         raise HTTPException(status_code=401, detail="A valid local JARVIS session is required.")
 
@@ -348,7 +350,8 @@ async def remove_provider_credential(provider_id: str, request: Request):
 
 
 @app.post("/api/v1/tasks", status_code=status.HTTP_202_ACCEPTED)
-async def create_task(payload: TaskCreate):
+async def create_task(payload: TaskCreate, request: Request):
+    _require_local_session(request)
     task = await database.create_task(payload.goal, payload.priority)
     return task
 
@@ -370,7 +373,8 @@ async def _execute_task(task_id: str, goal: str, provider: str, model: str | Non
         await database.update_task(task_id, "FAILED", {"error": safe_error})
 
 @app.post("/api/v1/tasks/{task_id}/execute", status_code=status.HTTP_202_ACCEPTED)
-async def execute_task(task_id: str, payload: TaskRun, background_tasks: BackgroundTasks):
+async def execute_task(task_id: str, payload: TaskRun, background_tasks: BackgroundTasks, request: Request):
+    _require_local_session(request)
     task = await database.get_task(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found.")
@@ -398,7 +402,8 @@ async def _orchestrate_task(task_id: str, goal: str, provider: str, model: str |
 
 
 @app.post("/api/v1/tasks/{task_id}/orchestrate", status_code=status.HTTP_202_ACCEPTED)
-async def orchestrate_task(task_id: str, payload: TaskRun, background_tasks: BackgroundTasks):
+async def orchestrate_task(task_id: str, payload: TaskRun, background_tasks: BackgroundTasks, request: Request):
+    _require_local_session(request)
     task = await database.get_task(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found.")
@@ -414,19 +419,22 @@ async def orchestrate_task(task_id: str, payload: TaskRun, background_tasks: Bac
 
 
 @app.get("/api/v1/tasks/{task_id}/steps")
-async def list_task_steps(task_id: str):
+async def list_task_steps(task_id: str, request: Request):
+    _require_local_session(request)
     if await database.get_task(task_id) is None:
         raise HTTPException(status_code=404, detail="Task not found.")
     return {"task_id": task_id, "steps": await database.list_task_steps(task_id)}
 
 
 @app.get("/api/v1/tasks")
-async def list_tasks():
+async def list_tasks(request: Request):
+    _require_local_session(request)
     return {"tasks": await database.list_tasks()}
 
 
 @app.get("/api/v1/tasks/{task_id}")
-async def get_task(task_id: str):
+async def get_task(task_id: str, request: Request):
+    _require_local_session(request)
     task = await database.get_task(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found.")
@@ -439,7 +447,8 @@ async def root():
 
 
 @app.post("/api/v1/chat", response_model=ChatResponse)
-async def chat(payload: ChatRequest):
+async def chat(payload: ChatRequest, request: Request):
+    _require_local_session(request)
     conversation_id = payload.conversation_id
     if conversation_id is None:
         conversation_id = await database.create_conversation()
@@ -473,19 +482,22 @@ async def chat(payload: ChatRequest):
 
 
 @app.post("/api/v1/memory", status_code=status.HTTP_201_CREATED)
-async def create_memory(payload: MemoryCreate):
+async def create_memory(payload: MemoryCreate, request: Request):
+    _require_local_session(request)
     return await database.create_memory(
         payload.category, payload.content, payload.source, payload.confidence
     )
 
 
 @app.post("/api/v1/memory/search")
-async def search_memory(payload: MemorySearch):
+async def search_memory(payload: MemorySearch, request: Request):
+    _require_local_session(request)
     return {"memories": await database.search_memories(payload.query, payload.limit)}
 
 
 @app.put("/api/v1/memory/{memory_id}")
-async def update_memory(memory_id: str, payload: MemoryUpdate):
+async def update_memory(memory_id: str, payload: MemoryUpdate, request: Request):
+    _require_local_session(request)
     memory = await database.update_memory(memory_id, payload.category, payload.content)
     if memory is None:
         raise HTTPException(status_code=404, detail="Memory not found.")
@@ -493,7 +505,8 @@ async def update_memory(memory_id: str, payload: MemoryUpdate):
 
 
 @app.delete("/api/v1/memory/{memory_id}")
-async def delete_memory(memory_id: str):
+async def delete_memory(memory_id: str, request: Request):
+    _require_local_session(request)
     deleted = await database.delete_memory(memory_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Memory not found.")
@@ -501,17 +514,20 @@ async def delete_memory(memory_id: str):
 
 
 @app.get("/api/v1/agents")
-async def list_agents():
+async def list_agents(request: Request):
+    _require_local_session(request)
     return {"agents": agent_registry.list_agents()}
 
 
 @app.get("/api/v1/tools")
-async def list_tools():
+async def list_tools(request: Request):
+    _require_local_session(request)
     return {"tools": tool_registry.list_tools()}
 
 
 @app.post("/api/v1/tools/{tool_id}/execute")
 async def execute_tool(tool_id: str, payload: ToolExecute, request: Request):
+    _require_local_session(request)
     try:
         approved = False
         if payload.approval_id is not None:
@@ -530,19 +546,22 @@ async def execute_tool(tool_id: str, payload: ToolExecute, request: Request):
 
 
 @app.get("/api/v1/conversations")
-async def list_conversations():
+async def list_conversations(request: Request):
+    _require_local_session(request)
     return {"conversations": await database.list_conversations()}
 
 
 @app.get("/api/v1/conversations/{conversation_id}/messages")
-async def list_conversation_messages(conversation_id: str):
+async def list_conversation_messages(conversation_id: str, request: Request):
+    _require_local_session(request)
     if not await database.conversation_exists(conversation_id):
         raise HTTPException(status_code=404, detail="Conversation not found.")
     return {"conversation_id": conversation_id, "messages": await database.get_messages(conversation_id)}
 
 
 @app.delete("/api/v1/conversations/{conversation_id}")
-async def delete_conversation(conversation_id: str):
+async def delete_conversation(conversation_id: str, request: Request):
+    _require_local_session(request)
     deleted = await database.delete_conversation(conversation_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Conversation not found.")
