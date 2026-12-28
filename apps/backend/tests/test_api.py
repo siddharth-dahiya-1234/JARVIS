@@ -105,3 +105,35 @@ def test_agent_catalog_and_builtin_tool_execution():
         result = client.post("/api/v1/tools/system.get_time/execute", json={"arguments": {}})
         assert result.status_code == 200
         assert "utc" in result.json()["result"]
+
+
+
+def test_task_execution_runs_in_background_and_persists_result(monkeypatch):
+    async def fake_complete(provider, messages, model=None):
+        assert messages[-1]["content"] == "Summarise the latest project status"
+        return {"provider": provider, "model": "test-model", "text": "Project is progressing.", "usage": {}}
+
+    monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/v1/tasks",
+            json={"goal": "Summarise the latest project status"},
+        )
+        task_id = created.json()["id"]
+        started = client.post(
+            f"/api/v1/tasks/{task_id}/execute",
+            json={"provider": "openai"},
+        )
+        assert started.status_code == 202
+        task = client.get(f"/api/v1/tasks/{task_id}").json()
+        assert task["status"] == "COMPLETED"
+        assert task["result"]["text"] == "Project is progressing."
+
+
+def test_task_execution_rejects_unknown_task():
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/tasks/does-not-exist/execute",
+            json={"provider": "openai"},
+        )
+        assert response.status_code == 404
