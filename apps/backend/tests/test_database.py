@@ -106,7 +106,7 @@ async def test_versioned_migrations_are_idempotent_and_preserve_existing_data(tm
         assert row is not None
         assert row["content"] == "preserve me"
         version = await second.connection.execute_fetchall("PRAGMA user_version")
-        assert version[0][0] == 5
+        assert version[0][0] == 6
     finally:
         await second.close()
 
@@ -374,3 +374,18 @@ async def test_reminder_migration_persistence_and_timezone_fields(tmp_path):
         await second.close()
 
 
+
+
+@pytest.mark.asyncio
+async def test_due_reminders_are_claimed_once_and_completed_reminders_are_ignored(tmp_path):
+    database = Database(tmp_path / "reminder-delivery.sqlite3")
+    await database.connect()
+    try:
+        due = await database.create_reminder("Due now", "", "2020-01-01T00:00:00+00:00", "UTC")
+        await database.create_reminder("Future", "", "2099-01-01T00:00:00+00:00", "UTC")
+        first = await database.claim_due_reminders("2026-12-28T00:00:00+00:00")
+        assert [item["id"] for item in first] == [due["id"]]
+        assert first[0]["notified_at"] == "2026-12-28T00:00:00+00:00"
+        assert await database.claim_due_reminders("2026-12-28T00:00:15+00:00") == []
+    finally:
+        await database.close()
