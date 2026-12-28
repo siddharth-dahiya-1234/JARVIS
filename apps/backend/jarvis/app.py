@@ -241,6 +241,7 @@ async def health():
                     if provider_ready
                     else "No cloud provider credentials are configured and the local Ollama API is not responding."
                 ),
+                reason_code="PROVIDER_AVAILABLE" if provider_ready else "NO_PROVIDER_CONFIGURED",
             )
         )
     except Exception:
@@ -276,6 +277,7 @@ async def health():
                 if voice_state == "READY"
                 else "Install the optional voice dependencies to enable local speech recognition."
             ),
+            reason_code="VOICE_LOCAL_STT_READY" if voice_state == "READY" else "VOICE_DEPENDENCIES_MISSING",
         )
     )
     services.append(
@@ -286,13 +288,13 @@ async def health():
             reason_code="PUBLIC_HTTPS_RESEARCH_READY",
         )
     )
-    for service_id, message in (
-        ("desktop_automation", "Native Windows automation is not connected."),
-        ("browser", "Interactive browser automation is not connected."),
-        ("vision", "Vision inference is not connected."),
+    for service_id, reason_code, message in (
+        ("desktop_automation", "NATIVE_UI_AUTOMATION_MISSING", "Native Windows automation is not connected."),
+        ("browser", "INTERACTIVE_BROWSER_MISSING", "Interactive browser automation is not connected."),
+        ("vision", "VISION_INFERENCE_MISSING", "Vision inference is not connected."),
     ):
         services.append(
-            ServiceHealth(service_id=service_id, state=ServiceState.NOT_CONFIGURED, message=message)
+            ServiceHealth(service_id=service_id, state=ServiceState.NOT_CONFIGURED, message=message, reason_code=reason_code)
         )
     for service_id, state, reason_code, message in (
         ("memory", ServiceState.READY, "LOCAL_MEMORY_READY", "Local SQLite memory APIs are available."),
