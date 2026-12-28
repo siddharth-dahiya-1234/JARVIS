@@ -1193,7 +1193,7 @@ async def list_reminders(request: Request, include_completed: bool = False, limi
 @app.post("/api/v1/reminders", status_code=status.HTTP_201_CREATED)
 async def create_reminder(payload: ReminderCreate, request: Request):
     _require_local_session(request)
-    if payload.due_at.tzinfo is None:
+    if payload.due_at.tzinfo is None or payload.due_at.utcoffset() is None:
         raise HTTPException(status_code=422, detail="Reminder due_at must include a UTC offset.")
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
     try:
