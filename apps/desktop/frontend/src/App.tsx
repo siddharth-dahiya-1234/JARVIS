@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Activity, Bot, BrainCircuit, Cpu, Database, FolderSearch, Gauge,
-  Headphones, Layers3, Mic, Monitor, Network, Radio, ShieldCheck,
+  Headphones, Layers3, Monitor, Network, Radio, ShieldCheck,
   Sparkles, Workflow, Zap
 } from "lucide-react";
 
@@ -49,7 +49,7 @@ function App() {
     return () => window.clearInterval(timer);
   }, []);
 
-  async function sendChat(event: React.FormEvent) {\n    event.preventDefault();\n    if (!chatText.trim() || chatBusy) return;\n    setChatBusy(true);\n    setChatReply("");\n    try {\n      const response = await fetch(`${API}/chat`, {\n        method: "POST",\n        headers: { "Content-Type": "application/json" },\n        body: JSON.stringify({ provider: chatProvider, messages: [{ role: "user", content: chatText.trim() }] }),\n      });\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.detail || "Model request failed.");\n      setChatReply(data.text);\n      setChatText("");\n    } catch (err) {\n      setChatReply(err instanceof Error ? err.message : "Chat request failed.");\n    } finally {\n      setChatBusy(false);\n    }\n  }\n\n  async function createTask(event: React.FormEvent) {
+  async function sendChat(event: FormEvent) {\n    event.preventDefault();\n    if (!chatText.trim() || chatBusy) return;\n    setChatBusy(true);\n    setChatReply("");\n    try {\n      const response = await fetch(`${API}/chat`, {\n        method: "POST",\n        headers: { "Content-Type": "application/json" },\n        body: JSON.stringify({ provider: chatProvider, messages: [{ role: "user", content: chatText.trim() }] }),\n      });\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.detail || "Model request failed.");\n      setChatReply(data.text);\n      setChatText("");\n    } catch (err) {\n      setChatReply(err instanceof Error ? err.message : "Chat request failed.");\n    } finally {\n      setChatBusy(false);\n    }\n  }\n\n  async function createTask(event: React.FormEvent) {
     event.preventDefault();
     if (!goal.trim()) return;
     const response = await fetch(`${API}/tasks`, {
