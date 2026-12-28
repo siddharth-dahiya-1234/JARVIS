@@ -49,8 +49,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git stash push --include-untracked -m "generated build metadata"
           git fetch origin "$env:GITHUB_REF_NAME"
           git rebase "origin/$env:GITHUB_REF_NAME"
+          git stash pop
           git add apps/desktop/frontend/src/openapi.generated.d.ts
           if (git diff --cached --quiet) {
             Write-Host "Generated API contracts are already current."
