@@ -8,9 +8,16 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from .database import Database
-from .models import ChatRequest, ChatResponse, HealthResponse, ServiceHealth, ServiceState, TaskCreate
-from .providers import ProviderRegistry
 from .llm import ModelRouter, ModelUnavailable
+from .models import (
+    ChatRequest,
+    ChatResponse,
+    HealthResponse,
+    ServiceHealth,
+    ServiceState,
+    TaskCreate,
+)
+from .providers import ProviderRegistry
 from .security import CredentialVault
 
 settings = get_settings()
