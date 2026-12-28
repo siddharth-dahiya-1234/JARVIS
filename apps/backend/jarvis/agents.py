@@ -12,8 +12,8 @@ class AgentDefinition:
 
 AGENT_DEFINITIONS = (
     AgentDefinition("main", "Main Assistant", "Conversation and task coordination.", ("system.get_time",)),
-    AgentDefinition("research", "Research Agent", "Web research, evidence comparison and citations.", ()),
-    AgentDefinition("browser", "Browser Agent", "User-authorized browser workflows.", ()),
+    AgentDefinition("research", "Research Agent", "Web research, evidence comparison and citations.", ("browser.research_page",)),
+    AgentDefinition("browser", "Browser Agent", "Read-only public web page retrieval with source citations.", ("browser.research_page",)),
     AgentDefinition("desktop", "Desktop Agent", "Windows UI Automation and desktop control.", ()),
     AgentDefinition("vision", "Vision Agent", "Image, screenshot and video understanding.", ()),
     AgentDefinition("coding", "Coding Agent", "Project-scoped software development.", ()),
