@@ -109,3 +109,18 @@ async def test_orchestrator_fetches_explicit_urls_and_returns_citations(tmp_path
         }]
     finally:
         await database.close()
+
+
+def test_orchestrator_rejects_fabricated_source_citations():
+    with pytest.raises(OrchestrationError, match="not retrieved and verified"):
+        AgentOrchestrator._validate_citations(
+            "According to https://fabricated.example/report the result is true.",
+            [{"source_url": "https://trusted.example/report"}],
+        )
+
+
+def test_orchestrator_accepts_only_exact_retrieved_source_urls():
+    AgentOrchestrator._validate_citations(
+        "Source: https://trusted.example/report",
+        [{"source_url": "https://trusted.example/report"}],
+    )
