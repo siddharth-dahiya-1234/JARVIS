@@ -1,13 +1,14 @@
 # JARVIS API and Tool Contracts
 
-This document defines logical contracts. Concrete routes and Pydantic classes are implemented in Phases 1–2.
+This document describes the implemented versioned contract baseline and the remaining planned surface. API contract version: `1.0.0`; event protocol version: `1.0.0`; SQLite schema version: `1`. `GET /api/v1/contracts` publishes the runtime manifest and registered tool contract versions. Shared TypeScript interfaces live in `apps/desktop/frontend/src/api-contracts.ts`.
 
 ## API conventions
 - Bind service API to 127.0.0.1 only.
 - Require an unpredictable per-installation session secret for local clients.
 - Use JSON request/response payloads and stable error codes.
 - Version routes under `/api/v1`.
-- Stream lifecycle and task events over an authenticated WebSocket.
+- Stream lifecycle and task events over `WS /api/v1/events`; authenticate with a first-frame `{type: auth, token}` message within five seconds (never put the session token in a URL).
+- WebSocket delivery is at-least-once. Consumers deduplicate by `event_id`; the backend acknowledges an outbox row only after sending it.
 - Include `request_id`, `correlation_id` and, where applicable, `task_id`.
 - Enforce request size, timeout and concurrency limits.
 - Never expose raw provider credentials or sensitive OS details.
@@ -16,7 +17,8 @@ This document defines logical contracts. Concrete routes and Pydantic classes ar
 
 | Route | Method | Purpose |
 |---|---|---|
-| /api/v1/health | GET | Backend health |
+| /api/v1/contracts | GET | API, event and database schema versions plus tool contracts |
+| /api/v1/health | GET | Backend health with stable reason codes |
 | /api/v1/services | GET | Service registry health |
 | /api/v1/conversations | GET/POST | List/create conversations |
 | /api/v1/conversations/{id} | GET/DELETE | Inspect/delete conversation |
@@ -33,7 +35,9 @@ This document defines logical contracts. Concrete routes and Pydantic classes ar
 | /api/v1/integrations/{id}/connect | POST | Begin provider connection |
 | /api/v1/integrations/{id}/disconnect | POST | Disconnect/revoke |
 | /api/v1/settings | GET/PATCH | Read/update validated settings |
-| /api/v1/events | WS | Authenticated event stream |
+| /api/v1/events | WS | First-frame-authenticated event stream backed by durable outbox |
+| /api/v1/metrics | GET | Session-protected process-local HTTP metrics |
+| /api/v1/diagnostics | GET | Session-protected sanitized diagnostic export |
 
 ## Error envelope
 
@@ -133,3 +137,13 @@ Workspace file endpoints (`GET /api/v1/files`, `POST /api/v1/files/search`, and 
 - Cancellation is a terminal compare-and-set transition. A late worker cannot replace a cancelled result with success or failure.
 - Completed, failed, or already-cancelled tasks return HTTP 409 when cancellation is requested.
 - Backend shutdown cancels in-memory workers without misreporting them as user-cancelled; interrupted running tasks are recovered as failed on the next startup.
+
+
+## Versioning and event delivery implementation
+
+- Tool definitions publish `contract_version` (currently `1.0.0`) from the tool registry.
+- The TypeScript client consumes shared interfaces for service health, event envelopes and diagnostics.
+- Database migrations use SQLite `PRAGMA user_version` plus the `schema_version` ledger. Applied versions are append-only; a newer database version fails startup rather than silently downgrading.
+- `event_outbox` stores bounded JSON event envelopes. Task creation/start/completion/failure/cancellation enqueue durable events. The desktop connects with a bounded first-frame session handshake and reconnects with heartbeats.
+- Delivery is at-least-once, not exactly-once. A crash after socket send but before acknowledgement can replay an event; clients must deduplicate by `event_id`.
+- The current event set is task lifecycle only. Streaming chat tokens, specialist step progress, durable multi-client consumer offsets and retention/compaction are future work.
