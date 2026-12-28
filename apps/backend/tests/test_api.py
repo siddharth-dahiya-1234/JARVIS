@@ -316,3 +316,54 @@ def test_memory_can_be_corrected_and_search_index_is_refreshed():
             json={"category": "design", "content": "Updated again"},
         )
         assert missing.status_code == 404
+
+
+def test_local_api_rejects_untrusted_browser_origins():
+    with TestClient(app) as client:
+        denied = client.get("/api/v1/health", headers={"Origin": "https://untrusted.example"})
+        assert denied.status_code == 403
+        allowed = client.get("/api/v1/health", headers={"Origin": "tauri://localhost"})
+        assert allowed.status_code == 200
+
+
+def test_workspace_api_requires_session_and_scopes_file_access(monkeypatch, tmp_path):
+    from jarvis.app import settings
+
+    monkeypatch.setattr(settings, "local_token", "workspace-session-token-123456789")
+    monkeypatch.setattr(settings, "data_dir", tmp_path / "data")
+    headers = {"X-Jarvis-Session": "workspace-session-token-123456789"}
+
+    with TestClient(app) as client:
+        workspace = settings.workspace_dir
+        workspace.mkdir(parents=True, exist_ok=True)
+        (workspace / "project-notes.txt").write_text("JARVIS workspace notes", encoding="utf-8")
+
+        denied = client.get("/api/v1/files")
+        assert denied.status_code == 401
+
+        listed = client.get("/api/v1/files", headers=headers)
+        assert listed.status_code == 200
+        assert any(item["name"] == "project-notes.txt" for item in listed.json()["files"])
+
+        searched = client.post(
+            "/api/v1/files/search",
+            headers=headers,
+            json={"query": "project-notes"},
+        )
+        assert searched.status_code == 200
+        assert searched.json()["files"][0]["name"] == "project-notes.txt"
+
+        read = client.get(
+            "/api/v1/files/content",
+            headers=headers,
+            params={"relative_path": "project-notes.txt"},
+        )
+        assert read.status_code == 200
+        assert read.json()["content"] == "JARVIS workspace notes"
+
+        escaped = client.get(
+            "/api/v1/files/content",
+            headers=headers,
+            params={"relative_path": "../outside.txt"},
+        )
+        assert escaped.status_code == 403
