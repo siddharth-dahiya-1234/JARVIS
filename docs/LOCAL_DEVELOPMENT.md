@@ -5,7 +5,7 @@ This guide runs the JARVIS desktop shell and Python backend together from a Wind
 ## Prerequisites
 
 - Windows 10/11
-- Python 3.12
+- Python 3.12 (64-bit recommended for local speech models)
 - Node.js 22 and npm
 - Stable Rust toolchain
 - Microsoft C++ Build Tools and WebView2 runtime for Tauri development
@@ -36,6 +36,25 @@ $env:JARVIS_LOG_DIR = Join-Path $env:LOCALAPPDATA "JARVIS\logs"
 ```
 
 Keep this PowerShell session open. The desktop app's backend child process inherits these variables. The token must be entered into the Security Console; optionally save its desktop copy in Windows Credential Manager.
+
+## Voice setup
+
+The desktop chat panel includes push-to-talk recording. It records locally in the WebView, sends the recording to the loopback backend using the unlocked local session, and transcribes it with faster-whisper on the PC. The first transcription downloads the configured Whisper model; the default is `base`, which balances quality and CPU use. Model files are cached by faster-whisper and are not added to the repository.
+
+Optional settings:
+
+```powershell
+$env:JARVIS_VOICE_MODEL = "base"       # tiny, base, small, medium, large-v3
+$env:JARVIS_MAX_VOICE_UPLOAD_MB = "20"
+```
+
+The voice endpoint accepts WAV, MP3, M4A/MP4, WebM, OGG and FLAC recordings, caps upload size, requires the local session token and deletes its temporary upload after processing. Assistant responses can be read aloud using the Windows WebView's installed system voices. This is push-to-talk, not an always-listening wake-word system.
+
+If voice dependencies are already installed without the optional extra, run:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install "faster-whisper>=1.1"
+```
 
 ## Start the desktop app
 
