@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     max_voice_upload_mb: int = Field(default=20, ge=1, le=100)
     local_token: str | None = None
     task_concurrency: int = Field(default=8, ge=1, le=64)
+    provider_concurrency: int = Field(default=4, ge=1, le=32)
+    network_concurrency: int = Field(default=4, ge=1, le=32)
+    cpu_worker_concurrency: int = Field(default=2, ge=1, le=16)
+    max_active_tasks: int = Field(default=100, ge=1, le=1000)
+    max_pending_events: int = Field(default=5000, ge=100, le=100000)
+    max_workspace_scan_bytes: int = Field(default=100_000_000, ge=1_000_000, le=2_000_000_000)
 
     @property
     def workspace_dir(self) -> Path:
