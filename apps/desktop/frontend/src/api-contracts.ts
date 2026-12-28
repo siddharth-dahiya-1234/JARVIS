@@ -56,3 +56,19 @@ export interface DiagnosticsResponse {
     scope: string;
   };
 }
+
+export interface UserSettings {
+  log_level: "DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL";
+  voice_mode: "push_to_talk" | "wake_word" | "disabled";
+  max_active_tasks: number;
+  max_pending_events: number;
+  max_workspace_scan_bytes: number;
+}
+
+export interface SettingsExport {
+  schema_version: 1;
+  exported_at: string;
+  config: UserSettings;
+  secrets_included: false;
+}
+
