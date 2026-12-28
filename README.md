@@ -63,7 +63,7 @@ Start here:
 |---|---|
 | Product scope | Defined |
 | Architecture baseline | Documented |
-| Security model | Default-deny tool policies, single-use approvals, redacted audit trail, authenticated approval/audit API, and in-memory desktop approval console implemented; dedicated adapters still pending |
+| Security model | Default-deny tool policies, single-use approvals, redacted audit trail, authenticated approval/audit API, and desktop approval console implemented; Windows Credential Manager bridge added with native compile CI; broader permission adapters still pending |
 | Service contracts | To be implemented in Phase 1–2 |
 | Application code | Desktop/backend vertical slice plus background task and multi-agent orchestration layers committed |
 | Windows frontend build | Production frontend build verified by CI; task orchestration and expandable specialist-step details added |
