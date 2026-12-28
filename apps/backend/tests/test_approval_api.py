@@ -28,6 +28,13 @@ def test_sensitive_tool_requires_approved_single_use_request(monkeypatch):
         )
         assert denied.status_code == 403
 
+        invalid_request = client.post(
+            "/api/v1/approvals",
+            headers=headers,
+            json={"tool_id": tool_id, "arguments": {"unexpected": "value"}},
+        )
+        assert invalid_request.status_code == 422
+
         created = client.post(
             "/api/v1/approvals",
             headers=headers,
