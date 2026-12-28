@@ -28,7 +28,7 @@ class ProviderRegistry:
         for provider in PROVIDERS:
             configured = bool(self.vault.get_secret(provider.provider_id)) if provider.credential_required else False
             if configured:
-                state = "READY"
+                state = "CONFIGURED"
             elif provider.provider_id == "ollama":
                 state = "CHECK_REQUIRED"
             else:
