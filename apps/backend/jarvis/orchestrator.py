@@ -120,14 +120,17 @@ class AgentOrchestrator:
             plan_step = ordered[stored["sequence"] - 1]
             if any(dependency not in completed_by_id for dependency in plan_step.depends_on):
                 await self.database.update_task_step(stored["id"], "SKIPPED", "Dependency did not complete.")
+                await self._skip_queued_steps(task_id, "Stopped because a dependency did not complete.")
                 step_results.append({"step_id": plan_step.step_id, "status": "SKIPPED"})
                 raise OrchestrationError(f"Step {plan_step.step_id} stopped because a dependency did not complete.")
             remaining = deadline - loop.time()
             if remaining <= 0:
                 await self.database.update_task_step(stored["id"], "SKIPPED", "Total plan budget exhausted.")
+                await self._skip_queued_steps(task_id, "Total plan budget exhausted.")
                 raise OrchestrationError("Plan stopped because its total execution budget was exhausted.")
             agent = self.agents.get(plan_step.agent_id)
             if agent is None or not agent.enabled:
+                await self._skip_queued_steps(task_id, "A planned specialist agent is unavailable.")
                 raise OrchestrationError("A planned specialist agent is no longer available.")
             await self.database.update_task_step(stored["id"], "RUNNING")
             try:
@@ -177,9 +180,11 @@ class AgentOrchestrator:
                 })
             except TimeoutError as exc:
                 await self.database.update_task_step(stored["id"], "FAILED", "Step time budget exceeded.")
+                await self._skip_queued_steps(task_id, "An earlier step exceeded its time budget.")
                 raise OrchestrationError(f"Step {plan_step.step_id} exceeded its time budget.") from exc
             except Exception as exc:
                 await self.database.update_task_step(stored["id"], "FAILED", "Specialist execution failed.")
+                await self._skip_queued_steps(task_id, "An earlier step failed.")
                 if isinstance(exc, OrchestrationError):
                     raise
                 raise OrchestrationError(f"Specialist agent {plan_step.agent_id} failed.") from exc
@@ -226,6 +231,20 @@ class AgentOrchestrator:
             ],
             "usage": synthesis.get("usage", {}),
             "fallback_used": synthesis.get("fallback_used", False),
+            "plan": {
+                "max_total_seconds": plan.max_total_seconds,
+                "stop_conditions": plan.stop_conditions,
+                "steps": [
+                    {
+                        "step_id": step.step_id,
+                        "depends_on": step.depends_on,
+                        "budget_seconds": step.budget_seconds,
+                        "checkpoint": step.checkpoint,
+                        "stop_condition": step.stop_condition,
+                    }
+                    for step in ordered
+                ],
+            },
             "verification": {
                 "plan_validated": True,
                 "dependency_graph_acyclic": True,
@@ -234,6 +253,11 @@ class AgentOrchestrator:
                 "external_actions_performed": False,
             },
         }
+
+    async def _skip_queued_steps(self, task_id: str, reason: str) -> None:
+        for step in await self.database.list_task_steps(task_id):
+            if step["status"] == "QUEUED":
+                await self.database.update_task_step(step["id"], "SKIPPED", reason)
 
     @staticmethod
     def _topological_order(plan: BrainPlan) -> list:
