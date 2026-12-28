@@ -26,16 +26,13 @@ class ProviderRegistry:
     def status(self) -> list[dict]:
         output = []
         for provider in PROVIDERS:
-            configured = (
-                bool(self.vault.get_secret(provider.provider_id))
-                if provider.credential_required
-                else True
-            )
+            configured = bool(self.vault.get_secret(provider.provider_id)) if provider.credential_required else False
+            state = "READY" if configured else ("CHECK_REQUIRED" if provider.provider_id == "ollama" else "NOT_CONFIGURED")
             output.append({
                 "provider_id": provider.provider_id,
                 "display_name": provider.display_name,
                 "credential_required": provider.credential_required,
                 "configured": configured,
-                "state": "READY" if configured else "NOT_CONFIGURED",
+                "state": state,
             })
         return output
