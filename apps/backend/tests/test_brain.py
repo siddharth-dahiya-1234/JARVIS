@@ -91,3 +91,15 @@ async def test_central_brain_rejects_empty_or_unbounded_model_output():
     brain = CentralAIBrain(Router())
     with pytest.raises(ValueError, match="out-of-contract"):
         await brain.respond([{"role": "user", "content": "Hi"}], "openai")
+
+
+@pytest.mark.asyncio
+async def test_brain_rejects_unverified_action_completion_claims():
+    class Router:
+        async def complete_resilient(self, provider, messages, model=None):
+            return {"provider": provider, "model": "unsafe", "text": "I have sent the email successfully.", "usage": {}}
+
+    with pytest.raises(ValueError, match="unverified external-action"):
+        await CentralAIBrain(Router()).respond(
+            [{"role": "user", "content": "Did you send it?"}], "openai"
+        )
