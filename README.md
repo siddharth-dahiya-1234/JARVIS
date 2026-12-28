@@ -64,9 +64,13 @@ Start here:
 | Architecture baseline | Documented |
 | Security model | Documented; implementation pending |
 | Service contracts | To be implemented in Phase 1–2 |
-| Application code | Not started in this repository |
-| Windows build | Not yet validated |
-| CI | Foundation pending |
+| Application code | Initial desktop/backend vertical slice committed |
+| Windows frontend build | CI running; first attempt exposed source-generation errors now corrected |
+| Backend lint/tests | CI running; lint issues being corrected |
+| Model providers | OpenAI, Anthropic, Gemini and Ollama adapters implemented; credentials remain user-supplied |
+| Memory | Local SQLite storage, FTS search and deletion endpoints implemented |
+| Agents/tools | Agent catalogue and guarded tool registry foundation implemented |
+| Voice/desktop/browser agents | Planned; not yet implemented |
 
 ## Principles
 
