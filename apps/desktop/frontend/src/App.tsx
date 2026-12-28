@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import SecurityConsole from "./SecurityConsole";
 import MemoryManager from "./MemoryManager";
 import VoiceControls, { speakWithSystemVoice } from "./VoiceControls";
+import BrowserResearch from "./BrowserResearch";
 import {
   Activity, Bot, BrainCircuit, Cpu, Database, FolderSearch, Gauge, Volume2,
   Headphones, Layers3, Monitor, Network, Radio, ShieldCheck,
@@ -344,6 +345,7 @@ function App() {
           <section className="panel" id="providers"><div className="panel-head"><div><div className="eyebrow">PROVIDER LAYER</div><h3>AI connections</h3></div></div>{providers.map(provider => <div className="provider" key={provider.provider_id}><span>{provider.display_name}</span><span className={provider.configured ? "tag ready" : "tag"}>{provider.state}</span></div>)}</section>
         </div>
 
+        <BrowserResearch sessionToken={sessionToken} />
         <SecurityConsole onSessionToken={setSessionToken} />
         <MemoryManager sessionToken={sessionToken} />
 
