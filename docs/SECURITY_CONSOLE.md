@@ -18,6 +18,10 @@ Keep the generated value private. Start or restart the JARVIS backend from that 
 
 The desktop UI keeps the active token in React memory. If you select **Remember securely on this Windows device**, the Tauri native bridge stores it in Windows Credential Manager using the `JARVIS` / `local-session` credential entry. On later launches the console retrieves it from the native bridge and attempts to unlock the session. The token is not persisted to localStorage, sessionStorage, SQLite, or the audit trail. **Lock** clears the current UI session; **Forget device** removes the saved Windows credential. The backend still needs `JARVIS_LOCAL_TOKEN` in its own process environment; storing the desktop copy does not configure or restart the backend.
 
+## Provider credential management
+
+After unlocking the Security Console, the AI provider section can save or remove OpenAI, Anthropic and Google Gemini API keys. The backend stores these credentials through the operating-system keyring adapter and only returns configured/not-configured status. The entered key is cleared from the form after a successful save and is never written to the JARVIS SQLite database. Ollama is local and does not use this API-key form.
+
 ## Approval semantics
 
 - Approval requests are short-lived and bound to the exact tool ID and canonical argument payload.
