@@ -50,12 +50,12 @@ from .tools import ToolDefinition, ToolRegistry, register_builtin_tools
 from .voice import VoiceService, VoiceUnavailable, VoiceTranscriptionError
 from .browser import BrowserFetchError, BrowserURLPolicyError, validate_public_https_url
 from .research import research_page
-from .observability import RequestMetrics, configure_logging
+from .observability import RequestMetrics, TraceStore, configure_logging
 
 settings = get_settings()
 configure_logging(settings.log_level)
 logger = structlog.get_logger(__name__)
-request_metrics = RequestMetrics()
+request_metrics = RequestMetrics()\ntrace_store = TraceStore()
 database = Database(settings.database_path)
 vault = CredentialVault()
 providers = ProviderRegistry(vault)
@@ -169,24 +169,62 @@ async def reject_untrusted_browser_origins(request: Request, call_next):
 
 @app.middleware("http")
 async def request_context(request: Request, call_next):
-    supplied_id = request.headers.get("X-Request-ID", "")
-    request_id = supplied_id if 0 < len(supplied_id) <= 128 and all(char.isalnum() or char in "-_.:" for char in supplied_id) else str(uuid4())
+    def safe_id(value: str) -> str | None:
+        if 0 < len(value) <= 128 and all(char.isalnum() or char in "-_.:" for char in value):
+            return value
+        return None
+
+    request_id = safe_id(request.headers.get("X-Request-ID", "")) or str(uuid4())
+    correlation_id = safe_id(request.headers.get("X-Correlation-ID", "")) or request_id
     request.state.request_id = request_id
-    structlog.contextvars.bind_contextvars(request_id=request_id)
+    request.state.correlation_id = correlation_id
+    span = trace_store.start_span("http.request", correlation_id)
     started = perf_counter()
+    structlog.contextvars.bind_contextvars(
+        request_id=request_id,
+        correlation_id=correlation_id,
+        trace_id=span["trace_id"],
+        span_id=span["span_id"],
+    )
+    route = "unmatched"
+    response_status = 500
     try:
         response = await call_next(request)
         route = getattr(request.scope.get("route"), "path", "unmatched")
+        response_status = response.status_code
         duration_ms = (perf_counter() - started) * 1000
-        request_metrics.observe(request.method, route, response.status_code, duration_ms)
+        request_metrics.observe(request.method, route, response_status, duration_ms)
         response.headers["X-Request-ID"] = request_id
-        logger.info("http_request", method=request.method, route=route, status_code=response.status_code, duration_ms=round(duration_ms, 2))
+        response.headers["X-Correlation-ID"] = correlation_id
+        response.headers["X-Trace-ID"] = span["trace_id"]
+        logger.info(
+            "http_request",
+            method=request.method,
+            route=route,
+            status_code=response_status,
+            duration_ms=round(duration_ms, 2),
+        )
         return response
-    except Exception:
+    except Exception as exc:
         route = getattr(request.scope.get("route"), "path", "unmatched")
-        logger.exception("http_request_failed", method=request.method, route=route)
+        logger.error(
+            "http_request_failed",
+            method=request.method,
+            route=route,
+            error_type=type(exc).__name__,
+        )
         raise
     finally:
+        trace_store.finish_span(
+            span,
+            started,
+            status="error" if response_status >= 500 else "ok",
+            attributes={
+                "method": request.method,
+                "route": route,
+                "status_code": response_status,
+            },
+        )
         structlog.contextvars.clear_contextvars()
 
 
@@ -374,7 +412,11 @@ async def export_safe_diagnostics(request: Request):
             "max_pending_events": settings.max_pending_events,
         },
         "http_metrics": request_metrics.snapshot(),
+        "traces": trace_store.snapshot(),
         "privacy": {
+            "trace_payloads_included": False,
+            "trace_retention": "last 500 spans in process memory",
+            "request_ids_are_client_supplied_or_generated": True,
             "credentials_included": False,
             "request_bodies_included": False,
             "filesystem_paths_included": False,
