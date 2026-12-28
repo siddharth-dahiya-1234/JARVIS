@@ -3,7 +3,13 @@ name: Windows Release Bundle
 on:
   workflow_dispatch:
   push:
+    branches: [feat/part-3-integrations]
     tags: ["v*"]
+    paths:
+      - "apps/backend/**"
+      - "apps/desktop/**"
+      - "scripts/build-backend.ps1"
+      - ".github/workflows/windows-release.yml"
 
 permissions:
   contents: read
