@@ -272,6 +272,13 @@ class Database:
         await self.connection.commit()
         return cursor.rowcount == 1
 
+    async def count_active_tasks(self) -> int:
+        async with self.connection.execute(
+            "SELECT COUNT(*) FROM tasks WHERE status IN ('QUEUED', 'RUNNING')"
+        ) as cursor:
+            row = await cursor.fetchone()
+        return int(row[0]) if row else 0
+
     async def create_task(self, goal: str, priority: int) -> dict:
         task_id = str(uuid4())
         async with self.connection.execute(
