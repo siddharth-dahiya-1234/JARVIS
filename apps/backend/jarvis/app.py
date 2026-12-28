@@ -83,28 +83,81 @@ async def request_context(request: Request, call_next):
 
 @app.get("/api/v1/health", response_model=HealthResponse)
 async def health():
-    return HealthResponse(
-        status="READY",
-        version="0.1.0",
-        services=[
-            ServiceHealth(service_id="backend", state=ServiceState.READY, message="API process is running."),
-            ServiceHealth(service_id="database", state=ServiceState.READY, message="SQLite is connected."),
-            ServiceHealth(service_id="credential_vault", state=ServiceState.READY, message="OS credential vault adapter loaded."),
-        ],
-    )
+    database_ready = database._connection is not None
+    services = [
+        ServiceHealth(
+            service_id="backend",
+            state=ServiceState.READY,
+            message="API process is running.",
+        ),
+        ServiceHealth(
+            service_id="database",
+            state=ServiceState.READY if database_ready else ServiceState.FAILED,
+            message="SQLite connection is open." if database_ready else "SQLite is not connected.",
+        ),
+    ]
+    try:
+        provider_status = providers.status()
+        configured = [
+            item["provider_id"] for item in provider_status
+            if item.get("configured") or item["provider_id"] == "ollama"
+        ]
+        services.append(
+            ServiceHealth(
+                service_id="credential_vault",
+                state=ServiceState.READY,
+                message="Provider credential status can be read from the OS vault.",
+            )
+        )
+        services.append(
+            ServiceHealth(
+                service_id="model_router",
+                state=ServiceState.READY if configured else ServiceState.NOT_CONFIGURED,
+                message=(
+                    "At least one model provider is configured or locally available."
+                    if configured
+                    else "No cloud provider credentials are configured; local Ollama may still be started separately."
+                ),
+            )
+        )
+    except Exception:
+        services.extend([
+            ServiceHealth(
+                service_id="credential_vault",
+                state=ServiceState.DEGRADED,
+                message="The operating-system credential vault could not be queried.",
+            ),
+            ServiceHealth(
+                service_id="model_router",
+                state=ServiceState.NOT_CONFIGURED,
+                message="Provider availability could not be verified.",
+            ),
+        ])
+    for service_id, message in (
+        ("voice", "Voice capture and speech services are not connected."),
+        ("desktop_automation", "Native Windows automation is not connected."),
+        ("browser", "The browser automation worker is not connected."),
+        ("vision", "Vision inference is not connected."),
+    ):
+        services.append(
+            ServiceHealth(service_id=service_id, state=ServiceState.NOT_CONFIGURED, message=message)
+        )
+    overall = "READY" if database_ready else "DEGRADED"
+    return HealthResponse(status=overall, version="0.1.0", services=services)
 
 
 @app.get("/api/v1/services")
 async def service_registry():
+    report = await health()
     return {
         "services": [
-            {"service_id": "backend", "state": "READY"},
-            {"service_id": "database", "state": "READY"},
-            {"service_id": "credential_vault", "state": "READY"},
-            {"service_id": "model_router", "state": "NOT_CONFIGURED"},
-            {"service_id": "voice", "state": "NOT_CONFIGURED"},
-            {"service_id": "desktop_automation", "state": "NOT_CONFIGURED"},
-            {"service_id": "browser", "state": "NOT_CONFIGURED"},
+            {
+                "service_id": item.service_id,
+                "state": item.state.value,
+                "message": item.message,
+                "checked_at": item.checked_at,
+            }
+            for item in report.services
         ]
     }
 
