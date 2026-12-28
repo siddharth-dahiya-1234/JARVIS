@@ -3,6 +3,7 @@ import json
 import secrets
 import sqlite3
 from time import perf_counter
+from typing import Annotated
 
 import httpx
 from contextlib import asynccontextmanager
@@ -247,7 +248,7 @@ async def create_database_backup(request: Request):
 @app.post("/api/v1/voice/transcribe")
 async def transcribe_voice(
     request: Request,
-    audio: UploadFile = File(...),
+    audio: Annotated[UploadFile, File()],
     language: str | None = None,
 ):
     _require_local_session(request)
