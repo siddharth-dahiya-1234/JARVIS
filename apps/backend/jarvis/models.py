@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -43,6 +43,33 @@ class ErrorDetail(BaseModel):
 
 class ErrorResponse(BaseModel):
     error: ErrorDetail
+
+
+class UserSettings(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    voice_mode: Literal["push_to_talk", "wake_word", "disabled"] = "push_to_talk"
+    max_active_tasks: int = Field(default=100, ge=1, le=1000)
+    max_pending_events: int = Field(default=5000, ge=100, le=100000)
+    max_workspace_scan_bytes: int = Field(default=100_000_000, ge=1_000_000, le=2_000_000_000)
+
+
+class UserSettingsUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] | None = None
+    voice_mode: Literal["push_to_talk", "wake_word", "disabled"] | None = None
+    max_active_tasks: int | None = Field(default=None, ge=1, le=1000)
+    max_pending_events: int | None = Field(default=None, ge=100, le=100000)
+    max_workspace_scan_bytes: int | None = Field(default=None, ge=1_000_000, le=2_000_000_000)
+
+
+class SettingsImport(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    schema_version: Literal[1]
+    config: UserSettings
 
 
 class TaskCreate(BaseModel):
