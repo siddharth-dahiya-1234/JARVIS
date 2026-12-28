@@ -93,7 +93,7 @@ tool_registry.register(
     lambda arguments: _research_page_with_budget(arguments["url"]),
 )
 agent_registry = AgentRegistry()
-orchestrator = AgentOrchestrator(database, model_router, agent_registry)
+orchestrator = AgentOrchestrator(database, model_router, agent_registry, tool_registry=tool_registry)
 central_brain = CentralAIBrain(model_router, pricing=json.loads(settings.model_pricing_json))
 approval_service = ApprovalService(database)
 voice_service = VoiceService(settings.voice_model, settings.voice_model_dir)

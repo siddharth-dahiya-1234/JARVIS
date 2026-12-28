@@ -37,6 +37,9 @@ class ToolRegistry:
             ToolPolicy(tool_id=definition.tool_id, permission=definition.permission)
         )
 
+    def get_definition(self, tool_id: str) -> ToolDefinition | None:
+        return self._definitions.get(tool_id)
+
     def requires_approval(self, tool_id: str) -> bool:
         definition = self._definitions.get(tool_id)
         if definition is None:

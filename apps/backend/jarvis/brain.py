@@ -36,6 +36,12 @@ class ContextSource(BaseModel):
     characters: int = Field(ge=0)
 
 
+class BrainToolCall(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tool_id: str = Field(pattern=r"^[a-z][a-z0-9_.-]{0,79}$")
+    arguments: dict[str, Any] = Field(default_factory=dict, max_length=10)
+
+
 class BrainPlanStep(BaseModel):
     model_config = ConfigDict(extra="forbid")
     step_id: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")
@@ -45,6 +51,7 @@ class BrainPlanStep(BaseModel):
     budget_seconds: int = Field(default=60, ge=1, le=300)
     checkpoint: str = Field(default="", max_length=240)
     stop_condition: str = Field(default="Complete assigned work or report a blocker.", max_length=240)
+    tool_calls: list[BrainToolCall] = Field(default_factory=list, max_length=3)
 
 
 class BrainPlan(BaseModel):

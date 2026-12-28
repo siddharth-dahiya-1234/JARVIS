@@ -13,7 +13,7 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 ## Current checkpoint
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Current branch head: 71daf97356779702de8053d3e15e761cfae53eb8. Part 1 is verified: Backend, Frontend, Native Desktop and Security/Supply Chain passed on exact SHA `530c1dd`.
+- Current branch head: 59f31985d03b21943764899424b9af2372929a94. Part 1 is verified: Backend, Frontend, Native Desktop and Security/Supply Chain passed on exact SHA `530c1dd`.
 - Backend CI on the earlier head `5220ecce504c4676e7db8f160f86a75a5bba777b` exposed 3 failures (174 passed): stop-word-only memory retrieval returned a zero-score vector candidate; approved ingestion returned HTTP 200 despite its declared 201 contract; and migration-version assertions expected 2 after migration 3. The schema-version assertions have since been corrected in commits `b506388` and `9622a02`.
 - Commit `13d42b0` is now verified: Backend, Native Desktop, Frontend, Security/Supply Chain and API TypeScript contract generation all passed on that exact SHA.
 - Feature-first implementation is now the active phase. Build vertical slices end-to-end before scheduling the full regression/security qualification pass.
@@ -400,7 +400,7 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - [x] Confirm Part 1 feature acceptance and define Part 2/3 scope; PR remains draft and unmerged.
 
 ### Part 2 — Remaining feature integration (active chat)
-- [ ] Implement remaining specialist tools and agent handoffs using default-deny permissions and approval gates. Data Analyst CSV analysis, Documents read-only extraction, and System read-only diagnostics now have scoped agent tools; actual autonomous orchestration of tool calls remains outstanding.
+- [ ] Implement remaining specialist tools and agent handoffs using default-deny permissions and approval gates. Data Analyst CSV analysis, Documents read-only extraction, and System diagnostics have scoped tools. This slice adds bounded planner-requested tool calls for assigned read-only tools; end-to-end agent tool invocation remains pending CI verification.
 - [ ] Verify and qualify the Data Analyst CSV analysis slice: bounded parsing, numeric/categorical summaries, protected API, scoped agent tool, desktop Data Workbench and API contract generation are implemented; CI is awaiting workflow approval on the PR.
 - [ ] Complete browser research reports, citations, PDF/document reading and persistent research sessions.
 - [ ] Integrate Windows desktop automation, file/document workflows, data analysis, productivity, communication and media capabilities. CSV Data Workbench and read-only TXT/Markdown/CSV/JSON/YAML/XML/DOCX extraction have been implemented; PDF extraction and native file picker/import remain open.
@@ -434,3 +434,5 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - 2026-12-28 — Added a safe DOCX/text document extraction slice with size and archive-entry limits, no macro execution, protected API, Documents-agent tool and desktop Documents Workbench. PDF extraction is not yet implemented.
 
 - 2026-12-28 — Part 2 system-monitor slice in progress: authenticated read-only CPU/memory/disk/uptime/top-process snapshot, System-agent tool and desktop System Monitor panel. No process command lines, environment variables or process-control actions are exposed.
+
+- 2026-12-28 — Added tool-aware specialist orchestration: planner can request up to three registered read-only tools per step; orchestrator enforces each agent’s explicit tool allowlist, rejects side-effect/privileged tools, executes through the shared authorization registry, and passes/persists verified results for specialist reasoning. Tests cover allowed execution and unassigned-tool denial. CI pending.
