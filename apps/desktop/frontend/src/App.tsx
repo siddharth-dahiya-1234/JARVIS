@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import SecurityConsole from "./SecurityConsole";
 import {
   Activity, Bot, BrainCircuit, Cpu, Database, FolderSearch, Gauge,
   Headphones, Layers3, Monitor, Network, Radio, ShieldCheck,
@@ -215,6 +216,8 @@ function App() {
           )) : <div className="empty">No tasks queued yet.</div>}</section>
           <section className="panel"><div className="panel-head"><div><div className="eyebrow">PROVIDER LAYER</div><h3>AI connections</h3></div></div>{providers.map(provider => <div className="provider" key={provider.provider_id}><span>{provider.display_name}</span><span className={provider.configured ? "tag ready" : "tag"}>{provider.state}</span></div>)}</section>
         </div>
+
+        <SecurityConsole />
 
         <section className="panel chat-panel"><div className="panel-head"><div><div className="eyebrow">CONVERSATIONAL INTELLIGENCE</div><h3>Talk to JARVIS</h3></div><select value={chatProvider} onChange={e => setChatProvider(e.target.value)}><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Gemini</option><option value="ollama">Ollama local</option></select></div><form className="chat-form" onSubmit={sendChat}><input value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Ask JARVIS something..." /><button disabled={chatBusy}>{chatBusy ? "Thinking..." : "Send"}</button></form>{chatReply && <div className="chat-reply">{chatReply}</div>}<small className="chat-note">Provider credentials must be configured locally. Responses are not streamed yet.</small></section>
 
