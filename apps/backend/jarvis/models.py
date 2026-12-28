@@ -119,3 +119,8 @@ class FileSearch(BaseModel):
 class FileContentSearch(BaseModel):
     query: str = Field(min_length=1, max_length=500)
     limit: int = Field(default=50, ge=1, le=100)
+
+
+
+class BrowserURLRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=2048)
