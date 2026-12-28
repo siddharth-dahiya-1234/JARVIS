@@ -71,3 +71,15 @@ async def test_browser_validation_returns_public_dns_answers(monkeypatch):
     assert result["url"] == "https://example.com/research"
     assert result["resolved_addresses"] == ["93.184.216.34"]
     assert result["fetch_enabled"] is False
+
+
+@pytest.mark.asyncio
+async def test_browser_validation_blocks_dns_rebinding_style_private_resolution(monkeypatch):
+    def private_answer(host, port, type):
+        return [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.1.20", port)),
+        ]
+
+    monkeypatch.setattr(browser.socket, "getaddrinfo", private_answer)
+    with pytest.raises(BrowserURLPolicyError, match="Private"):
+        await validate_public_https_url("https://192.168.1.20.nip.io/")
