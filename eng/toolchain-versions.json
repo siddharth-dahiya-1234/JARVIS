@@ -1,11 +1,12 @@
 {
   "schema_version": 1,
   "client_platform": {
-    "windows": "Windows 11 25H2 or later",
+    "windows": "Windows 11 25H2 (build 26200) or later",
     "architecture": "x64",
     "arm64": "not yet qualified",
     "minimum_webview2": "Evergreen Runtime",
-    "webview2_update_policy": "Evergreen auto-updates; do not freeze the runtime version"
+    "webview2_update_policy": "Evergreen auto-updates; do not freeze the runtime version",
+    "minimum_windows_build": 26200
   },
   "ci": {
     "runner": "windows-2025",
