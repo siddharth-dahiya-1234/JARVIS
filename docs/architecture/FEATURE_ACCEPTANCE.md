@@ -69,7 +69,7 @@ Current implementation update (2026-12-28): the current vertical slice includes 
 | Workstream | Implemented now | Remaining acceptance evidence |
 |---|---|---|
 | PDF documents | Optional `pypdf` extra restored in the backend manifest and lockfile; bounded page-aware extraction, Documents Workbench discovery and validation | OCR/scanned PDFs, layout/table fidelity and Office formats remain open. |
-| Productivity | SQLite reminder CRUD, timezone-aware UTC storage, atomic due-item claim, idempotent delivery state and opt-in desktop notifications while the app is running | Recurrence, snooze, quiet hours, missed-alert recovery, independent Windows scheduler and calendar sync remain open. |
+| Productivity | SQLite reminder CRUD, timezone-aware UTC storage, daily/weekday/weekly/monthly recurrence, snooze, atomic due-item claim, idempotent delivery state and opt-in desktop notifications while the app is running | Quiet hours, missed-alert recovery, independent Windows scheduler and external calendar sync remain open. |
 | Windows desktop automation | No unrestricted shell, PowerShell, arbitrary keystroke or click execution is exposed | Implement a UIA-first native helper with allowlisted targets, preview, single-use approval, cancellation and post-action verification. |
 | Browser agent | DNS-pinned, read-only public HTTPS page research with bounded redirects, response size and timeouts | Interactive Playwright workflows, isolated profiles, download safety and MFA/CAPTCHA pause remain open. |
 | Communication | Credential-vault foundation and approval framework exist | Gmail/Outlook OAuth, mailbox read/search, draft preview and separately approved send actions require provider setup and consent. |
