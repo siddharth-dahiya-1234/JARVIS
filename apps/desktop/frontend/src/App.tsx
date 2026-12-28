@@ -46,42 +46,70 @@ function App() {
   const [conversationBusy, setConversationBusy] = useState(false);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
 
-  async function refresh() {
+  async function refresh(tokenOverride?: string | null) {
+    const activeToken = tokenOverride === undefined ? sessionToken : tokenOverride;
     try {
-      const [h, p, t, c] = await Promise.all([
-        fetch(`${API}/health`), fetch(`${API}/providers`),
-        fetch(`${API}/tasks`), fetch(`${API}/conversations`)
+      const [healthResponse, providerResponse] = await Promise.all([
+        fetch(`${API}/health`),
+        fetch(`${API}/providers`),
       ]);
-      if (!h.ok || !p.ok || !t.ok || !c.ok) throw new Error("Backend returned an error");
-      setHealth(await h.json());
-      setProviders((await p.json()).providers);
-      setTasks((await t.json()).tasks);
-      setConversations((await c.json()).conversations);
+      if (!healthResponse.ok || !providerResponse.ok) throw new Error("Backend returned an error");
+      setHealth(await healthResponse.json());
+      setProviders((await providerResponse.json()).providers);
+      if (!activeToken) {
+        setTasks([]);
+        setConversations([]);
+        setError("Unlock the Security Console to access private JARVIS data.");
+        return;
+      }
+      const headers = { "X-Jarvis-Session": activeToken };
+      const [taskResponse, conversationResponse] = await Promise.all([
+        fetch(`${API}/tasks`, { headers }),
+        fetch(`${API}/conversations`, { headers }),
+      ]);
+      if (!taskResponse.ok || !conversationResponse.ok) {
+        if (taskResponse.status === 401 || conversationResponse.status === 401) {
+          setSessionToken(null);
+          throw new Error("Local session expired. Unlock the Security Console again.");
+        }
+        throw new Error("Could not load private JARVIS data.");
+      }
+      setTasks((await taskResponse.json()).tasks);
+      setConversations((await conversationResponse.json()).conversations);
       setError("");
-    } catch {
-      setHealth(null);
-      setError("Backend unavailable. Start the JARVIS backend service.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Backend unavailable. Check the JARVIS service.");
     }
   }
 
   useEffect(() => {
     let active = true;
-    void invoke<string>("start_backend")
-      .catch(() => undefined)
-      .finally(() => {
-        if (active) void refresh();
-      });
-    void invoke<string | null>("load_local_session_token")
-      .then(token => {
+    async function initialize() {
+      let token: string | null = null;
+      try {
+        token = await invoke<string | null>("load_local_session_token");
         if (active && token) setSessionToken(token);
-      })
-      .catch(() => undefined);
+      } catch {
+        // A first-run session can be entered manually in the Security Console.
+      }
+      try {
+        await invoke<string>("start_backend");
+      } catch {
+        // Health polling below presents the actual backend state.
+      }
+      if (active) await refresh(token);
+    }
+    void initialize();
     const timer = window.setInterval(() => void refresh(), 5000);
     return () => {
       active = false;
       window.clearInterval(timer);
     };
   }, []);
+
+  useEffect(() => {
+    if (health && sessionToken) void refresh(sessionToken);
+  }, [sessionToken]);
 
   function navigateTo(sectionId: string) {
     document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -107,7 +135,7 @@ function App() {
     try {
       const response = await fetch(`${API}/chat`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(sessionToken ? { "X-Jarvis-Session": sessionToken } : {}) },
         body: JSON.stringify({ conversation_id: conversationId, provider: chatProvider, messages: [{ role: "user", content: chatText.trim() }] }),
       });
       const data = await response.json();
@@ -130,7 +158,7 @@ function App() {
     setConversationBusy(true);
     setError("");
     try {
-      const response = await fetch(`${API}/conversations/${id}/messages`);
+      const response = await fetch(`${API}/conversations/${id}/messages`, { headers: sessionToken ? { "X-Jarvis-Session": sessionToken } : {} });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Could not load conversation.");
       setConversationId(id);
@@ -153,7 +181,7 @@ function App() {
   async function deleteConversation() {
     if (!conversationId || !window.confirm("Permanently delete this conversation and its messages?")) return;
     try {
-      const response = await fetch(`${API}/conversations/${conversationId}`, { method: "DELETE" });
+      const response = await fetch(`${API}/conversations/${conversationId}`, { method: "DELETE", headers: sessionToken ? { "X-Jarvis-Session": sessionToken } : {} });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Could not delete conversation.");
       startNewConversation();
@@ -167,7 +195,7 @@ function App() {
     try {
       const response = await fetch(`${API}/tasks/${taskId}/execute`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(sessionToken ? { "X-Jarvis-Session": sessionToken } : {}) },
         body: JSON.stringify({ provider: chatProvider }),
       });
       const data = await response.json();
@@ -203,7 +231,7 @@ function App() {
     if (taskSteps[taskId]) return;
     setLoadingSteps(taskId);
     try {
-      const response = await fetch(`${API}/tasks/${taskId}/steps`);
+      const response = await fetch(`${API}/tasks/${taskId}/steps`, { headers: sessionToken ? { "X-Jarvis-Session": sessionToken } : {} });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Could not load specialist steps.");
       setTaskSteps(current => ({ ...current, [taskId]: data.steps }));
@@ -219,7 +247,7 @@ function App() {
     if (!goal.trim()) return;
     const response = await fetch(`${API}/tasks`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(sessionToken ? { "X-Jarvis-Session": sessionToken } : {}) },
       body: JSON.stringify({ goal: goal.trim() }),
     });
     if (!response.ok) {
@@ -299,7 +327,7 @@ function App() {
         </div>
 
         <SecurityConsole onSessionToken={setSessionToken} />
-        <MemoryManager />
+        <MemoryManager sessionToken={sessionToken} />
 
         <section className="panel chat-panel">
           <div className="panel-head">
