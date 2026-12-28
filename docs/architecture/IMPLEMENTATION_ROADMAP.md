@@ -159,3 +159,5 @@ For each feature, create a task/issue with:
 - Documentation update.
 
 Do not mark a phase complete merely because code compiles.
+
+Current implementation update (2026-12-28): the backend now includes an explicit task execution endpoint and a bounded multi-agent reasoning orchestrator. Specialist plans are limited to five steps, agent IDs are checked against the registry, and step states/results are persisted in SQLite. This does not yet grant agents external tool, browser, or desktop permissions.
