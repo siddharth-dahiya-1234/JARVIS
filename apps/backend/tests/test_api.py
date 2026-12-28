@@ -4,6 +4,17 @@ from fastapi.testclient import TestClient
 from jarvis.app import app
 
 
+def wait_for_task_completion(client, task_id: str):
+    import time
+
+    for _ in range(100):
+        task = client.get(f"/api/v1/tasks/{task_id}").json()
+        if task["status"] != "RUNNING":
+            return task
+        time.sleep(0.01)
+    return client.get(f"/api/v1/tasks/{task_id}").json()
+
+
 def test_health_is_real_and_ready():
     with TestClient(app) as client:
         response = client.get("/api/v1/health")
@@ -130,7 +141,7 @@ def test_task_execution_runs_in_background_and_persists_result(monkeypatch):
             json={"provider": "openai"},
         )
         assert started.status_code == 202
-        task = client.get(f"/api/v1/tasks/{task_id}").json()
+        task = wait_for_task_completion(client, task_id)
         assert task["status"] == "COMPLETED"
         assert task["result"]["text"] == "Project is progressing."
 
@@ -165,7 +176,7 @@ def test_task_execution_persists_provider_failure(monkeypatch):
             json={"provider": "openai"},
         )
         assert started.status_code == 202
-        task = client.get(f"/api/v1/tasks/{task_id}").json()
+        task = wait_for_task_completion(client, task_id)
         assert task["status"] == "FAILED"
         assert "not configured" in task["result"]["error"]
 
