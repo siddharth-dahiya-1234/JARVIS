@@ -160,7 +160,7 @@ function App() {
       setConversationId(data.conversation_id);
       setChatReply(data.text);
       setChatText("");
-      const privateHeaders = sessionToken ? { "X-Jarvis-Session": sessionToken } : {};
+      const privateHeaders: Record<string, string> = sessionToken ? { "X-Jarvis-Session": sessionToken } : {};
       const historyResponse = await fetch(`${API}/conversations/${data.conversation_id}/messages`, { headers: privateHeaders });
       if (historyResponse.ok) setChatHistory((await historyResponse.json()).messages);
       const conversationResponse = await fetch(`${API}/conversations`, { headers: privateHeaders });
