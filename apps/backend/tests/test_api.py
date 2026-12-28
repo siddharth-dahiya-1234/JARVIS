@@ -258,6 +258,7 @@ def test_service_registry_reports_unconfigured_capabilities():
         assert services["database"]["state"] == "READY"
         assert services["voice"]["state"] == "NOT_CONFIGURED"
         assert services["browser"]["state"] == "NOT_CONFIGURED"
+        assert services["browser_research"]["state"] == "READY"
 
 
 def test_task_cannot_be_started_twice_after_completion(monkeypatch):
@@ -491,3 +492,28 @@ def test_browser_research_endpoint_returns_source_citation(monkeypatch):
         assert response.status_code == 200
         assert response.json()["source_url"] == "https://example.com"
         assert response.json()["title"] == "Verified page"
+
+
+
+def test_browser_research_tool_is_registered_and_returns_citations(monkeypatch):
+    async def fake_research(url):
+        return {
+            "source_url": url,
+            "status_code": 200,
+            "title": "Research result",
+            "description": "Test description",
+            "content": "Readable source text",
+            "truncated": False,
+            "redirect_count": 0,
+        }
+
+    monkeypatch.setattr("jarvis.app.research_page", fake_research)
+    with TestClient(app) as client:
+        tools = client.get("/api/v1/tools").json()["tools"]
+        assert any(item["tool_id"] == "browser.research_page" for item in tools)
+        response = client.post(
+            "/api/v1/tools/browser.research_page/execute",
+            json={"arguments": {"url": "https://example.com"}},
+        )
+        assert response.status_code == 200
+        assert response.json()["result"]["source_url"] == "https://example.com"
