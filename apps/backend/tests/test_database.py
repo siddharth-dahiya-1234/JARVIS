@@ -72,11 +72,11 @@ async def test_database_records_schema_version_and_rejects_newer_database(tmp_pa
     await database.connect()
     try:
         row = await database.connection.execute_fetchall("PRAGMA user_version")
-        assert row[0][0] == 5
+        assert row[0][0] == 6
         versions = await database.connection.execute_fetchall(
             "SELECT version FROM schema_version ORDER BY version"
         )
-        assert versions[-1][0] == 5
+        assert versions[-1][0] == 6
     finally:
         await database.close()
 
@@ -369,7 +369,7 @@ async def test_reminder_migration_persistence_and_timezone_fields(tmp_path):
         assert restored["notes"] == "Check build and test output"
         assert restored["completed_at"] is not None
         version = await second.connection.execute_fetchall("PRAGMA user_version")
-        assert version[0][0] == 5
+        assert version[0][0] == 6
     finally:
         await second.close()
 
