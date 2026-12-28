@@ -100,7 +100,7 @@ async def test_fetch_validates_every_redirect_target(monkeypatch):
             }
         raise BrowserURLPolicyError("blocked redirect")
 
-    async def request(url, host, address, timeout):
+    async def request(url, host, address, timeout, max_response_bytes):
         return 302, {"location": "https://127.0.0.1/admin"}, b""
 
     monkeypatch.setattr(browser, "validate_public_https_url", validation)
