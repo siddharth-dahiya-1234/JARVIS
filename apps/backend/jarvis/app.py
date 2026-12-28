@@ -815,7 +815,7 @@ async def research_browser_page(payload: BrowserURLRequest, request: Request):
 async def analyze_workspace_storage(request: Request):
     _require_local_session(request)
     try:
-        return app.state.files.analyze_storage()
+        return app.state.files.analyze_storage(max_hash_bytes=settings.max_workspace_scan_bytes)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
