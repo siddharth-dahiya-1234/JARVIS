@@ -175,6 +175,7 @@ function App() {
     if (sessionToken) {
       if (health) void refresh(sessionToken);
     } else {
+      chatAbortRef.current?.abort();
       setTasks([]);
       setConversations([]);
       setChatHistory([]);
@@ -308,6 +309,7 @@ function App() {
   }
 
   async function openConversation(id: string) {
+    stopChat();
     setConversationBusy(true);
     setError("");
     try {
@@ -326,10 +328,12 @@ function App() {
   }
 
   function startNewConversation() {
+    stopChat();
     setConversationId(null);
     setChatHistory([]);
     setChatReply("");
     setChatText("");
+    setChatMetrics(null);
   }
 
   async function deleteConversation() {
