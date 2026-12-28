@@ -130,6 +130,10 @@ async def test_task_cancellation_is_atomic_and_terminal(tmp_path: Path):
         assert final["result"]["error"] == "Stopped by test."
         final_steps = await database.list_task_steps(running["id"])
         assert all(step["status"] == "CANCELLED" for step in final_steps)
+        assert await database.update_task_step(
+            steps[0]["id"], "COMPLETED", "Late worker result."
+        ) is False
+        assert (await database.list_task_steps(running["id"]))[0]["status"] == "CANCELLED"
 
         completed = await database.create_task("Do not cancel completed work", 5)
         assert await database.claim_task(completed["id"]) is True
