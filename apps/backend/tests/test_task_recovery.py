@@ -45,7 +45,8 @@ async def test_recovery_does_not_change_queued_or_completed_tasks(tmp_path: Path
     try:
         queued = await database.create_task("Still waiting", 5)
         completed = await database.create_task("Already finished", 5)
-        await database.update_task(completed["id"], "COMPLETED", {"text": "Done"})
+        assert await database.claim_task(completed["id"]) is True
+        assert await database.update_task(completed["id"], "COMPLETED", {"text": "Done"}) is True
 
         assert await database.recover_interrupted_tasks() == 0
         assert (await database.get_task(queued["id"]))["status"] == "QUEUED"
@@ -71,5 +72,26 @@ async def test_task_claim_is_atomic_and_allows_failed_task_retry(tmp_path: Path)
 
         await database.update_task(task["id"], "COMPLETED", {"text": "finished"})
         assert await database.claim_task(task["id"]) is False
+        assert await database.update_task(task["id"], "FAILED", {"error": "late worker"}) is False
+        assert (await database.get_task(task["id"]))["result"] == {"text": "finished"}
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+async def test_task_state_transitions_reject_stale_or_invalid_updates(tmp_path: Path):
+    database = Database(tmp_path / "jarvis.sqlite3")
+    await database.connect()
+    try:
+        task = await database.create_task("Protect task state", 5)
+        assert await database.update_task(task["id"], "COMPLETED", {"text": "forged"}) is False
+        assert (await database.get_task(task["id"]))["status"] == "QUEUED"
+
+        assert await database.claim_task(task["id"]) is True
+        assert await database.update_task(task["id"], "RUNNING") is False
+        assert await database.update_task(task["id"], "COMPLETED", {"text": "valid"}) is True
+        assert await database.update_task(task["id"], "COMPLETED", {"text": "duplicate"}) is False
+        with pytest.raises(ValueError):
+            await database.update_task(task["id"], "CANCELLED")
     finally:
         await database.close()
