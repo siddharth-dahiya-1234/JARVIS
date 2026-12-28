@@ -1241,6 +1241,14 @@ async def stream_chat(payload: ChatRequest, request: Request):
             raise
         except ModelUnavailable as exc:
             yield event("error", {"code": "PROVIDER_UNAVAILABLE", "message": str(exc), "partial": bool(chunks)})
+        except ValueError as exc:
+            rejected_action_claim = "unverified external-action" in str(exc)
+            message = (
+                "Unverified external-action completion claim rejected; no turn was saved."
+                if rejected_action_claim
+                else "Model output failed validation; no turn was saved."
+            )
+            yield event("error", {"code": "OUTPUT_REJECTED", "message": message, "partial": bool(chunks)})
         except Exception:
             logger.warning("streaming_chat_failed", conversation_id=conversation_id)
             yield event("error", {"code": "STREAM_FAILED", "message": "The response stream failed. No partial assistant message was saved.", "partial": False})
