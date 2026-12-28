@@ -438,3 +438,5 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - 2026-12-28 — Added tool-aware specialist orchestration: planner can request up to three registered read-only tools per step; orchestrator enforces each agent’s explicit tool allowlist, rejects side-effect/privileged tools, executes through the shared authorization registry, and passes/persists verified results for specialist reasoning. Tests cover allowed execution and unassigned-tool denial. CI pending.
 
 - 2026-12-28 — Added bounded research.search_web and tasks.list read-only tools for Research and Personal agents. Tool outputs are now capped at 256 KiB before being returned to a model; task-list results expose only task metadata, not stored result payloads.
+
+- 2026-12-28 — Part 2 backend CI on `1a44de1` found one test-order/state leak: the research-agent preference had been disabled by an earlier persistence test. The research tool test now explicitly enables the agent before exercising its scoped tool. 200 other backend tests passed in that run.

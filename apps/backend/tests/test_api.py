@@ -1187,6 +1187,8 @@ def test_research_agent_search_tool_uses_configured_provider(monkeypatch):
     monkeypatch.setattr(app_module, "search_web", fake_search)
     monkeypatch.setattr(app_module.settings, "brave_search_api_key", None)
     with TestClient(app) as client:
+        enabled = client.patch("/api/v1/agents/research", json={"enabled": True})
+        assert enabled.status_code == 200
         response = client.post(
             "/api/v1/agents/research/tools/research.search_web/execute",
             json={"arguments": {"query": "test topic", "limit": 3}},
