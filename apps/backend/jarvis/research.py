@@ -1,6 +1,6 @@
 from bs4 import BeautifulSoup
 
-from .browser import BrowserFetchError, BrowserURLPolicyError, fetch_public_page
+from .browser import fetch_public_page
 
 
 def extract_readable_content(html: str, *, max_characters: int = 30000) -> dict:
