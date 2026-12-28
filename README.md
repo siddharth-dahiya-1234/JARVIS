@@ -66,7 +66,7 @@ Start here:
 | Service contracts | To be implemented in Phase 1–2 |
 | Application code | Desktop/backend vertical slice plus background task and multi-agent orchestration layers committed |
 | Windows frontend build | Production frontend build verified by CI; multi-agent task controls added |
-| Backend lint/tests | CI verification in progress after approval-broker and orchestration fixes |
+| Backend lint/tests | Backend lint and all tests passing in CI, including orchestration and approval-security coverage |
 | Model providers | OpenAI, Anthropic, Gemini and Ollama adapters implemented; credentials remain user-supplied |
 | Memory | Local SQLite storage, FTS search and deletion endpoints implemented |
 | Agents/tools | Specialist-agent reasoning orchestration, persisted task steps, and single-use approval-gated tool execution foundation implemented |
