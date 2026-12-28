@@ -119,7 +119,7 @@ async def test_fetch_enforces_redirect_limit(monkeypatch):
             "resolved_addresses": ["93.184.216.34"],
         }
 
-    async def request(url, host, address, timeout):
+    async def request(url, host, address, timeout, max_response_bytes):
         return 302, {"location": "/next"}, b""
 
     monkeypatch.setattr(browser, "validate_public_https_url", validation)
