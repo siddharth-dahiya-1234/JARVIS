@@ -1257,7 +1257,7 @@ def test_reminders_api_is_session_protected_and_persists_due_time(monkeypatch):
         assert denied.status_code == 401
         headers = {"X-Jarvis-Session": "reminder-test-token"}
         created = client.post("/api/v1/reminders", headers=headers, json=payload)
-        assert created.status_code == 201
+        assert created.status_code == 201, created.text
         item = created.json()
         assert item["title"] == payload["title"]
         assert item["timezone"] == "Asia/Kolkata"
