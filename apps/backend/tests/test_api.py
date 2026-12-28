@@ -50,3 +50,21 @@ def test_chat_endpoint_reports_missing_provider_key():
             },
         )
         assert response.status_code in {200, 503}
+
+
+def test_memory_create_search_and_delete():
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/v1/memory",
+            json={"category": "preference", "content": "Prefers concise explanations"},
+        )
+        assert created.status_code == 201
+        memory_id = created.json()["id"]
+        searched = client.post(
+            "/api/v1/memory/search",
+            json={"query": "concise explanations"},
+        )
+        assert searched.status_code == 200
+        assert any(item["id"] == memory_id for item in searched.json()["memories"])
+        deleted = client.delete(f"/api/v1/memory/{memory_id}")
+        assert deleted.status_code == 200
