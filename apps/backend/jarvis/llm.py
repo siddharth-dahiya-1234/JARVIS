@@ -24,10 +24,10 @@ class ModelCapabilities:
 
 
 MODEL_CAPABILITIES = {
-    "openai": ModelCapabilities("openai", "gpt-4.1", False, False, False, 1000000),
-    "anthropic": ModelCapabilities("anthropic", "claude-3-7-sonnet-latest", False, False, False, 200000),
-    "google": ModelCapabilities("google", "gemini-2.5-flash", False, False, False, 1000000),
-    "ollama": ModelCapabilities("ollama", "qwen2.5:7b", False, False, False, 32768, local=True),
+    "openai": ModelCapabilities("openai", "gpt-4.1", True, False, False, 1000000),
+    "anthropic": ModelCapabilities("anthropic", "claude-3-7-sonnet-latest", True, False, False, 200000),
+    "google": ModelCapabilities("google", "gemini-2.5-flash", True, False, False, 1000000),
+    "ollama": ModelCapabilities("ollama", "qwen2.5:7b", True, False, False, 32768, local=True),
 }
 
 
@@ -121,6 +121,148 @@ class ModelRouter:
         self._provider_failures[provider] = failures
         if transient and failures >= 2:
             self._provider_cooldown_until[provider] = monotonic() + min(30 * failures, 300)
+
+    async def stream_resilient(
+        self,
+        provider: str,
+        messages: list[dict[str, str]],
+        model: str | None = None,
+        fallback_providers: list[str] | None = None,
+    ):
+        """Stream provider deltas; fallback is allowed only before any text is emitted."""
+        candidates = list(dict.fromkeys([provider.lower(), *(fallback_providers or ["ollama", "google", "anthropic", "openai"])]))
+        failures: list[str] = []
+        for candidate in candidates:
+            if candidate not in MODEL_CAPABILITIES:
+                continue
+            health = self.provider_health(candidate)
+            if candidate == "ollama" and health == "UNKNOWN":
+                try:
+                    async with httpx.AsyncClient(timeout=1.0) as client:
+                        response = await client.get("http://127.0.0.1:11434/api/tags")
+                        response.raise_for_status()
+                    health = "READY"
+                except httpx.HTTPError:
+                    health = "UNAVAILABLE"
+            if health in {"NOT_CONFIGURED", "DEGRADED", "UNSUPPORTED", "UNAVAILABLE"}:
+                failures.append(f"{candidate}:{health}")
+                continue
+            for attempt in range(2):
+                emitted = False
+                try:
+                    async for delta in self._stream_provider(candidate, messages, model if candidate == provider else None):
+                        if not isinstance(delta, str) or not delta:
+                            continue
+                        emitted = True
+                        yield {"provider": candidate, "delta": delta, "fallback_used": candidate != provider}
+                    return
+                except (httpx.HTTPError, ModelUnavailable, ValueError) as exc:
+                    failures.append(f"{candidate}:{type(exc).__name__}")
+                    if emitted:
+                        raise ModelUnavailable("Provider stream was interrupted after partial output; the response is incomplete.") from exc
+                    if attempt == 0:
+                        await asyncio.sleep(0.25)
+                    else:
+                        self._mark_provider_failure(candidate, transient=True)
+        raise ModelUnavailable("No healthy configured provider could start a response stream. " + ", ".join(failures[-4:]))
+
+    async def _stream_provider(self, provider: str, messages: list[dict[str, str]], model: str | None):
+        selected_model = model or MODEL_CAPABILITIES[provider].default_model
+        if provider == "openai":
+            key = self.vault.get_secret("openai")
+            if not key:
+                raise ModelUnavailable("OpenAI is not configured.")
+            async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, read=90.0)) as client:
+                async with client.stream(
+                    "POST", "https://api.openai.com/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {key}"},
+                    json={"model": selected_model, "messages": messages, "stream": True},
+                ) as response:
+                    response.raise_for_status()
+                    async for line in response.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        payload = line[5:].strip()
+                        if payload == "[DONE]":
+                            break
+                        data = __import__("json").loads(payload)
+                        choices = data.get("choices", [])
+                        if choices:
+                            text = choices[0].get("delta", {}).get("content")
+                            if isinstance(text, str) and text:
+                                yield text
+            return
+
+        if provider == "anthropic":
+            key = self.vault.get_secret("anthropic")
+            if not key:
+                raise ModelUnavailable("Anthropic is not configured.")
+            system = "\\n".join(item["content"] for item in messages if item["role"] == "system")
+            conversation = [item for item in messages if item["role"] != "system"]
+            async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, read=90.0)) as client:
+                async with client.stream(
+                    "POST", "https://api.anthropic.com/v1/messages",
+                    headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                    json={"model": selected_model, "max_tokens": 4096, "system": system, "messages": conversation, "stream": True},
+                ) as response:
+                    response.raise_for_status()
+                    async for line in response.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = __import__("json").loads(line[5:].strip())
+                        if data.get("type") == "content_block_delta":
+                            delta = data.get("delta", {}).get("text")
+                            if isinstance(delta, str) and delta:
+                                yield delta
+            return
+
+        if provider == "google":
+            key = self.vault.get_secret("google")
+            if not key:
+                raise ModelUnavailable("Google Gemini is not configured.")
+            system = "\\n".join(item["content"] for item in messages if item["role"] == "system")
+            contents = [
+                {"role": "model" if item["role"] == "assistant" else "user", "parts": [{"text": item["content"]}]}
+                for item in messages if item["role"] != "system"
+            ]
+            body = {"contents": contents}
+            if system:
+                body["systemInstruction"] = {"parts": [{"text": system}]}
+            async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, read=90.0)) as client:
+                async with client.stream(
+                    "POST",
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{selected_model}:streamGenerateContent?alt=sse",
+                    headers={"x-goog-api-key": key},
+                    json=body,
+                ) as response:
+                    response.raise_for_status()
+                    async for line in response.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = __import__("json").loads(line[5:].strip())
+                        parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                        for part in parts:
+                            delta = part.get("text")
+                            if isinstance(delta, str) and delta:
+                                yield delta
+            return
+
+        if provider == "ollama":
+            async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, read=120.0)) as client:
+                async with client.stream(
+                    "POST", "http://127.0.0.1:11434/api/chat",
+                    json={"model": selected_model, "messages": messages, "stream": True},
+                ) as response:
+                    response.raise_for_status()
+                    async for line in response.aiter_lines():
+                        if not line.strip():
+                            continue
+                        data = __import__("json").loads(line)
+                        delta = data.get("message", {}).get("content")
+                        if isinstance(delta, str) and delta:
+                            yield delta
+            return
+        raise ModelUnavailable("Streaming is not supported by the selected provider.")
 
     async def complete(
         self,
