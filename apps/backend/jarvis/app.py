@@ -1,5 +1,7 @@
 import asyncio
 import secrets
+
+import httpx
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -98,10 +100,17 @@ async def health():
     ]
     try:
         provider_status = providers.status()
-        configured = [
+        configured_cloud = [
             item["provider_id"] for item in provider_status
-            if item.get("configured") or item["provider_id"] == "ollama"
+            if item.get("credential_required") and item.get("configured")
         ]
+        ollama_ready = False
+        try:
+            async with httpx.AsyncClient(timeout=0.5, trust_env=False) as client:
+                ollama_response = await client.get("http://127.0.0.1:11434/api/tags")
+                ollama_ready = ollama_response.status_code == 200
+        except httpx.HTTPError:
+            ollama_ready = False
         services.append(
             ServiceHealth(
                 service_id="credential_vault",
@@ -109,14 +118,15 @@ async def health():
                 message="Provider credential status can be read from the OS vault.",
             )
         )
+        provider_ready = bool(configured_cloud) or ollama_ready
         services.append(
             ServiceHealth(
                 service_id="model_router",
-                state=ServiceState.READY if configured else ServiceState.NOT_CONFIGURED,
+                state=ServiceState.READY if provider_ready else ServiceState.NOT_CONFIGURED,
                 message=(
-                    "At least one model provider is configured or locally available."
-                    if configured
-                    else "No cloud provider credentials are configured; local Ollama may still be started separately."
+                    "At least one provider has credentials configured or the local Ollama API responded."
+                    if provider_ready
+                    else "No cloud provider credentials are configured and the local Ollama API is not responding."
                 ),
             )
         )
