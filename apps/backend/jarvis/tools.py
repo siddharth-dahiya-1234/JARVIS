@@ -49,6 +49,15 @@ class ToolRegistry:
             for item in self._definitions.values()
         ]
 
+    def validate_arguments(self, tool_id: str, arguments: dict[str, Any]) -> None:
+        definition = self._definitions.get(tool_id)
+        if definition is None:
+            raise KeyError("Tool is not registered.")
+        unknown = set(arguments) - definition.allowed_arguments
+        missing = definition.required_arguments - set(arguments)
+        if unknown or missing:
+            raise ValueError("Tool arguments do not match the registered contract.")
+
     async def execute(
         self,
         tool_id: str,
@@ -59,10 +68,7 @@ class ToolRegistry:
         handler = self._handlers.get(tool_id)
         if definition is None or handler is None:
             raise KeyError("Tool is not registered.")
-        unknown = set(arguments) - definition.allowed_arguments
-        missing = definition.required_arguments - set(arguments)
-        if unknown or missing:
-            raise ValueError("Tool arguments do not match the registered contract.")
+        self.validate_arguments(tool_id, arguments)
         self.authorization.authorize(tool_id, approved=approved)
         result = handler(arguments)
         if hasattr(result, "__await__"):
