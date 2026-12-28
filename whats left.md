@@ -13,7 +13,7 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 ## Current checkpoint
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Current branch head: 530c1dd5375ab7987c5e3f7cf0db36ebe187bef8. Part 1 is verified: Backend, Frontend, Native Desktop and Security/Supply Chain passed on this exact SHA.
+- Current branch head: a2b1835b90370e670c6d5f6fbd1e89a6c0294fa9. Part 1 is verified: Backend, Frontend, Native Desktop and Security/Supply Chain passed on exact SHA `530c1dd`.
 - Backend CI on the earlier head `5220ecce504c4676e7db8f160f86a75a5bba777b` exposed 3 failures (174 passed): stop-word-only memory retrieval returned a zero-score vector candidate; approved ingestion returned HTTP 200 despite its declared 201 contract; and migration-version assertions expected 2 after migration 3. The schema-version assertions have since been corrected in commits `b506388` and `9622a02`.
 - Commit `13d42b0` is now verified: Backend, Native Desktop, Frontend, Security/Supply Chain and API TypeScript contract generation all passed on that exact SHA.
 - Feature-first implementation is now the active phase. Build vertical slices end-to-end before scheduling the full regression/security qualification pass.
@@ -401,7 +401,7 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 
 ### Part 2 — Remaining feature integration (active chat)
 - [ ] Implement remaining specialist tools and agent handoffs using default-deny permissions and approval gates.
-- [ ] Deliver Data Analyst CSV analysis with bounded parsing, summary statistics, protected API, agent tool and desktop Data Workbench.
+- [ ] Verify and qualify the Data Analyst CSV analysis slice: bounded parsing, numeric/categorical summaries, protected API, scoped agent tool, desktop Data Workbench and API contract generation are implemented; CI is awaiting workflow approval on the PR.
 - [ ] Complete browser research reports, citations, PDF/document reading and persistent research sessions.
 - [ ] Integrate Windows desktop automation, file/document workflows, data analysis, productivity, communication and media capabilities.
 - [ ] Connect remaining roadmap systems to real backend services and desktop workflows; remove decorative-only capability claims.
@@ -424,4 +424,5 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - 2026-12-28 — Part 1 feature implementation reached branch head 99da617d16b4a6cf6e2989f58b72edba2c5b5dbc. Automated release-style verification remains gated on GitHub Actions workflow approval; the draft PR remains open and unmerged.
 
 ## Part 2 progress log
+- 2026-12-28 — Implemented Data Analyst CSV vertical slice in commit `347e9ff`: 2 MB / 10,000-row / 100-column limits, numeric and categorical summaries, missing-value counts, sample preview, read-only semantics, protected endpoint, agent-scoped tool, desktop CSV picker/workbench and tests. OpenAPI contract generation completed as `a2b1835`; PR checks currently return `action_required` before jobs start, so this slice remains unverified until workflow approval and a clean exact-head run.
 - 2026-12-28 — Started CSV analysis vertical slice: bounded read-only workspace CSV parser, protected analysis endpoint, scoped Data Analyst tool and desktop Data Workbench. CI pending on this implementation.

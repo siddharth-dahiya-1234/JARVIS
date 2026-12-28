@@ -417,7 +417,7 @@ def test_chat_includes_saved_memories_only_after_explicit_opt_in(monkeypatch):
     observed = []
 
     async def fake_complete(provider, messages, model=None):
-        observed.append("\\n".join(item["content"] for item in messages if item["role"] == "system"))
+        observed.append("\n".join(item["content"] for item in messages if item["role"] == "system"))
         return {"provider": provider, "model": "test-model", "text": "Understood.", "usage": {}}
 
     monkeypatch.setattr("jarvis.app.model_router.complete_resilient", fake_complete)
@@ -1017,7 +1017,7 @@ def test_csv_analysis_api_requires_session_and_returns_bounded_summary(monkeypat
 
         app.state.files.root.mkdir(parents=True, exist_ok=True)
         (app.state.files.root / "sales.csv").write_text(
-            "amount,area\\n100,North\\n200,South\\n", encoding="utf-8"
+            "amount,area\n100,North\n200,South\n", encoding="utf-8"
         )
         response = client.post(
             "/api/v1/files/analyze-csv",
