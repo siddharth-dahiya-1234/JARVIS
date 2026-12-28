@@ -8,8 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "tauri": "tauri --config ../src-tauri/tauri.conf.json",
-    "tauri:dev": "tauri --config ../src-tauri/tauri.conf.json dev",
-    "tauri:build": "tauri --config ../src-tauri/tauri.conf.json build",
+    "tauri:dev": "tauri dev --config ../src-tauri/tauri.conf.json",
+    "tauri:build": "tauri build --config ../src-tauri/tauri.conf.json",
     "generate:api-types": "openapi-typescript openapi.json -o src/openapi.generated.d.ts",
     "test:a11y": "playwright test"
   },
