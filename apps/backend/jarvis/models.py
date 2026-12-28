@@ -2,12 +2,23 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Literal
 from uuid import uuid4
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+def _validate_iana_timezone(value: str | None) -> str | None:
+    if value is None:
+        return None
+    try:
+        ZoneInfo(value)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError("timezone must be a valid IANA time zone.") from exc
+    return value
 
 
 class ServiceState(StrEnum):
@@ -253,6 +264,11 @@ class ReminderCreate(BaseModel):
     timezone: str = Field(default="Asia/Kolkata", min_length=1, max_length=80)
     recurrence: Literal["none", "daily", "weekdays", "weekly", "monthly"] = "none"
 
+    @field_validator("timezone")
+    @classmethod
+    def validate_timezone(cls, value: str) -> str:
+        return _validate_iana_timezone(value)
+
 
 class ReminderUpdate(BaseModel):
     model_config = {"extra": "forbid"}
@@ -262,6 +278,11 @@ class ReminderUpdate(BaseModel):
     timezone: str | None = Field(default=None, min_length=1, max_length=80)
     recurrence: Literal["none", "daily", "weekdays", "weekly", "monthly"] | None = None
     completed: bool | None = None
+
+    @field_validator("timezone")
+    @classmethod
+    def validate_timezone(cls, value: str | None) -> str | None:
+        return _validate_iana_timezone(value)
 
 
 class ReminderSnooze(BaseModel):
