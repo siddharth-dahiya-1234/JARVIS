@@ -26,6 +26,17 @@ For credential writes through the API, configure a long random `JARVIS_LOCAL_TOK
 
 Provider keys are written to the OS credential backend through Python keyring. They are not stored in SQLite or source files. Use the provider credential endpoint only over the local desktop session. Never put keys in GitHub, screenshots, logs or chat.
 
+## Sensitive tool approvals
+
+Sensitive tools must be registered with an appropriate permission class. A caller cannot pass an `approved=true` flag. Instead, the local client creates an approval request for the exact tool and arguments, the user explicitly approves it using the local session token, and execution consumes that approval once. Requests expire after five minutes by default; a request cannot be reused for different arguments or a different tool.
+
+- `GET /api/v1/approvals`
+- `POST /api/v1/approvals`
+- `POST /api/v1/approvals/{approval_id}/approve`
+- `POST /api/v1/tools/{tool_id}/execute` with the returned `approval_id`
+
+Approval endpoints and sensitive execution require `X-Jarvis-Session`. Configure `JARVIS_LOCAL_TOKEN` as a long random local secret. The current built-in registry still contains only the safe UTC-time tool; no external side-effect tool is enabled yet.
+
 ## Tests
 
 ```powershell
