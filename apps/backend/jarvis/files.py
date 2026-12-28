@@ -55,3 +55,48 @@ class WorkspaceFileService:
         if path.stat().st_size > self.max_read_bytes:
             raise ValueError("File exceeds the configured text-read size limit.")
         return path.read_text(encoding="utf-8")
+
+    def search_content(
+        self,
+        query: str,
+        limit: int = 50,
+        max_files: int = 500,
+        max_file_bytes: int = 1_000_000,
+        max_total_bytes: int = 20_000_000,
+    ) -> list[dict]:
+        """Search a bounded set of UTF-8 text files without returning full file contents."""
+        needle = query.strip().casefold()
+        if not needle:
+            return []
+        text_suffixes = {
+            ".txt", ".md", ".rst", ".py", ".js", ".jsx", ".ts", ".tsx",
+            ".json", ".csv", ".html", ".htm", ".css", ".sql", ".yaml",
+            ".yml", ".toml", ".ini", ".cfg", ".log", ".xml", ".sh", ".ps1",
+        }
+        matches = []
+        scanned_bytes = 0
+        for item in self.list_files(limit=max_files):
+            if len(matches) >= limit or scanned_bytes >= max_total_bytes:
+                break
+            if item["suffix"] not in text_suffixes or item["size"] > max_file_bytes:
+                continue
+            try:
+                path = self._resolve(item["path"])
+                if path.is_symlink() or not path.is_file():
+                    continue
+                content = path.read_text(encoding="utf-8")
+                scanned_bytes += item["size"]
+            except (OSError, RuntimeError, UnicodeDecodeError, FileScopeError):
+                continue
+            for line_number, line in enumerate(content.splitlines(), start=1):
+                if needle in line.casefold():
+                    matches.append({
+                        "path": item["path"],
+                        "name": item["name"],
+                        "line": line_number,
+                        "snippet": line.strip()[:300],
+                        "modified_at": item["modified_at"],
+                    })
+                    if len(matches) >= limit:
+                        break
+        return matches
