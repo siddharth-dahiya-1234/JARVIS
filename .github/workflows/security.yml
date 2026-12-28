@@ -58,5 +58,4 @@ jobs:
           cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
           cargo install cargo-audit --locked
           cargo audit --manifest-path apps/desktop/src-tauri/Cargo.toml
-          cargo install cargo-license --locked
-          cargo license --manifest-path apps/desktop/src-tauri/Cargo.toml --json
+          python scripts/check_cargo_licenses.py
