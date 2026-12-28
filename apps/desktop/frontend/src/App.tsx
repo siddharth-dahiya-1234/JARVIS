@@ -294,7 +294,8 @@ function App() {
       if (err instanceof DOMException && err.name === "AbortError") {
         setChatReply(current => current ? current + "\n\n[Generation stopped. Partial response was not saved.]" : "Generation stopped.");
       } else {
-        setChatReply(err instanceof Error ? err.message : "Chat request failed.");
+        const message = err instanceof Error ? err.message : "Chat request failed.";
+        setChatReply(current => current ? current + "\\n\\n[" + message + "]" : message);
       }
     } finally {
       if (chatAbortRef.current === controller) chatAbortRef.current = null;
