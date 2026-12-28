@@ -1,3 +1,5 @@
+import json
+import math
 from functools import lru_cache
 from pathlib import Path
 from ipaddress import ip_address
@@ -32,8 +34,29 @@ class Settings(BaseSettings):
     min_free_disk_mb: int = Field(default=2048, ge=256, le=1048576)
     min_free_gpu_mb: int = Field(default=512, ge=0, le=65536)
     max_cpu_percent: float = Field(default=95.0, ge=50.0, le=100.0)
+    model_pricing_json: str = "{}"
     max_provider_requests_per_minute: int = Field(default=60, ge=1, le=600)
     max_network_requests_per_minute: int = Field(default=120, ge=1, le=1200)
+
+    @field_validator("model_pricing_json")
+    @classmethod
+    def validate_model_pricing(cls, value: str) -> str:
+        if len(value) > 20000:
+            raise ValueError("Model pricing configuration is too large.")
+        try:
+            payload = json.loads(value)
+        except json.JSONDecodeError as exc:
+            raise ValueError("Model pricing configuration must be valid JSON.") from exc
+        if not isinstance(payload, dict) or len(payload) > 100:
+            raise ValueError("Model pricing configuration must be an object with at most 100 entries.")
+        for model, rates in payload.items():
+            if not isinstance(model, str) or not model or not isinstance(rates, dict):
+                raise ValueError("Each pricing entry must map a model name to an object.")
+            for key in ("input_per_million_usd", "output_per_million_usd"):
+                rate = rates.get(key)
+                if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not math.isfinite(rate) or rate < 0 or rate > 100000:
+                    raise ValueError("Model token prices must be finite non-negative USD rates per million tokens.")
+        return value
 
     @field_validator("host")
     @classmethod
