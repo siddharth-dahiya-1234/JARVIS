@@ -488,6 +488,11 @@ async def provider_status():
     return {"providers": providers.status()}
 
 
+@app.get("/api/v1/models")
+async def model_capabilities():
+    return {"models": model_router.capability_registry()}
+
+
 @app.get("/api/v1/voice/status")
 async def voice_status():
     return voice_service.status()
