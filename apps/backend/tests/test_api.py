@@ -273,6 +273,9 @@ def test_service_registry_reports_unconfigured_capabilities():
         assert services["voice"]["state"] == "NOT_CONFIGURED"
         assert services["browser"]["state"] == "NOT_CONFIGURED"
         assert services["browser_research"]["state"] == "READY"
+        assert services["productivity"]["state"] == "DEGRADED"
+        assert services["productivity"]["reason_code"] == "LOCAL_REMINDERS_READY_CALENDAR_PENDING"
+        assert services["documents"]["state"] in {"READY", "DEGRADED"}
 
 
 def test_task_cannot_be_started_twice_after_completion(monkeypatch):
