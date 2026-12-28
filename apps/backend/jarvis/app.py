@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import secrets
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -83,8 +84,18 @@ async def provider_status():
     return {"providers": providers.status()}
 
 
+def _require_local_session(request: Request) -> None:
+    configured_token = settings.local_token
+    supplied_token = request.headers.get("X-Jarvis-Session", "")
+    if not configured_token:
+        raise HTTPException(status_code=503, detail="Credential management is locked until JARVIS_LOCAL_TOKEN is configured.")
+    if not secrets.compare_digest(supplied_token, configured_token):
+        raise HTTPException(status_code=401, detail="A valid local JARVIS session is required.")
+
+
 @app.put("/api/v1/providers/{provider_id}/credential")
-async def save_provider_credential(provider_id: str, payload: dict):
+async def save_provider_credential(provider_id: str, payload: dict, request: Request):
+    _require_local_session(request)
     if provider_id not in {"openai", "anthropic", "google"}:
         raise HTTPException(status_code=404, detail="Unknown credential-based provider.")
     secret = payload.get("api_key")
@@ -98,7 +109,8 @@ async def save_provider_credential(provider_id: str, payload: dict):
 
 
 @app.delete("/api/v1/providers/{provider_id}/credential")
-async def remove_provider_credential(provider_id: str):
+async def remove_provider_credential(provider_id: str, request: Request):
+    _require_local_session(request)
     if provider_id not in {"openai", "anthropic", "google"}:
         raise HTTPException(status_code=404, detail="Unknown provider.")
     vault.delete_secret(provider_id)
