@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   frontend:
-    runs-on: windows-latest
+    runs-on: windows-2025
     defaults:
       run:
         working-directory: apps/desktop/frontend
@@ -20,6 +20,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "26.15.1"
       - run: npm install
       - run: npm run build
