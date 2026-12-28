@@ -63,7 +63,7 @@ class ResourceBudget:
         process = psutil.Process()
         memory = psutil.virtual_memory()
         disk_path = self.data_dir if self.data_dir.exists() else self.data_dir.parent
-        disk = psutil.disk_usage(disk_path)
+        disk = psutil.disk_usage(str(disk_path))
         cpu_percent = psutil.cpu_percent(interval=None)
         gpu = self._gpu_memory()
         return {
