@@ -209,6 +209,7 @@ async def health():
             reason_code="DATABASE_CONNECTED" if database_ready else "DATABASE_DISCONNECTED",
         ),
     ]
+    provider_ready = False
     try:
         provider_status = providers.status()
         configured_cloud = [
@@ -257,6 +258,14 @@ async def health():
                 reason_code="PROVIDER_STATUS_UNKNOWN",
             ),
         ])
+    services.append(
+        ServiceHealth(
+            service_id="central_ai_brain",
+            state=ServiceState.READY if provider_ready else ServiceState.NOT_CONFIGURED,
+            message="Model routing is available." if provider_ready else "Configure a cloud provider or start the local Ollama service.",
+            reason_code="MODEL_PROVIDER_READY" if provider_ready else "MODEL_PROVIDER_MISSING",
+        )
+    )
     voice_state = voice_service.status()["speech_to_text"]
     services.append(
         ServiceHealth(
