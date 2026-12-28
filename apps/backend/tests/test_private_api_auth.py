@@ -63,3 +63,47 @@ def test_development_mode_allows_local_api_without_configured_session(monkeypatc
     with TestClient(app) as client:
         assert client.get("/api/v1/tasks").status_code == 200
         assert client.get("/api/v1/conversations").status_code == 200
+
+
+def test_provider_connection_test_reports_latency_without_exposing_secrets(monkeypatch):
+    from jarvis.app import model_router
+
+    monkeypatch.setattr(settings, "local_token", SESSION)
+    monkeypatch.setattr(settings, "env", "production")
+
+    async def fake_complete(provider, messages, model=None):
+        assert provider == "openai"
+        assert messages[0]["content"] == "Reply with exactly: JARVIS connection verified."
+        return {
+            "provider": provider,
+            "model": "test-model",
+            "text": "JARVIS connection verified.",
+            "usage": {"prompt_tokens": 10},
+        }
+
+    monkeypatch.setattr(model_router, "complete", fake_complete)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/providers/openai/test",
+            headers={"X-Jarvis-Session": SESSION},
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert body["model"] == "test-model"
+        assert body["latency_ms"] >= 0
+        assert "api_key" not in body
+        assert "usage" not in body
+
+
+def test_provider_connection_test_is_authenticated_and_validates_provider(monkeypatch):
+    monkeypatch.setattr(settings, "local_token", SESSION)
+    monkeypatch.setattr(settings, "env", "production")
+    with TestClient(app) as client:
+        denied = client.post("/api/v1/providers/openai/test")
+        assert denied.status_code == 401
+        unknown = client.post(
+            "/api/v1/providers/unknown/test",
+            headers={"X-Jarvis-Session": SESSION},
+        )
+        assert unknown.status_code == 404
