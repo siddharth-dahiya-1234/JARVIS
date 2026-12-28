@@ -27,7 +27,7 @@ type Provider = {
   configured: boolean;
   state: string;
 };
-type WorkspaceFile = { path: string; name: string; suffix: string; size: number; modified_at: number };
+type WorkspaceFile = { path: string; name: string; suffix?: string; size?: number; line?: number; snippet?: string; modified_at: number };
 const credentialProviders = [
   { id: "openai", name: "OpenAI" },
   { id: "anthropic", name: "Anthropic" },
@@ -52,6 +52,7 @@ export default function SecurityConsole({ onSessionToken }: SecurityConsoleProps
   const [providerTestResults, setProviderTestResults] = useState<Record<string, { success: boolean; latency_ms?: number; model?: string; error?: string }>>({});
   const [workspaceFiles, setWorkspaceFiles] = useState<WorkspaceFile[]>([]);
   const [workspaceQuery, setWorkspaceQuery] = useState("");
+  const [workspaceSearchMode, setWorkspaceSearchMode] = useState<"name" | "content">("name");
   const [workspaceContent, setWorkspaceContent] = useState("");
   const [workspacePath, setWorkspacePath] = useState("");
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
@@ -154,14 +155,14 @@ export default function SecurityConsole({ onSessionToken }: SecurityConsoleProps
     setWorkspaceBusy(true);
     setError("");
     try {
-      const response = await fetch(`${API}/files/search`, {
+      const response = await fetch(`${API}/files/${workspaceSearchMode === "content" ? "search-content" : "search"}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Jarvis-Session": token },
         body: JSON.stringify({ query: workspaceQuery.trim(), limit: 100 }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Workspace search failed.");
-      setWorkspaceFiles(data.files);
+      setWorkspaceFiles(workspaceSearchMode === "content" ? data.matches : data.files);
       setWorkspaceContent("");
       setWorkspacePath("");
     } catch (err) {
@@ -306,14 +307,18 @@ export default function SecurityConsole({ onSessionToken }: SecurityConsoleProps
           <div className="security-subhead">Workspace files · read-only</div>
           <p className="security-description">Browse, search and preview text files inside the configured JARVIS workspace. File operations are read-only in this build.</p>
           <form className="workspace-search" onSubmit={searchWorkspace}>
-            <input aria-label="Search workspace files" value={workspaceQuery} onChange={event => setWorkspaceQuery(event.target.value)} placeholder="Search file names and paths..." />
+            <select aria-label="Workspace search mode" value={workspaceSearchMode} onChange={event => setWorkspaceSearchMode(event.target.value as "name" | "content")}>
+              <option value="name">File names</option>
+              <option value="content">File contents</option>
+            </select>
+            <input aria-label="Search workspace files" value={workspaceQuery} onChange={event => setWorkspaceQuery(event.target.value)} placeholder={workspaceSearchMode === "content" ? "Search inside text files..." : "Search file names and paths..."} />
             <button disabled={workspaceBusy || !workspaceQuery.trim()}>{workspaceBusy ? "Searching..." : "Search"}</button>
             <button type="button" className="secondary" disabled={workspaceBusy} onClick={() => void loadSecurityData(token)}>Show recent files</button>
           </form>
           <div className="workspace-file-list">
             {workspaceFiles.map(file => (
               <div className="workspace-file" key={file.path}>
-                <div><b>{file.name}</b><small>{file.path} · {(file.size / 1024).toFixed(1)} KB</small></div>
+                <div><b>{file.name}</b><small>{file.path}{file.line ? ` · line ${file.line}` : file.size !== undefined ? ` · ${(file.size / 1024).toFixed(1)} KB` : ""}</small>{file.snippet && <small className="workspace-snippet">{file.snippet}</small>}</div>
                 <button className="task-run" disabled={workspaceBusy} onClick={() => void readWorkspaceFile(file.path)}>Preview</button>
               </div>
             ))}
