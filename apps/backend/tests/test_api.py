@@ -129,7 +129,7 @@ def test_task_execution_runs_in_background_and_persists_result(monkeypatch):
         assert messages[-1]["content"] == "Summarise the latest project status"
         return {"provider": provider, "model": "test-model", "text": "Project is progressing.", "usage": {}}
 
-    monkeypatch.setattr("jarvis.app.model_router.complete_resilient", fake_complete)
+    monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
     with TestClient(app) as client:
         created = client.post(
             "/api/v1/tasks",
@@ -279,7 +279,7 @@ def test_task_cannot_be_started_twice_after_completion(monkeypatch):
     async def fake_complete(provider, messages, model=None):
         return {"provider": provider, "model": "test-model", "text": "Finished.", "usage": {}}
 
-    monkeypatch.setattr("jarvis.app.model_router.complete_resilient", fake_complete)
+    monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
     with TestClient(app) as client:
         created = client.post("/api/v1/tasks", json={"goal": "Execute exactly once"})
         task_id = created.json()["id"]
@@ -417,7 +417,7 @@ def test_chat_includes_saved_memories_only_after_explicit_opt_in(monkeypatch):
     observed = []
 
     async def fake_complete(provider, messages, model=None):
-        observed.append(messages[0]["content"])
+        observed.append("\\n".join(item["content"] for item in messages if item["role"] == "system"))
         return {"provider": provider, "model": "test-model", "text": "Understood.", "usage": {}}
 
     monkeypatch.setattr("jarvis.app.model_router.complete_resilient", fake_complete)
