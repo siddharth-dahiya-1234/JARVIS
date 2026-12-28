@@ -107,7 +107,7 @@ MIGRATIONS = (
     (1, "initial_schema", SCHEMA),
     (2, "brain_context_plans_and_idempotency", """
         ALTER TABLE conversations ADD COLUMN summary TEXT;
-        ALTER TABLE conversations ADD COLUMN summary_updated_at TEXT;
+        ALTER TABLE conversations ADD COLUMN summary_updated_at TEXT;\n        ALTER TABLE conversations ADD COLUMN summary_message_count INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE task_steps ADD COLUMN depends_on_json TEXT NOT NULL DEFAULT '[]';
         ALTER TABLE task_steps ADD COLUMN budget_seconds INTEGER NOT NULL DEFAULT 60;
         ALTER TABLE task_steps ADD COLUMN checkpoint TEXT NOT NULL DEFAULT '';
@@ -625,17 +625,17 @@ class Database:
         await self.connection.commit()
         return True
 
-    async def get_conversation_summary(self, conversation_id: str) -> str | None:
+    async def get_conversation_summary(self, conversation_id: str) -> dict:
         async with self.connection.execute(
-            "SELECT summary FROM conversations WHERE id = ?", (conversation_id,)
+            "SELECT summary, summary_message_count FROM conversations WHERE id = ?", (conversation_id,)
         ) as cursor:
             row = await cursor.fetchone()
-        return row["summary"] if row else None
+        return {"summary": row["summary"], "message_count": row["summary_message_count"]} if row else {"summary": None, "message_count": 0}
 
-    async def save_conversation_summary(self, conversation_id: str, summary: str) -> None:
+    async def save_conversation_summary(self, conversation_id: str, summary: str, message_count: int) -> None:
         await self.connection.execute(
-            "UPDATE conversations SET summary = ?, summary_updated_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-            (summary[:12000], conversation_id),
+            "UPDATE conversations SET summary = ?, summary_message_count = ?, summary_updated_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (summary[:12000], max(0, message_count), conversation_id),
         )
         await self.connection.commit()
 
