@@ -1,6 +1,5 @@
 """Keyless live weather adapter backed by the fixed Open-Meteo public API."""
 
-import asyncio
 from typing import Any
 
 import httpx
