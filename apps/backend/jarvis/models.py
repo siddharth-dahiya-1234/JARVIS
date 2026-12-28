@@ -235,6 +235,16 @@ class DocumentReadRequest(BaseModel):
     max_characters: int = Field(default=50000, ge=1000, le=100000)
 
 
+class DocumentReadResponse(BaseModel):
+    path: str
+    format: str
+    page_count: int | None = None
+    text: str
+    character_count: int
+    truncated: bool
+    read_only: Literal[True] = True
+
+
 class ReminderCreate(BaseModel):
     model_config = {"extra": "forbid"}
     title: str = Field(min_length=1, max_length=160)
