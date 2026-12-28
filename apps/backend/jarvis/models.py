@@ -90,6 +90,11 @@ class MemorySearch(BaseModel):
     limit: int = Field(default=20, ge=1, le=100)
 
 
+class MemoryUpdate(BaseModel):
+    category: str = Field(min_length=1, max_length=80)
+    content: str = Field(min_length=1, max_length=10000)
+
+
 class TaskRun(BaseModel):
     provider: str = Field(default="openai", pattern="^(openai|anthropic|google|ollama)$")
     model: str | None = Field(default=None, max_length=120)
