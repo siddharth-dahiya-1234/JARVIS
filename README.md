@@ -62,7 +62,7 @@ Start here:
 |---|---|
 | Product scope | Defined |
 | Architecture baseline | Documented |
-| Security model | Default-deny tool policies and single-use, argument-bound approvals implemented; dedicated adapters still pending |
+| Security model | Default-deny tool policies, single-use approvals, redacted audit trail and authenticated audit access implemented; dedicated adapters still pending |
 | Service contracts | To be implemented in Phase 1–2 |
 | Application code | Desktop/backend vertical slice plus background task and multi-agent orchestration layers committed |
 | Windows frontend build | Production frontend build verified by CI; multi-agent task controls added |
