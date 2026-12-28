@@ -181,6 +181,17 @@ async def request_context(request: Request, call_next):
         structlog.contextvars.clear_contextvars()
 
 
+@app.get("/api/v1/contracts")
+async def api_contract_manifest():
+    return {
+        "api_contract_version": "1.0.0",
+        "event_protocol_version": "1.0.0",
+        "database_schema_version": 1,
+        "openapi": "/openapi.json",
+        "tools": tool_registry.list_tools(),
+    }
+
+
 @app.get("/api/v1/health", response_model=HealthResponse)
 async def health():
     database_ready = database._connection is not None
