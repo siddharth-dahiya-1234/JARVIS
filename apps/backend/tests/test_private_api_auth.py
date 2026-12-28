@@ -107,3 +107,34 @@ def test_provider_connection_test_is_authenticated_and_validates_provider(monkey
             headers={"X-Jarvis-Session": SESSION},
         )
         assert unknown.status_code == 404
+
+
+def test_workspace_content_search_is_authenticated_and_returns_only_snippets(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "local_token", SESSION)
+    monkeypatch.setattr(settings, "env", "production")
+    monkeypatch.setattr(settings, "data_dir", tmp_path / "data")
+    with TestClient(app) as client:
+        workspace = settings.workspace_dir
+        workspace.mkdir(parents=True, exist_ok=True)
+        (workspace / "notes.md").write_text(
+            "# Notes\\nThe JARVIS voice pipeline uses local transcription.\\n",
+            encoding="utf-8",
+        )
+        denied = client.post(
+            "/api/v1/files/search-content",
+            json={"query": "voice pipeline"},
+        )
+        assert denied.status_code == 401
+
+        response = client.post(
+            "/api/v1/files/search-content",
+            headers={"X-Jarvis-Session": SESSION},
+            json={"query": "voice pipeline"},
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["search_scope"] == "bounded_utf8_text_files"
+        assert body["matches"][0]["path"] == "notes.md"
+        assert body["matches"][0]["line"] == 2
+        assert "local transcription" in body["matches"][0]["snippet"]
+        assert "content" not in body["matches"][0]
