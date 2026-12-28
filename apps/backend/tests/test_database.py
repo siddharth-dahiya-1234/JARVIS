@@ -426,3 +426,22 @@ def test_weekday_and_monthly_recurrence_keep_local_clock_time():
         "2027-01-31T03:30:00+00:00", "Asia/Kolkata", "monthly", "2027-01-31T04:00:00+00:00"
     )
     assert month_end == "2027-02-28T03:30:00+00:00"
+
+
+@pytest.mark.asyncio
+async def test_rescheduling_a_claimed_reminder_resets_delivery_state(tmp_path):
+    database = Database(tmp_path / "rescheduled-reminder.sqlite3")
+    await database.connect()
+    try:
+        reminder = await database.create_reminder(
+            "Move appointment", "", "2020-01-01T00:00:00+00:00", "UTC"
+        )
+        claimed = await database.claim_due_reminders("2026-12-28T00:00:00+00:00")
+        assert len(claimed) == 1
+        updated = await database.update_reminder(
+            reminder["id"], {"due_at": "2027-01-01T00:00:00+00:00"}
+        )
+        assert updated["notified_at"] is None
+        assert updated["due_at"] == "2027-01-01T00:00:00+00:00"
+    finally:
+        await database.close()
