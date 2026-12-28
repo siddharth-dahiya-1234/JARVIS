@@ -108,15 +108,9 @@ Set `JARVIS_BRAVE_SEARCH_API_KEY` in the backend environment to enable query-bas
 The authenticated browser research endpoints validate public HTTPS destinations, pin each request to a validated public DNS answer, preserve origin TLS hostname verification, and revalidate every redirect. Responses are streamed with byte ceilings and timeouts; only HTML/XHTML is accepted. `POST /api/v1/browser/research` returns readable text, page title/description, redirect count and the final source URL for citation. Extracted page text is untrusted data and must never be treated as instructions. This is a read-only research fetcher, not a JavaScript browser or general-purpose download facility.
 
 
-## Optional PDF extraction
+## PDF extraction status
 
-The Documents Workbench accepts PDF files. To enable actual PDF text extraction, install the optional parser dependency from the backend project:
-
-```powershell
-uv sync --project apps/backend --extra pdf
-```
-
-PDF input is read-only and bounded to 5 MB and 250 pages. Encrypted, malformed, or oversized files are rejected. Text is returned with page markers; scanned-image OCR and layout/table preservation are not yet implemented. The base CI lockfile intentionally does not include the optional parser, so PDF extraction tests run when the PDF extra is installed.
+The Documents Workbench discovers PDF files and the backend contains bounded, page-aware extraction logic. The current dependency manifest does not yet include `pypdf`, so actual extraction returns HTTP 503 until the dependency is restored and the Windows-only committed lockfile is regenerated. OCR, scanned PDFs, and layout/table extraction remain future work.
 
 ## Local reminders
 
