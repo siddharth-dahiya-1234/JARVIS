@@ -251,6 +251,7 @@ class ReminderCreate(BaseModel):
     due_at: datetime
     notes: str = Field(default="", max_length=2000)
     timezone: str = Field(default="Asia/Kolkata", min_length=1, max_length=80)
+    recurrence: Literal["none", "daily", "weekdays", "weekly", "monthly"] = "none"
 
 
 class ReminderUpdate(BaseModel):
@@ -259,4 +260,10 @@ class ReminderUpdate(BaseModel):
     due_at: datetime | None = None
     notes: str | None = Field(default=None, max_length=2000)
     timezone: str | None = Field(default=None, min_length=1, max_length=80)
+    recurrence: Literal["none", "daily", "weekdays", "weekly", "monthly"] | None = None
     completed: bool | None = None
+
+
+class ReminderSnooze(BaseModel):
+    model_config = {"extra": "forbid"}
+    minutes: int = Field(default=15, ge=1, le=10080)
