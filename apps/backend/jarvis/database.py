@@ -43,6 +43,16 @@ CREATE TABLE IF NOT EXISTS audit_events (
     correlation_id TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS approvals (
+    id TEXT PRIMARY KEY,
+    tool_id TEXT NOT NULL,
+    arguments_json TEXT NOT NULL,
+    arguments_hash TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('PENDING','APPROVED','CONSUMED','EXPIRED','REJECTED')),
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value_json TEXT NOT NULL,
