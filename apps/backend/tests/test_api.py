@@ -1254,6 +1254,7 @@ def test_reminders_api_is_session_protected_and_persists_due_time(monkeypatch):
         "due_at": "2027-01-02T10:30:00+05:30",
         "timezone": "Asia/Kolkata",
         "notes": "Check CI after the next change.",
+        "recurrence": "weekly",
     }
     with TestClient(app) as client:
         denied = client.post("/api/v1/reminders", json=payload)
@@ -1264,6 +1265,7 @@ def test_reminders_api_is_session_protected_and_persists_due_time(monkeypatch):
         item = created.json()
         assert item["title"] == payload["title"]
         assert item["timezone"] == "Asia/Kolkata"
+        assert item["recurrence"] == "weekly"
         assert item["due_at"] == "2027-01-02T05:00:00+00:00"
         listed = client.get("/api/v1/reminders", headers=headers)
         assert listed.status_code == 200
@@ -1310,3 +1312,24 @@ def test_due_reminder_claim_endpoint_requires_session_and_claims_once(monkeypatc
         second = client.post("/api/v1/reminders/due/claim", headers=headers)
         assert second.status_code == 200
         assert second.json()["reminders"] == []
+
+
+def test_reminder_snooze_requires_session_and_resets_due_delivery(monkeypatch):
+    from jarvis import app as app_module
+    monkeypatch.setattr(app_module.settings, "local_token", "reminder-snooze-token")
+    with TestClient(app) as client:
+        headers = {"X-Jarvis-Session": "reminder-snooze-token"}
+        created = client.post("/api/v1/reminders", headers=headers, json={
+            "title": "Snooze me", "due_at": "2020-01-01T00:00:00+00:00", "timezone": "UTC"
+        })
+        assert created.status_code == 201
+        reminder_id = created.json()["id"]
+        denied = client.post(f"/api/v1/reminders/{reminder_id}/snooze", json={"minutes": 10})
+        assert denied.status_code == 401
+        response = client.post(
+            f"/api/v1/reminders/{reminder_id}/snooze",
+            headers=headers, json={"minutes": 10}
+        )
+        assert response.status_code == 200
+        assert response.json()["notified_at"] is None
+        assert response.json()["due_at"] > "2020-01-01T00:00:00+00:00"
