@@ -50,6 +50,8 @@ export default function SecurityConsole({ onSessionToken }: SecurityConsoleProps
   const [providerBusy, setProviderBusy] = useState<string | null>(null);
   const [providerTestBusy, setProviderTestBusy] = useState<string | null>(null);
   const [providerTestResults, setProviderTestResults] = useState<Record<string, { success: boolean; latency_ms?: number; model?: string; error?: string }>>({});
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [lastBackup, setLastBackup] = useState<{ filename: string; size_bytes: number; integrity: string } | null>(null);
   const [workspaceFiles, setWorkspaceFiles] = useState<WorkspaceFile[]>([]);
   const [workspaceQuery, setWorkspaceQuery] = useState("");
   const [workspaceSearchMode, setWorkspaceSearchMode] = useState<"name" | "content">("name");
@@ -191,6 +193,29 @@ export default function SecurityConsole({ onSessionToken }: SecurityConsoleProps
     }
   }
 
+  async function createDatabaseBackup() {
+    if (!connected || backupBusy) return;
+    setBackupBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/maintenance/backup`, {
+        method: "POST",
+        headers: { "X-Jarvis-Session": token },
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Database backup failed.");
+      setLastBackup({
+        filename: data.filename,
+        size_bytes: data.size_bytes,
+        integrity: data.integrity,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Database backup failed.");
+    } finally {
+      setBackupBusy(false);
+    }
+  }
+
   async function testProviderConnection(providerId: string) {
     if (!connected || providerTestBusy) return;
     setProviderTestBusy(providerId);
@@ -303,6 +328,12 @@ export default function SecurityConsole({ onSessionToken }: SecurityConsoleProps
             <button className="task-run" disabled={busy} onClick={() => void loadSecurityData(token).catch(err => setError(err instanceof Error ? err.message : "Refresh failed."))}>Refresh</button>
             <button className="task-run" disabled={busy} onClick={disconnect}>Lock</button>
             {savedToken && <button className="task-run" disabled={busy} onClick={() => void forgetSavedToken()}>Forget device</button>}
+          </div>
+          <div className="security-subhead">Local database backup</div>
+          <p className="security-description">Create an atomic SQLite backup and verify its integrity before it is kept. Backups are stored locally under data/Backups.</p>
+          <div className="backup-controls">
+            <button className="task-run" disabled={backupBusy} onClick={() => void createDatabaseBackup()}>{backupBusy ? "Creating backup..." : "Create verified backup"}</button>
+            {lastBackup && <span className="backup-result">{lastBackup.filename} · {(lastBackup.size_bytes / 1024).toFixed(1)} KB · integrity {lastBackup.integrity}</span>}
           </div>
           <div className="security-subhead">Workspace files · read-only</div>
           <p className="security-description">Browse, search and preview text files inside the configured JARVIS workspace. File operations are read-only in this build.</p>
