@@ -143,9 +143,10 @@ function App() {
       setConversationId(data.conversation_id);
       setChatReply(data.text);
       setChatText("");
-      const historyResponse = await fetch(`${API}/conversations/${data.conversation_id}/messages`);
+      const privateHeaders = sessionToken ? { "X-Jarvis-Session": sessionToken } : {};
+      const historyResponse = await fetch(`${API}/conversations/${data.conversation_id}/messages`, { headers: privateHeaders });
       if (historyResponse.ok) setChatHistory((await historyResponse.json()).messages);
-      const conversationResponse = await fetch(`${API}/conversations`);
+      const conversationResponse = await fetch(`${API}/conversations`, { headers: privateHeaders });
       if (conversationResponse.ok) setConversations((await conversationResponse.json()).conversations);
     } catch (err) {
       setChatReply(err instanceof Error ? err.message : "Chat request failed.");
