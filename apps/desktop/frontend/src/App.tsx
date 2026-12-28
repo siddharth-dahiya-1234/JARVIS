@@ -5,6 +5,7 @@ import MemoryManager from "./MemoryManager";
 import VoiceControls, { speakWithSystemVoice } from "./VoiceControls";
 import BrowserResearch from "./BrowserResearch";
 import StorageAnalysis from "./StorageAnalysis";
+import { API_CONTRACT_VERSION, type EventEnvelope, type HealthResponse } from "./api-contracts";
 import {
   Activity, Bot, BrainCircuit, Cpu, Database, FolderSearch, Gauge, Volume2,
   Headphones, Layers3, Monitor, Network, Radio, ShieldCheck,
@@ -13,7 +14,7 @@ import {
 
 const API = "http://127.0.0.1:8765/api/v1";
 
-type Health = { status: string; version: string; services: { service_id: string; state: string; message: string }[] };
+type Health = HealthResponse;
 type Provider = { provider_id: string; display_name: string; configured: boolean; state: string };
 type TaskStep = { id: string; sequence: number; agent_id: string; instruction: string; status: string; result_text?: string | null };
 type Conversation = { id: string; title: string; created_at: string; updated_at: string };
@@ -122,6 +123,42 @@ function App() {
       window.clearInterval(timer);
     };
   }, []);
+
+  useEffect(() => {
+    if (!sessionToken) return;
+    let stopped = false;
+    let socket: WebSocket | null = null;
+    let retryTimer: number | undefined;
+
+    const connect = () => {
+      if (stopped) return;
+      socket = new WebSocket("ws://127.0.0.1:8765/api/v1/events");
+      socket.onopen = () => {
+        socket?.send(JSON.stringify({ type: "auth", token: sessionToken }));
+      };
+      socket.onmessage = message => {
+        try {
+          const event = JSON.parse(String(message.data)) as EventEnvelope | { type: string };
+          if (event.type.startsWith("task.") || event.type === "connection.ready") {
+            void refresh(sessionToken);
+          }
+        } catch {
+          // Ignore malformed event frames; the durable HTTP refresh remains available.
+        }
+      };
+      socket.onclose = () => {
+        if (!stopped) retryTimer = window.setTimeout(connect, 2000);
+      };
+      socket.onerror = () => socket?.close();
+    };
+
+    connect();
+    return () => {
+      stopped = true;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+      socket?.close();
+    };
+  }, [sessionToken]);
 
   useEffect(() => {
     if (sessionToken) {
@@ -302,8 +339,10 @@ function App() {
 
   return (
     <main className="shell">
+      <a className="skip-link" href="#overview">Skip to main content</a>
       <aside className="sidebar">
         <div className="brand"><div className="brand-orb"><BrainCircuit size={24}/></div><div><b>J.A.R.V.I.S.</b><small>PERSONAL AI SYSTEM</small></div></div>
+        <nav aria-label="Primary navigation">
         <div className="nav-label">COMMAND</div>
         <button className="nav active" onClick={() => navigateTo("overview")}><Activity size={17}/> Overview</button>
         <button className="nav" onClick={() => navigateTo("capabilities")}><Bot size={17}/> Agents <span>21</span></button>
@@ -314,19 +353,20 @@ function App() {
         <button className="nav" onClick={() => navigateTo("security-console")}><ShieldCheck size={17}/> Security</button>
         <button className="nav" onClick={() => navigateTo("providers")}><Network size={17}/> Integrations</button>
         <button className="nav" onClick={() => navigateTo("diagnostics")}><Gauge size={17}/> Diagnostics</button>
+        </nav>
         <div className="sidebar-bottom"><span className={health ? "pulse" : "pulse off"}/><div><b>{health ? "CORE ONLINE" : "CORE OFFLINE"}</b><small>LOCAL INSTANCE</small></div></div>
       </aside>
 
       <section className="main" id="overview">
         <header className="topbar">
           <div><div className="eyebrow">PERSONAL INTELLIGENCE SYSTEM</div><h1>Command overview</h1></div>
-          <div className="top-status"><span className={health ? "pulse" : "pulse off"}/>{health ? "SYSTEM CONNECTED" : "CONNECTING"}<button className="task-run" onClick={() => void restartBackend()}>Restart backend</button><span className="version">v0.1.0</span></div>
+          <div className="top-status"><span className={health ? "pulse" : "pulse off"}/>{health ? "SYSTEM CONNECTED" : "CONNECTING"}<button className="task-run" onClick={() => void restartBackend()}>Restart backend</button><span className="version">API {API_CONTRACT_VERSION}</span></div>
         </header>
 
-        {error && <div className="alert">{error}</div>}
+        {error && <div className="alert" role="alert" aria-live="assertive">{error}</div>}
 
         <section className="hero">
-          <div className="hero-copy"><div className="eyebrow cyan">JARVIS INTELLIGENCE</div><h2>At your command.</h2><p>Your desktop intelligence system is initializing. Core services and connected providers will appear here as they come online.</p><form className="command" onSubmit={createTask}><Sparkles size={18}/><input value={goal} onChange={e => setGoal(e.target.value)} placeholder="Create a task or describe what you need..." /><button type="submit">Save task</button></form></div>
+          <div className="hero-copy"><div className="eyebrow cyan">JARVIS INTELLIGENCE</div><h2>At your command.</h2><p>Your desktop intelligence system is initializing. Core services and connected providers will appear here as they come online.</p><form className="command" onSubmit={createTask}><Sparkles size={18}/><input aria-label="Task description" value={goal} onChange={e => setGoal(e.target.value)} placeholder="Create a task or describe what you need..." /><button type="submit">Save task</button></form></div>
           <div className="core-visual"><div className="ring ring-a"/><div className="ring ring-b"/><div className="core"><BrainCircuit size={48}/></div><div className="orbit-dot"/></div>
         </section>
 
@@ -391,7 +431,7 @@ function App() {
           </div>
           {chatHistory.length > 0 && <div className="chat-history" aria-live="polite">
             {chatHistory.map((message, index) => <article className={`chat-message ${message.role}`} key={`${message.created_at || "message"}-${index}`}>
-              <div className="chat-message-head"><b>{message.role === "assistant" ? "JARVIS" : message.role.toUpperCase()}</b>{message.role === "assistant" && <button type="button" className="speak-button" title="Read response aloud" onClick={() => speakWithSystemVoice(message.content)}><Volume2 size={13}/></button>}</div>
+              <div className="chat-message-head"><b>{message.role === "assistant" ? "JARVIS" : message.role.toUpperCase()}</b>{message.role === "assistant" && <button type="button" className="speak-button" aria-label="Read response aloud" title="Read response aloud" onClick={() => speakWithSystemVoice(message.content)}><Volume2 size={13}/></button>}</div>
               <p>{message.content}</p>
             </article>)}
           </div>}
@@ -402,7 +442,7 @@ function App() {
             <span>When enabled, matching saved facts are sent to the selected model provider.</span>
           </label>
           <form className="chat-form" onSubmit={sendChat}>
-            <input value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Ask JARVIS something..." />
+            <input aria-label="Message JARVIS" value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Ask JARVIS something..." />
             <button disabled={chatBusy}>{chatBusy ? "Thinking..." : "Send"}</button>
           </form>
           {!chatHistory.length && chatReply && <div className="chat-reply">{chatReply}</div>}
