@@ -651,3 +651,38 @@ def test_task_queue_rejects_work_beyond_configured_limit(monkeypatch):
         assert second.status_code == 429
         assert "queue is full" in second.json()["detail"]
 
+def test_service_registry_covers_systems_with_stable_reason_codes():
+    with TestClient(app) as client:
+        response = client.get("/api/v1/services")
+        assert response.status_code == 200
+        services = {item["service_id"]: item for item in response.json()["services"]}
+        expected = {
+            "memory", "multi_agent", "task_engine", "event_stream", "files_storage",
+            "security_permissions", "desktop_interface", "multimodal", "coding_intelligence",
+            "productivity", "communication", "entertainment", "live_information",
+            "smart_home", "proactive_intelligence", "system_administration", "workflow_automation",
+        }
+        assert expected.issubset(services)
+        assert all(services[name]["reason_code"] for name in expected)
+        assert services["multimodal"]["state"] == "NOT_CONFIGURED"
+
+
+def test_safe_diagnostics_and_metrics_require_session_and_exclude_secrets(monkeypatch):
+    from jarvis.app import settings
+
+    token = "d" * 48
+    monkeypatch.setattr(settings, "local_token", token)
+    with TestClient(app) as client:
+        assert client.get("/api/v1/diagnostics").status_code == 401
+        assert client.get("/api/v1/metrics").status_code == 401
+        headers = {"X-Jarvis-Session": token}
+        response = client.get("/api/v1/diagnostics", headers=headers)
+        assert response.status_code == 200
+        body = response.json()
+        assert body["privacy"]["credentials_included"] is False
+        assert body["privacy"]["request_bodies_included"] is False
+        assert body["runtime_budgets"]["provider_concurrency"] >= 1
+        metrics = client.get("/api/v1/metrics", headers=headers)
+        assert metrics.status_code == 200
+        assert "requests" in metrics.json()
+
