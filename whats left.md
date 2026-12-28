@@ -407,7 +407,7 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - [x] Add bounded TXT/Markdown/CSV/JSON/YAML/XML/DOCX extraction, Documents-agent tool and desktop Documents Workbench.
 - [x] Add authenticated read-only system diagnostics and desktop System Monitor.
 - [x] Add Coding-agent create-only workspace file creation, single-use approval, no-overwrite protection and SHA-256 postcondition; add Code Workbench.
-- [ ] Finish exact-head CI verification: Backend and Frontend passed on `52f5164`; Native Desktop and Security/Supply Chain were still running at last check.
+- [ ] Finish exact-head CI verification: Backend, Frontend, Native Desktop and API TypeScript contract generation passed on `52f5164`; Security and Supply Chain is still running.
 - [x] Update `whats left.md` and move advanced integrations into Part 3 explicitly.
 
 ### Part 3 — Advanced integrations, final qualification and release (third chat)
@@ -451,4 +451,4 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 
 - 2026-12-28 — Coding workbench added: Coding Agent can request creation of new source/text files only; existing files are never overwritten, content and extensions are bounded, and execution requires a single-use approval bound to exact arguments plus SHA-256 postcondition verification. Backend/Frontend/Native CI passed on parent `1b355b0`; Security/Supply Chain was still running at last check. New exact-head verification is pending.
 
-- 2026-12-28 — Part 2 feature implementation reached code head `52f51642f501d0a659063ed73066500c4845b7b1`. Backend CI, Desktop Frontend CI and API TypeScript contract generation passed on that head; Native Desktop and Security/Supply Chain were still running. Part 2 is feature-complete for its scoped core-integration set, with final two workflow results pending. Advanced PDF, Windows automation, communications/media and smart-home work is explicitly assigned to Part 3.
+- 2026-12-28 — Part 2 feature implementation reached code head `52f51642f501d0a659063ed73066500c4845b7b1`. Backend CI, Desktop Frontend CI, Native Desktop CI and API TypeScript contract generation passed on that head; Security and Supply Chain remains in progress. Part 2 is feature-complete for its scoped core-integration set, with final two workflow results pending. Advanced PDF, Windows automation, communications/media and smart-home work is explicitly assigned to Part 3.
