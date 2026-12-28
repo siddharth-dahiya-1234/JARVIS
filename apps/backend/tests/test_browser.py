@@ -205,3 +205,65 @@ async def test_pinned_transport_dials_validated_ip_and_preserves_tls_hostname(mo
     }
     assert request.url.host == "research.example"
     assert request.headers["host"] == "research.example"
+
+
+
+@pytest.mark.asyncio
+async def test_pinned_request_performs_real_tls_hostname_verification(monkeypatch):
+    import asyncio
+    import ssl
+
+    import httpx
+    import trustme
+
+    ca = trustme.CA()
+    certificate = ca.issue_cert("research.example")
+    server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    certificate.configure_cert(server_context)
+    client_context = ssl.create_default_context()
+    ca.configure_trust(client_context)
+    observed = {}
+
+    def capture_sni(ssl_socket, server_name, initial_context):
+        observed["sni"] = server_name
+
+    server_context.set_servername_callback(capture_sni)
+
+    async def handle(reader, writer):
+        request = await reader.readuntil(b"\r\n\r\n")
+        observed["request"] = request
+        writer.write(
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
+            b"Content-Length: 2\r\nConnection: close\r\n\r\nok"
+        )
+        await writer.drain()
+        writer.close()
+        await writer.wait_closed()
+
+    monkeypatch.setattr(browser.ssl, "create_default_context", lambda: client_context)
+    server = await asyncio.start_server(handle, "127.0.0.1", 0, ssl=server_context)
+    port = server.sockets[0].getsockname()[1]
+    try:
+        status, headers, body = await browser._request_pinned(
+            f"https://research.example:{port}/",
+            "research.example",
+            "127.0.0.1",
+            5,
+            1024,
+        )
+        assert status == 200
+        assert body == b"ok"
+        assert observed["sni"] == "research.example"
+        assert b"Host: research.example:" in observed["request"]
+
+        with pytest.raises(httpx.HTTPError):
+            await browser._request_pinned(
+                f"https://wrong.example:{port}/",
+                "wrong.example",
+                "127.0.0.1",
+                5,
+                1024,
+            )
+    finally:
+        server.close()
+        await server.wait_closed()
