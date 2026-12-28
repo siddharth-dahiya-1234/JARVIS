@@ -1032,8 +1032,7 @@ async def chat(payload: ChatRequest, request: Request):
             )
             compacted = summary_result.get("text")
             if isinstance(compacted, str) and compacted.strip() and len(compacted) <= 6000:
-                summary = ((summary + "
-" + compacted.strip()) if summary else compacted.strip())[-12000:]
+                summary = ((summary + "\\n" + compacted.strip()) if summary else compacted.strip())[-12000:]
                 await database.save_conversation_summary(conversation_id, summary, len(history) - recent_limit)
 
         effective_messages = [
