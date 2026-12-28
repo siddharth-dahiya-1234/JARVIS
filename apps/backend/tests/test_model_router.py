@@ -44,3 +44,38 @@ async def test_model_router_enforces_global_provider_concurrency(monkeypatch):
     assert len(results) == 8
     assert peak == 2
 
+
+
+@pytest.mark.asyncio
+async def test_model_router_retries_transient_failure_and_falls_back(monkeypatch):
+    import httpx
+
+    class Vault:
+        def get_secret(self, provider):
+            return "configured-test-key" if provider in {"openai", "google"} else None
+
+    router = ModelRouter(Vault())
+    calls = []
+
+    async def fake_complete(provider, messages, model=None):
+        calls.append(provider)
+        if provider == "openai":
+            raise httpx.ConnectError("temporary network failure")
+        return {"provider": provider, "model": "fallback-model", "text": "recovered", "usage": {}}
+
+    monkeypatch.setattr(router, "_complete_unbounded", fake_complete)
+    result = await router.complete_resilient(
+        "openai", [{"role": "user", "content": "retry safely"}],
+        fallback_providers=["google"], max_retries=1,
+    )
+    assert calls == ["openai", "openai", "google"]
+    assert result["fallback_used"] is True
+    assert result["provider"] == "google"
+
+
+def test_model_capability_registry_does_not_advertise_unimplemented_stream_or_tools():
+    router = ModelRouter(CredentialVault())
+    capabilities = router.capability_registry()
+    assert capabilities
+    assert all(item["supports_streaming"] is False for item in capabilities)
+    assert all(item["supports_tools"] is False for item in capabilities)
