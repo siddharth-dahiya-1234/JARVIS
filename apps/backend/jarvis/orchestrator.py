@@ -119,7 +119,7 @@ class AgentOrchestrator:
         for stored in stored_steps:
             plan_step = ordered[stored["sequence"] - 1]
             if any(dependency not in completed_by_id for dependency in plan_step.depends_on):
-                await self.database.update_task_step(stored["id"], "SKIPPED", "Dependency did not complete.")
+                await self._transition_step(stored["id"], "SKIPPED", "Dependency did not complete.")
                 await self._skip_queued_steps(task_id, "Stopped because a dependency did not complete.")
                 step_results.append({"step_id": plan_step.step_id, "status": "SKIPPED"})
                 raise OrchestrationError(f"Step {plan_step.step_id} stopped because a dependency did not complete.")
@@ -283,6 +283,18 @@ class AgentOrchestrator:
         allowed = {source["source_url"] for source in sources if source.get("source_url")}
         if cited - allowed:
             raise OrchestrationError("Final synthesis cited a source URL that was not retrieved and verified.")
+
+    async def _transition_step(
+        self,
+        step_id: str,
+        status: str,
+        result_text: str | None = None,
+    ) -> None:
+        updated = await self.database.update_task_step(step_id, status, result_text)
+        if not updated:
+            raise OrchestrationError(
+                f"Planner step transition to {status} was rejected by the persisted state guard."
+            )
 
     async def _skip_queued_steps(self, task_id: str, reason: str) -> None:
         for step in await self.database.list_task_steps(task_id):
