@@ -84,3 +84,13 @@ Each service reports one of:
 - `STOPPED`
 
 Health responses include a stable reason code and safe diagnostic details. Never expose secrets or raw sensitive provider responses in health output.
+
+## Runtime health implementation
+
+The backend `GET /api/v1/health` and `GET /api/v1/services` now report the current implemented foundation and explicit `NOT_CONFIGURED` states for planned-but-unavailable modules. Every entry includes a stable `reason_code`; messages describe why a service is ready or unavailable rather than implying that every roadmap capability is live.
+
+Implemented-ready service IDs currently include: `backend`, `database`, `credential_vault`, `model_router`, `central_ai_brain` (when a provider is configured), `memory`, `multi_agent`, `task_engine`, `event_stream`, `files_storage`, `security_permissions`, `desktop_interface`, and `browser_research`. Voice readiness depends on optional local speech dependencies.
+
+The registry reports interactive browser automation, native desktop automation, vision, multimodal, coding, productivity, communication, media, live-information, smart-home, proactive-intelligence, system-administration telemetry and workflow automation as `NOT_CONFIGURED` until their real adapters and acceptance tests exist.
+
+The diagnostics export is authenticated and excludes credentials, request bodies and filesystem paths. Metrics are process-local HTTP request counts and latency aggregates; distributed tracing, long-term metrics retention and full per-worker resource telemetry are not yet implemented.
