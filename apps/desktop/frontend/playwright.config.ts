@@ -6,6 +6,7 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: "http://127.0.0.1:1420",
+    channel: "msedge",
     trace: "retain-on-failure",
     ...devices["Desktop Chrome"],
   },
