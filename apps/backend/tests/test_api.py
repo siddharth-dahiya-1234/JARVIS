@@ -264,7 +264,8 @@ def test_provider_credentials_reject_invalid_or_wrong_session(monkeypatch):
         assert denied.status_code == 401
 
 
-def test_service_registry_reports_unconfigured_capabilities():
+def test_service_registry_reports_unconfigured_capabilities(monkeypatch):
+    monkeypatch.setattr("jarvis.app.voice_service.status", lambda: {"speech_to_text": "NOT_CONFIGURED"})
     with TestClient(app) as client:
         response = client.get("/api/v1/services")
         assert response.status_code == 200
@@ -428,8 +429,8 @@ def test_chat_includes_saved_memories_only_after_explicit_opt_in(monkeypatch):
         memory = client.post(
             "/api/v1/memory",
             json={
-                "category": "communication_preference",
-                "content": "Prefers concise technical explanation with examples",
+                "category": f"test_preference_{__import__('uuid').uuid4().hex}",
+                "content": f"Prefers concise technical explanation with examples [{__import__('uuid').uuid4().hex}]",
             },
         )
         assert memory.status_code == 201
@@ -807,7 +808,7 @@ def test_streaming_chat_emits_deltas_and_persists_only_completed_turn(monkeypatc
     with TestClient(app) as client:
         payload = {
             "provider": "openai",
-            "idempotency_key": "stream-retry-0001",
+            "idempotency_key": f"stream-retry-{__import__('uuid').uuid4().hex}",
             "messages": [{"role": "user", "content": "Say hello"}],
         }
         response = client.post("/api/v1/chat/stream", json=payload)
@@ -1215,7 +1216,7 @@ def test_coding_agent_file_creation_requires_single_use_approval(monkeypatch):
 
     monkeypatch.setattr(app_module.settings, "local_token", "create-file-test-token")
     headers = {"X-Jarvis-Session": "create-file-test-token"}
-    arguments = {"path": "generated/hello.py", "content": "print('hello')\n"}
+    arguments = {"path": f"generated/hello-{__import__('uuid').uuid4().hex}.py", "content": "print('hello')\n"}
     with TestClient(app) as client:
         app.state.files.root.mkdir(parents=True, exist_ok=True)
         (app.state.files.root / "generated").mkdir(exist_ok=True)
@@ -1243,7 +1244,7 @@ def test_coding_agent_file_creation_requires_single_use_approval(monkeypatch):
         )
         assert executed.status_code == 200
         assert executed.json()["result"]["verified"] is True
-        assert (app.state.files.root / "generated" / "hello.py").exists()
+        assert (app.state.files.root / arguments["path"]).exists()
 
 
 def test_reminders_api_is_session_protected_and_persists_due_time(monkeypatch):
@@ -1293,8 +1294,12 @@ def test_reminder_rejects_naive_datetime(monkeypatch):
         assert response.status_code == 422
 
 
-def test_due_reminder_claim_endpoint_requires_session_and_claims_once(monkeypatch):
+def test_due_reminder_claim_endpoint_requires_session_and_claims_once(monkeypatch, tmp_path):
     from jarvis import app as app_module
+    from jarvis.database import Database
+
+    # Use an isolated database so this endpoint test cannot claim real user reminders.
+    monkeypatch.setattr(app_module, "database", Database(tmp_path / "reminder-claims.sqlite3"))
     monkeypatch.setattr(app_module.settings, "local_token", "reminder-delivery-token")
     with TestClient(app) as client:
         denied = client.post("/api/v1/reminders/due/claim")
