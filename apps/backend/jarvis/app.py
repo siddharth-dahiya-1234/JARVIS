@@ -4,9 +4,10 @@ import secrets
 import httpx
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from pathlib import Path
 from uuid import uuid4
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, status
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
@@ -35,6 +36,7 @@ from .models import (
 from .providers import ProviderRegistry
 from .security import AuthorizationService, CredentialVault
 from .tools import ToolRegistry, register_builtin_tools
+from .voice import VoiceService, VoiceUnavailable, VoiceTranscriptionError
 
 settings = get_settings()
 database = Database(settings.database_path)
@@ -47,6 +49,7 @@ register_builtin_tools(tool_registry)
 agent_registry = AgentRegistry()
 orchestrator = AgentOrchestrator(database, model_router, agent_registry)
 approval_service = ApprovalService(database)
+voice_service = VoiceService(settings.voice_model, settings.voice_model_dir)
 task_semaphore = asyncio.Semaphore(settings.task_concurrency)
 
 
@@ -162,8 +165,19 @@ async def health():
                 message="Provider availability could not be verified.",
             ),
         ])
+    voice_state = voice_service.status()["speech_to_text"]
+    services.append(
+        ServiceHealth(
+            service_id="voice",
+            state=ServiceState.READY if voice_state == "READY" else ServiceState.NOT_CONFIGURED,
+            message=(
+                "Local Whisper speech recognition is installed; model loading is lazy."
+                if voice_state == "READY"
+                else "Install the optional voice dependencies to enable local speech recognition."
+            ),
+        )
+    )
     for service_id, message in (
-        ("voice", "Voice capture and speech services are not connected."),
         ("desktop_automation", "Native Windows automation is not connected."),
         ("browser", "The browser automation worker is not connected."),
         ("vision", "Vision inference is not connected."),
@@ -194,6 +208,60 @@ async def service_registry():
 @app.get("/api/v1/providers")
 async def provider_status():
     return {"providers": providers.status()}
+
+
+@app.get("/api/v1/voice/status")
+async def voice_status():
+    return voice_service.status()
+
+
+@app.post("/api/v1/voice/transcribe")
+async def transcribe_voice(
+    request: Request,
+    audio: UploadFile = File(...),
+    language: str | None = None,
+):
+    _require_local_session(request)
+    allowed_suffixes = {".wav", ".mp3", ".m4a", ".mp4", ".webm", ".ogg", ".flac", ".mpeg"}
+    suffix = Path(audio.filename or "").suffix.lower()
+    if suffix not in allowed_suffixes:
+        raise HTTPException(status_code=415, detail="Unsupported audio format.")
+    if language is not None and (
+        len(language) > 16 or not all(char.isalpha() or char in "-_" for char in language)
+    ):
+        raise HTTPException(status_code=422, detail="Invalid language code.")
+
+    maximum_bytes = settings.max_voice_upload_mb * 1024 * 1024
+    payload = await audio.read(maximum_bytes + 1)
+    if not payload:
+        raise HTTPException(status_code=422, detail="The audio recording is empty.")
+    if len(payload) > maximum_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Audio recording exceeds the {settings.max_voice_upload_mb} MB limit.",
+        )
+
+    temp_dir = settings.data_dir / "tmp"
+    temp_dir.mkdir(parents=True, exist_ok=True)
+    import tempfile
+
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", suffix=suffix, prefix="jarvis-voice-", dir=temp_dir, delete=False
+        ) as temporary:
+            temporary.write(payload)
+            temporary_path = Path(temporary.name)
+        result = await asyncio.to_thread(voice_service.transcribe, temporary_path, language)
+        return result
+    except VoiceUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except VoiceTranscriptionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        await audio.close()
 
 
 def _require_local_session(request: Request) -> None:
