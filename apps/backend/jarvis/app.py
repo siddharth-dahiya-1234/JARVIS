@@ -43,7 +43,8 @@ from .providers import ProviderRegistry
 from .security import AuthorizationService, CredentialVault
 from .tools import ToolRegistry, register_builtin_tools
 from .voice import VoiceService, VoiceUnavailable, VoiceTranscriptionError
-from .browser import BrowserURLPolicyError, validate_public_https_url
+from .browser import BrowserFetchError, BrowserURLPolicyError, validate_public_https_url
+from .research import research_page
 
 settings = get_settings()
 database = Database(settings.database_path)
@@ -653,12 +654,24 @@ async def delete_conversation(conversation_id: str, request: Request):
 
 @app.post("/api/v1/browser/validate")
 async def validate_browser_destination(payload: BrowserURLRequest, request: Request):
-    """Validate a public HTTPS destination; this endpoint does not fetch page content."""
+    """Validate a public HTTPS destination without downloading page content."""
     _require_local_session(request)
     try:
         return await validate_public_https_url(payload.url)
     except BrowserURLPolicyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/research")
+async def research_browser_page(payload: BrowserURLRequest, request: Request):
+    """Fetch a bounded public HTML page and return readable text with source citation."""
+    _require_local_session(request)
+    try:
+        return await research_page(payload.url)
+    except BrowserURLPolicyError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except BrowserFetchError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/files")
