@@ -170,3 +170,49 @@ class Database:
         await self.connection.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
         await self.connection.commit()
         return True
+
+    async def create_conversation(self, title: str = "New conversation") -> str:
+        conversation_id = str(uuid4())
+        await self.connection.execute(
+            "INSERT INTO conversations(id, title) VALUES (?, ?)", (conversation_id, title)
+        )
+        await self.connection.commit()
+        return conversation_id
+
+    async def add_message(self, conversation_id: str, role: str, content: str) -> None:
+        message_id = str(uuid4())
+        await self.connection.execute(
+            "INSERT INTO messages(id, conversation_id, role, content) VALUES (?, ?, ?, ?)",
+            (message_id, conversation_id, role, content),
+        )
+        await self.connection.execute(
+            "INSERT INTO messages_fts(message_id, conversation_id, content) VALUES (?, ?, ?)",
+            (message_id, conversation_id, content),
+        )
+        await self.connection.execute(
+            "UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (conversation_id,),
+        )
+        await self.connection.commit()
+
+    async def conversation_exists(self, conversation_id: str) -> bool:
+        async with self.connection.execute(
+            "SELECT 1 FROM conversations WHERE id = ?", (conversation_id,)
+        ) as cursor:
+            return await cursor.fetchone() is not None
+
+    async def get_messages(self, conversation_id: str) -> list[dict]:
+        async with self.connection.execute(
+            "SELECT role, content, created_at FROM messages "
+            "WHERE conversation_id = ? ORDER BY created_at, rowid",
+            (conversation_id,),
+        ) as cursor:
+            rows = await cursor.fetchall()
+        return [dict(row) for row in rows]
+
+    async def list_conversations(self, limit: int = 50) -> list[dict]:
+        async with self.connection.execute(
+            "SELECT * FROM conversations ORDER BY updated_at DESC LIMIT ?", (limit,)
+        ) as cursor:
+            rows = await cursor.fetchall()
+        return [dict(row) for row in rows]
