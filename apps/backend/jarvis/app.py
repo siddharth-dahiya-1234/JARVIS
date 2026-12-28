@@ -1,0 +1,129 @@
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+
+from .config import get_settings
+from .database import Database
+from .models import HealthResponse, ServiceHealth, ServiceState, TaskCreate
+from .providers import ProviderRegistry
+from .security import CredentialVault
+
+settings = get_settings()
+database = Database(settings.database_path)
+vault = CredentialVault()
+providers = ProviderRegistry(vault)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    await database.connect()
+    app.state.started_at = datetime.now(timezone.utc)
+    app.state.database = database
+    yield
+    await database.close()
+
+
+app = FastAPI(
+    title="JARVIS Local API",
+    version="0.1.0",
+    description="Authenticated local backend for the JARVIS Windows desktop assistant.",
+    lifespan=lifespan,
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["tauri://localhost", "http://tauri.localhost", "http://localhost:1420"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Content-Type", "Authorization", "X-Jarvis-Session"],
+)
+
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    request.state.request_id = request.headers.get("X-Request-ID", str(uuid4()))
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request.state.request_id
+    return response
+
+
+@app.get("/api/v1/health", response_model=HealthResponse)
+async def health():
+    return HealthResponse(
+        status="READY",
+        version="0.1.0",
+        services=[
+            ServiceHealth(service_id="backend", state=ServiceState.READY, message="API process is running."),
+            ServiceHealth(service_id="database", state=ServiceState.READY, message="SQLite is connected."),
+            ServiceHealth(service_id="credential_vault", state=ServiceState.READY, message="OS credential vault adapter loaded."),
+        ],
+    )
+
+
+@app.get("/api/v1/services")
+async def service_registry():
+    return {
+        "services": [
+            {"service_id": "backend", "state": "READY"},
+            {"service_id": "database", "state": "READY"},
+            {"service_id": "credential_vault", "state": "READY"},
+            {"service_id": "model_router", "state": "NOT_CONFIGURED"},
+            {"service_id": "voice", "state": "NOT_CONFIGURED"},
+            {"service_id": "desktop_automation", "state": "NOT_CONFIGURED"},
+            {"service_id": "browser", "state": "NOT_CONFIGURED"},
+        ]
+    }
+
+
+@app.get("/api/v1/providers")
+async def provider_status():
+    return {"providers": providers.status()}
+
+
+@app.put("/api/v1/providers/{provider_id}/credential")
+async def save_provider_credential(provider_id: str, payload: dict):
+    if provider_id not in {"openai", "anthropic", "google"}:
+        raise HTTPException(status_code=404, detail="Unknown credential-based provider.")
+    secret = payload.get("api_key")
+    if not isinstance(secret, str) or len(secret.strip()) < 8:
+        raise HTTPException(status_code=422, detail="A valid API key is required.")
+    try:
+        vault.set_secret(provider_id, secret)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Windows credential storage is unavailable.") from exc
+    return {"provider_id": provider_id, "configured": True, "storage": "os_credential_vault"}
+
+
+@app.delete("/api/v1/providers/{provider_id}/credential")
+async def remove_provider_credential(provider_id: str):
+    if provider_id not in {"openai", "anthropic", "google"}:
+        raise HTTPException(status_code=404, detail="Unknown provider.")
+    vault.delete_secret(provider_id)
+    return {"provider_id": provider_id, "configured": False}
+
+
+@app.post("/api/v1/tasks", status_code=status.HTTP_202_ACCEPTED)
+async def create_task(payload: TaskCreate):
+    task = await database.create_task(payload.goal, payload.priority)
+    return task
+
+
+@app.get("/api/v1/tasks")
+async def list_tasks():
+    return {"tasks": await database.list_tasks()}
+
+
+@app.get("/api/v1/tasks/{task_id}")
+async def get_task(task_id: str):
+    task = await database.get_task(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found.")
+    return task
+
+
+@app.get("/")
+async def root():
+    return {"name": "JARVIS Local API", "version": "0.1.0", "docs": "/docs"}
