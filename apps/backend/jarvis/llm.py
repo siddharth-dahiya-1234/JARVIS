@@ -13,7 +13,12 @@ class ModelUnavailable(RuntimeError):
 class ModelRouter:
     """Provider-neutral text generation adapter for cloud and local models."""
 
-    def __init__(\n        self,\n        vault: CredentialVault,\n        max_concurrency: int = 4,\n        requests_per_minute: int = 60,\n    ):
+    def __init__(
+        self,
+        vault: CredentialVault,
+        max_concurrency: int = 4,
+        requests_per_minute: int = 60,
+    ):
         if max_concurrency < 1:
             raise ValueError("Provider concurrency must be positive.")
         self.vault = vault
@@ -28,6 +33,10 @@ class ModelRouter:
     ) -> dict:
         """Apply global provider and local-inference concurrency budgets."""
         provider = provider.lower()
+        try:
+            await self._request_limiter.acquire(provider)
+        except RateLimitExceeded as exc:
+            raise ModelUnavailable(str(exc)) from exc
         async with self._provider_slots:
             if provider == "ollama":
                 async with self._local_model_slots:
