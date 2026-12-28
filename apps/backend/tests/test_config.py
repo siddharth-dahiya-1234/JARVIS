@@ -28,3 +28,16 @@ def test_configuration_rejects_short_local_session_tokens():
 def test_configuration_rejects_invalid_resource_budgets():
     with pytest.raises(ValidationError):
         Settings(_env_file=None, provider_concurrency=0)
+
+
+def test_model_pricing_configuration_requires_valid_nonnegative_rates():
+    from pydantic import ValidationError
+
+    from jarvis.config import Settings
+
+    settings = Settings(model_pricing_json='{"test-model":{"input_per_million_usd":1.5,"output_per_million_usd":3}}')
+    assert settings.model_pricing_json.startswith("{")
+    with pytest.raises(ValidationError):
+        Settings(model_pricing_json='{"test-model":{"input_per_million_usd":-1,"output_per_million_usd":3}}')
+    with pytest.raises(ValidationError):
+        Settings(model_pricing_json="not-json")
