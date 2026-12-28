@@ -414,3 +414,15 @@ async def test_recurring_reminders_advance_in_local_timezone_and_snooze_resets_d
         assert len(await database.claim_due_reminders("2026-12-28T04:15:00+00:00")) == 1
     finally:
         await database.close()
+
+
+def test_weekday_and_monthly_recurrence_keep_local_clock_time():
+    friday_to_monday = Database._next_reminder_occurrence(
+        "2026-12-25T03:30:00+00:00", "Asia/Kolkata", "weekdays", "2026-12-25T04:00:00+00:00"
+    )
+    assert friday_to_monday == "2026-12-28T03:30:00+00:00"
+
+    month_end = Database._next_reminder_occurrence(
+        "2027-01-31T03:30:00+00:00", "Asia/Kolkata", "monthly", "2027-01-31T04:00:00+00:00"
+    )
+    assert month_end == "2027-02-28T03:30:00+00:00"
