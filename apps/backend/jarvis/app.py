@@ -128,6 +128,14 @@ async def list_approvals(request: Request):
     return {"approvals": await approval_service.list_requests()}
 
 
+@app.get("/api/v1/audit")
+async def list_audit_events(request: Request, limit: int = 100):
+    _require_local_session(request)
+    if not 1 <= limit <= 500:
+        raise HTTPException(status_code=422, detail="Limit must be between 1 and 500.")
+    return {"events": await database.list_audit_events(limit)}
+
+
 @app.post("/api/v1/approvals", status_code=status.HTTP_201_CREATED)
 async def create_approval(payload: ApprovalCreate, request: Request):
     _require_local_session(request)
