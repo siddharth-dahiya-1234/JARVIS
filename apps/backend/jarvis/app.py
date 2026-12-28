@@ -344,8 +344,11 @@ async def _create_reminder_tool(arguments: dict) -> dict:
     notes = arguments.get("notes", "")
     timezone = _tool_text(arguments, "timezone", 80)
     due_at = _tool_text(arguments, "due_at", 64)
+    recurrence = arguments.get("recurrence", "none")
     if not isinstance(notes, str) or len(notes) > 2000:
         raise ValueError("Reminder notes must be text up to 2000 characters.")
+    if recurrence not in {"none", "daily", "weekdays", "weekly", "monthly"}:
+        raise ValueError("Unsupported reminder recurrence.")
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
     try:
         parsed = datetime.fromisoformat(due_at.replace("Z", "+00:00"))
@@ -356,7 +359,9 @@ async def _create_reminder_tool(arguments: dict) -> dict:
         raise ValueError("Unknown IANA time zone.") from exc
     except ValueError as exc:
         raise ValueError("Reminder due_at must be an ISO-8601 datetime with a UTC offset.") from exc
-    return await database.create_reminder(title, notes, parsed.astimezone(UTC).isoformat(), timezone)
+    return await database.create_reminder(
+        title, notes, parsed.astimezone(UTC).isoformat(), timezone, recurrence
+    )
 
 
 async def _complete_reminder_tool(arguments: dict) -> dict:
@@ -490,7 +495,7 @@ tool_registry.register(
         description="Create a local reminder. Requires explicit user approval.",
         permission=PermissionClass.EXTERNAL_SIDE_EFFECT,
         required_arguments=frozenset({"title", "due_at", "timezone"}),
-        allowed_arguments=frozenset({"title", "due_at", "timezone", "notes"}),
+        allowed_arguments=frozenset({"title", "due_at", "timezone", "notes", "recurrence"}),
         postcondition=lambda result: isinstance(result, dict) and bool(result.get("id")),
     ),
     lambda arguments: _create_reminder_tool(arguments),
