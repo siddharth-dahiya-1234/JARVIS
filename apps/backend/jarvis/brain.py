@@ -188,6 +188,12 @@ class CentralAIBrain:
         text = result.get("text")
         if not isinstance(text, str) or not text.strip() or len(text) > self.limits.output_characters:
             raise ValueError("Model returned an empty or out-of-contract response.")
+        if re.search(
+            r"\\b(?:i|we)(?:'ve| have)?\\s+(?:sent|emailed|deleted|installed|launched|opened|closed|booked|purchased|transferred|changed|updated|saved|uploaded|downloaded)\\b|\\b(?:email|message|payment|file) successfully (?:sent|transferred|deleted|uploaded)\\b",
+            text,
+            re.IGNORECASE,
+        ):
+            raise ValueError("Model output contains an unverified external-action completion claim.")
         usage = result.get("usage") if isinstance(result.get("usage"), dict) else {}
         return {
             **result,
