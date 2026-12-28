@@ -13,7 +13,7 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 ## Current checkpoint
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Current branch head: 01ddc8506302d8c71600952e834f9a655d65e570 (Part 1 implementation in progress). Baseline before Part 1: d3aef4b20fd065e3d4b4922c21cdae3da043aa1f.
+- Current branch head: 99da617d16b4a6cf6e2989f58b72edba2c5b5dbc (Part 1 implementation complete; exact-head CI approval is pending). Baseline before Part 1: d3aef4b20fd065e3d4b4922c21cdae3da043aa1f.
 - Backend CI on the earlier head `5220ecce504c4676e7db8f160f86a75a5bba777b` exposed 3 failures (174 passed): stop-word-only memory retrieval returned a zero-score vector candidate; approved ingestion returned HTTP 200 despite its declared 201 contract; and migration-version assertions expected 2 after migration 3. The schema-version assertions have since been corrected in commits `b506388` and `9622a02`.
 - Commit `13d42b0` is now verified: Backend, Native Desktop, Frontend, Security/Supply Chain and API TypeScript contract generation all passed on that exact SHA.
 - Feature-first implementation is now the active phase. Build vertical slices end-to-end before scheduling the full regression/security qualification pass.
@@ -417,4 +417,6 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - 2026-12-28 — Scoped workspace tools are registered as read-only; agent-specific execution rejects unassigned tools and routes allowed calls through the shared authorization/approval/idempotency implementation. Backend CI found one stale test label (TOOL_BACKED vs TOOLS_ASSIGNED); corrected in the next commit before final Part 1 verification.
 - 2026-12-28 — Part 1 started from d3aef4b20fd065e3d4b4922c21cdae3da043aa1f; Backend, Frontend, Native Desktop and Security/Supply Chain workflows were all passing on that baseline.
 
-- 2026-12-28 — Added persisted agent controls, protected core agents, audit events, desktop Agent Manager, scoped read-only workspace tools, and agent-specific tool execution through the existing authorization/approval/idempotency path (commits 362c8dc, 11bed5d, 9a8765d, c8432a6). Exact-head CI is running; do not mark Part 1 complete until results are recorded.
+- 2026-12-28 — Added persisted agent controls, protected core agents, audit events, desktop Agent Manager, scoped read-only workspace tools, and agent-specific tool execution through the existing authorization/approval/idempotency path (commits 362c8dc, 11bed5d, 9a8765d, c8432a6). Exact-head CI on the latest branch head is blocked before jobs start with GitHub Actions conclusion action_required. The backend run on c8432a6 failed on the stale TOOL_BACKED assertion; the assertion was corrected in 99da617. Backend passed on 11bed5d before the additional scoped-workspace slice. Approve the pending PR workflows in GitHub Actions, then record exact-head results before declaring Part 1 verified.
+
+- 2026-12-28 — Part 1 feature implementation reached branch head 99da617d16b4a6cf6e2989f58b72edba2c5b5dbc. Automated release-style verification remains gated on GitHub Actions workflow approval; the draft PR remains open and unmerged.
