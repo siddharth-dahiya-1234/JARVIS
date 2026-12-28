@@ -1,15 +1,17 @@
 from functools import lru_cache
 from pathlib import Path
+from ipaddress import ip_address
+from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="JARVIS_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="JARVIS_", env_file=".env", extra="ignore", validate_default=True)
 
-    env: str = "development"
-    log_level: str = "INFO"
+    env: Literal["development", "test", "production"] = "development"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     host: str = "127.0.0.1"
     port: int = Field(default=8765, ge=1024, le=65535)
     data_dir: Path = Path("./data")
@@ -26,6 +28,33 @@ class Settings(BaseSettings):
     max_active_tasks: int = Field(default=100, ge=1, le=1000)
     max_pending_events: int = Field(default=5000, ge=100, le=100000)
     max_workspace_scan_bytes: int = Field(default=100_000_000, ge=1_000_000, le=2_000_000_000)
+
+    @field_validator("host")
+    @classmethod
+    def require_loopback_host(cls, value: str) -> str:
+        if value.lower() == "localhost":
+            return "127.0.0.1"
+        try:
+            address = ip_address(value)
+        except ValueError as exc:
+            raise ValueError("The local API host must be a loopback IP address.") from exc
+        if not address.is_loopback:
+            raise ValueError("The local API host must be loopback-only.")
+        return str(address)
+
+    @field_validator("local_token")
+    @classmethod
+    def require_strong_local_token(cls, value: str | None) -> str | None:
+        if value is not None and len(value) < 32:
+            raise ValueError("JARVIS_LOCAL_TOKEN must contain at least 32 characters.")
+        return value
+
+    @field_validator("voice_mode")
+    @classmethod
+    def validate_voice_mode(cls, value: str) -> str:
+        if value not in {"push_to_talk", "wake_word", "disabled"}:
+            raise ValueError("Voice mode must be push_to_talk, wake_word, or disabled.")
+        return value
 
     @property
     def workspace_dir(self) -> Path:
