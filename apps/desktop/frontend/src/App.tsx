@@ -114,7 +114,18 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (health && sessionToken) void refresh(sessionToken);
+    if (sessionToken) {
+      if (health) void refresh(sessionToken);
+    } else {
+      setTasks([]);
+      setConversations([]);
+      setChatHistory([]);
+      setConversationId(null);
+      setChatReply("");
+      setTaskSteps({});
+      setExpandedTaskId(null);
+      setChatText("");
+    }
   }, [sessionToken]);
 
   function navigateTo(sectionId: string) {
