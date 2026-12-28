@@ -224,11 +224,11 @@ async def execute_task(task_id: str, payload: TaskRun, background_tasks: Backgro
     task = await database.get_task(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found.")
-    if task["status"] == "RUNNING":
-        raise HTTPException(status_code=409, detail="Task is already running.")
-    if task["status"] == "COMPLETED":
-        raise HTTPException(status_code=409, detail="Task has already completed.")
-    await database.update_task(task_id, "RUNNING")
+    if not await database.claim_task(task_id):
+        raise HTTPException(
+            status_code=409,
+            detail="Task is already running or has already completed.",
+        )
     background_tasks.add_task(_execute_task, task_id, task["goal"], payload.provider, payload.model)
     return {"task_id": task_id, "status": "RUNNING", "provider": payload.provider}
 
@@ -252,11 +252,11 @@ async def orchestrate_task(task_id: str, payload: TaskRun, background_tasks: Bac
     task = await database.get_task(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found.")
-    if task["status"] == "RUNNING":
-        raise HTTPException(status_code=409, detail="Task is already running.")
-    if task["status"] == "COMPLETED":
-        raise HTTPException(status_code=409, detail="Task has already completed.")
-    await database.update_task(task_id, "RUNNING")
+    if not await database.claim_task(task_id):
+        raise HTTPException(
+            status_code=409,
+            detail="Task is already running or has already completed.",
+        )
     background_tasks.add_task(
         _orchestrate_task, task_id, task["goal"], payload.provider, payload.model
     )
