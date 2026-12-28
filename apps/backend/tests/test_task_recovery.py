@@ -115,11 +115,21 @@ async def test_task_cancellation_is_atomic_and_terminal(tmp_path: Path):
 
         running = await database.create_task("Cancel running work", 5)
         assert await database.claim_task(running["id"]) is True
+        steps = await database.replace_task_steps(
+            running["id"],
+            [
+                {"agent_id": "research", "instruction": "Collect sources"},
+                {"agent_id": "qa", "instruction": "Verify results"},
+            ],
+        )
+        await database.update_task_step(steps[0]["id"], "RUNNING")
         assert await database.cancel_task(running["id"], "Stopped by test.") is True
         assert await database.update_task(running["id"], "COMPLETED", {"text": "late"}) is False
         final = await database.get_task(running["id"])
         assert final["status"] == "CANCELLED"
         assert final["result"]["error"] == "Stopped by test."
+        final_steps = await database.list_task_steps(running["id"])
+        assert all(step["status"] == "CANCELLED" for step in final_steps)
 
         completed = await database.create_task("Do not cancel completed work", 5)
         assert await database.claim_task(completed["id"]) is True
