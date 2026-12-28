@@ -446,6 +446,14 @@ async def list_conversation_messages(conversation_id: str):
     return {"conversation_id": conversation_id, "messages": await database.get_messages(conversation_id)}
 
 
+@app.delete("/api/v1/conversations/{conversation_id}")
+async def delete_conversation(conversation_id: str):
+    deleted = await database.delete_conversation(conversation_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return {"deleted": True, "conversation_id": conversation_id}
+
+
 @app.get("/api/v1/files")
 async def list_workspace_files(request: Request):
     _require_local_session(request)
