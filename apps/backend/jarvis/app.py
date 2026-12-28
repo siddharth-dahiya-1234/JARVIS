@@ -16,7 +16,8 @@ from .models import (
     ChatResponse,
     HealthResponse,
     MemoryCreate,
-    MemorySearch,\n    FileSearch,
+    MemorySearch,
+    FileSearch,
     ServiceHealth,
     ServiceState,
     TaskCreate,
@@ -42,7 +43,8 @@ async def lifespan(app: FastAPI):
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     await database.connect()
     app.state.started_at = datetime.now(timezone.utc)
-    app.state.database = database\n    app.state.files = WorkspaceFileService(settings.workspace_dir)
+    app.state.database = database
+    app.state.files = WorkspaceFileService(settings.workspace_dir)
     yield
     await database.close()
 
