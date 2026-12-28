@@ -254,7 +254,7 @@ async def test_pinned_request_performs_real_tls_hostname_verification(monkeypatc
         assert status == 200
         assert body == b"ok"
         assert observed["sni"] == "research.example"
-        assert b"Host: research.example:" in observed["request"]
+        assert b"host: research.example:" in observed["request"].lower()
 
         with pytest.raises(httpx.HTTPError):
             await browser._request_pinned(
