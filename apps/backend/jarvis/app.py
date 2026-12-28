@@ -8,14 +8,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from .database import Database
-from .models import HealthResponse, ServiceHealth, ServiceState, TaskCreate
-from .providers import ProviderRegistry
+from .models import ChatRequest, ChatResponse, HealthResponse, ServiceHealth, ServiceState, TaskCreate
+from .providers import ProviderRegistry\nfrom .llm import ModelRouter, ModelUnavailable
 from .security import CredentialVault
 
 settings = get_settings()
 database = Database(settings.database_path)
 vault = CredentialVault()
-providers = ProviderRegistry(vault)
+providers = ProviderRegistry(vault)\nmodel_router = ModelRouter(vault)
 
 
 @asynccontextmanager
@@ -139,3 +139,19 @@ async def get_task(task_id: str):
 @app.get("/")
 async def root():
     return {"name": "JARVIS Local API", "version": "0.1.0", "docs": "/docs"}
+
+
+@app.post("/api/v1/chat", response_model=ChatResponse)
+async def chat(payload: ChatRequest):
+    try:
+        result = await model_router.complete(
+            payload.provider,
+            [message.model_dump() for message in payload.messages],
+            payload.model,
+        )
+        return ChatResponse(**result)
+    except ModelUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        # Provider response bodies may contain sensitive content; expose only a safe error.
+        raise HTTPException(status_code=502, detail="Model provider request failed. Check provider status and local logs.") from exc
