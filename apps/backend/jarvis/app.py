@@ -14,10 +14,10 @@ from .llm import ModelRouter, ModelUnavailable
 from .models import (
     ChatRequest,
     ChatResponse,
+    FileSearch,
     HealthResponse,
     MemoryCreate,
     MemorySearch,
-    FileSearch,
     ServiceHealth,
     ServiceState,
     TaskCreate,
