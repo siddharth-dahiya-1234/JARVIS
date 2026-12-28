@@ -12,6 +12,7 @@ from .config import get_settings
 from .database import Database
 from .files import FileScopeError, WorkspaceFileService
 from .llm import ModelRouter, ModelUnavailable
+from .orchestrator import AgentOrchestrator, OrchestrationError
 from .models import (
     ChatRequest,
     ChatResponse,
@@ -38,6 +39,7 @@ authorization = AuthorizationService()
 tool_registry = ToolRegistry(authorization)
 register_builtin_tools(tool_registry)
 agent_registry = AgentRegistry()
+orchestrator = AgentOrchestrator(database, model_router, agent_registry)
 task_semaphore = asyncio.Semaphore(settings.task_concurrency)
 
 
@@ -175,6 +177,43 @@ async def execute_task(task_id: str, payload: TaskRun, background_tasks: Backgro
     await database.update_task(task_id, "RUNNING")
     background_tasks.add_task(_execute_task, task_id, task["goal"], payload.provider, payload.model)
     return {"task_id": task_id, "status": "RUNNING", "provider": payload.provider}
+
+
+async def _orchestrate_task(task_id: str, goal: str, provider: str, model: str | None) -> None:
+    try:
+        async with task_semaphore:
+            result = await orchestrator.run(task_id, goal, provider, model)
+        await database.update_task(task_id, "COMPLETED", result)
+    except Exception as exc:
+        safe_error = (
+            str(exc)
+            if isinstance(exc, (ModelUnavailable, OrchestrationError))
+            else "Agent orchestration failed. Check backend logs."
+        )
+        await database.update_task(task_id, "FAILED", {"error": safe_error})
+
+
+@app.post("/api/v1/tasks/{task_id}/orchestrate", status_code=status.HTTP_202_ACCEPTED)
+async def orchestrate_task(task_id: str, payload: TaskRun, background_tasks: BackgroundTasks):
+    task = await database.get_task(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found.")
+    if task["status"] == "RUNNING":
+        raise HTTPException(status_code=409, detail="Task is already running.")
+    if task["status"] == "COMPLETED":
+        raise HTTPException(status_code=409, detail="Task has already completed.")
+    await database.update_task(task_id, "RUNNING")
+    background_tasks.add_task(
+        _orchestrate_task, task_id, task["goal"], payload.provider, payload.model
+    )
+    return {"task_id": task_id, "status": "RUNNING", "mode": "multi_agent", "provider": payload.provider}
+
+
+@app.get("/api/v1/tasks/{task_id}/steps")
+async def list_task_steps(task_id: str):
+    if await database.get_task(task_id) is None:
+        raise HTTPException(status_code=404, detail="Task not found.")
+    return {"task_id": task_id, "steps": await database.list_task_steps(task_id)}
 
 
 @app.get("/api/v1/tasks")
