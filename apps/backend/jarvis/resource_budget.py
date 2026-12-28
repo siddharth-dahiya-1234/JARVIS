@@ -5,6 +5,7 @@ import io
 import shutil
 import subprocess
 from pathlib import Path
+from time import monotonic
 from typing import Any
 
 import psutil
@@ -27,6 +28,7 @@ class ResourceBudget:
         self.min_free_disk_mb = min_free_disk_mb
         self.min_free_gpu_mb = min_free_gpu_mb
         self.max_cpu_percent = max_cpu_percent
+        self._cpu_pressure_since: float | None = None
 
     @staticmethod
     def _gpu_memory() -> dict[str, int] | None:
@@ -97,7 +99,13 @@ class ResourceBudget:
         if free_disk < self.min_free_disk_mb:
             return False, "DISK_HEADROOM_TOO_LOW", snapshot
         if cpu >= self.max_cpu_percent:
-            return False, "CPU_PRESSURE_TOO_HIGH", snapshot
+            now = monotonic()
+            if self._cpu_pressure_since is None:
+                self._cpu_pressure_since = now
+            elif now - self._cpu_pressure_since >= 15.0:
+                return False, "CPU_PRESSURE_TOO_HIGH", snapshot
+        else:
+            self._cpu_pressure_since = None
         if gpu and gpu["minimum_free_mb"] < self.min_free_gpu_mb:
             return False, "GPU_MEMORY_HEADROOM_TOO_LOW", snapshot
         return True, None, snapshot
