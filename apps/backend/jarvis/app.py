@@ -2012,6 +2012,8 @@ async def read_workspace_document(payload: DocumentReadRequest, request: Request
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.post("/api/v1/files/analyze-csv")
