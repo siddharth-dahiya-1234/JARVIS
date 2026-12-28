@@ -1249,7 +1249,7 @@ def test_reminders_api_is_session_protected_and_persists_due_time(monkeypatch):
     payload = {
         "title": "Review JARVIS build",
         "due_at": "2027-01-02T10:30:00+05:30",
-        "timezone": "UTC",
+        "timezone": "Asia/Kolkata",
         "notes": "Check CI after the next change.",
     }
     with TestClient(app) as client:
