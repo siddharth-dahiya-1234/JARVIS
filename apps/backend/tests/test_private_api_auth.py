@@ -165,3 +165,32 @@ def test_database_backup_endpoint_requires_session_and_verifies_file(monkeypatch
             assert backup.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         finally:
             backup.close()
+
+
+
+def test_browser_destination_validation_requires_session_and_blocks_local_targets(monkeypatch):
+    monkeypatch.setattr(settings, "local_token", SESSION)
+    monkeypatch.setattr(settings, "env", "production")
+    with TestClient(app) as client:
+        denied = client.post(
+            "/api/v1/browser/validate",
+            json={"url": "https://8.8.8.8/"},
+        )
+        assert denied.status_code == 401
+
+        blocked = client.post(
+            "/api/v1/browser/validate",
+            headers={"X-Jarvis-Session": SESSION},
+            json={"url": "https://127.0.0.1/"},
+        )
+        assert blocked.status_code == 422
+
+        validated = client.post(
+            "/api/v1/browser/validate",
+            headers={"X-Jarvis-Session": SESSION},
+            json={"url": "https://8.8.8.8/dns"},
+        )
+        assert validated.status_code == 200
+        body = validated.json()
+        assert body["resolved_addresses"] == ["8.8.8.8"]
+        assert body["fetch_enabled"] is False
