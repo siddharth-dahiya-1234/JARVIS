@@ -282,6 +282,28 @@ class Database:
             rows = await cursor.fetchall()
         return [dict(row) for row in rows]
 
+    async def update_memory(
+        self, memory_id: str, category: str, content: str
+    ) -> dict | None:
+        memory = await self.get_memory(memory_id)
+        if memory is None:
+            return None
+        await self.connection.execute(
+            "UPDATE memories SET category = ?, content = ?, updated_at = CURRENT_TIMESTAMP "
+            "WHERE id = ?",
+            (category, content, memory_id),
+        )
+        await self.connection.execute(
+            "DELETE FROM memories_fts WHERE memory_id = ?",
+            (memory_id,),
+        )
+        await self.connection.execute(
+            "INSERT INTO memories_fts(memory_id, category, content) VALUES (?, ?, ?)",
+            (memory_id, category, content),
+        )
+        await self.connection.commit()
+        return await self.get_memory(memory_id)
+
     async def delete_memory(self, memory_id: str) -> bool:
         memory = await self.get_memory(memory_id)
         if memory is None:
