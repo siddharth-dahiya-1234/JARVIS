@@ -54,12 +54,16 @@ jobs:
           npm ci
           npm audit --audit-level=high
           npx --yes license-checker --production --summary
+
+  rust-dependency-audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.101.0
       - name: Install pinned RustSec audit tool
         run: cargo install cargo-audit --version 0.23.0 --locked
       - name: Audit Rust dependencies and licenses
-        shell: pwsh
         run: |
-          if (-not (Test-Path apps/desktop/src-tauri/Cargo.lock)) { throw "Cargo.lock is missing. Run Refresh committed dependency lockfiles." }
+          test -f apps/desktop/src-tauri/Cargo.lock
           cargo audit --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
           python scripts/check_cargo_licenses.py
