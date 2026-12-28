@@ -38,7 +38,7 @@ jobs:
       - name: Export OpenAPI schema
         shell: pwsh
         run: |
-          python scripts/export_openapi.py | Out-File -FilePath apps/desktop/frontend/openapi.json -Encoding utf8
+          python scripts/export_openapi.py --output apps/desktop/frontend/openapi.json
       - name: Generate complete TypeScript API declarations
         working-directory: apps/desktop/frontend
         run: |
