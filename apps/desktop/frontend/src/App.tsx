@@ -226,6 +226,20 @@ function App() {
     }
   }
 
+  async function cancelTask(taskId: string) {
+    try {
+      const response = await fetch(`${API}/tasks/${taskId}/cancel`, {
+        method: "POST",
+        headers: sessionToken ? { "X-Jarvis-Session": sessionToken } : {},
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not cancel task.");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Task cancellation failed.");
+    }
+  }
+
   async function orchestrateTask(taskId: string) {
     try {
       const response = await fetch(`${API}/tasks/${taskId}/orchestrate`, {
@@ -323,7 +337,8 @@ function App() {
                   {task.result?.error && <p className="task-error">{task.result.error}</p>}
                 </div>
                 {task.result?.agent_steps?.length ? <button className="task-run" onClick={() => void toggleTaskSteps(task.id)}>{expandedTaskId === task.id ? "Hide steps" : "View steps"}</button> : null}
-                {task.status !== "RUNNING" && task.status !== "COMPLETED" && <>
+                {task.status === "RUNNING" && <button className="task-run danger" onClick={() => void cancelTask(task.id)}>Cancel</button>}
+                {task.status !== "RUNNING" && task.status !== "COMPLETED" && task.status !== "CANCELLED" && <>
                   <button className="task-run" onClick={() => void executeTask(task.id)}>Run</button>
                   <button className="task-run" onClick={() => void orchestrateTask(task.id)}>Use agents</button>
                 </>}
