@@ -278,7 +278,7 @@ class AgentOrchestrator:
     def _validate_citations(text: str, sources: list[dict[str, Any]]) -> None:
         cited = {
             match.rstrip(".,;:!?\\\"'")
-            for match in re.findall(r"https?://[^\\s<>()]+", text)
+            for match in re.findall(r"https?://[^\s<>()]+", text)
         }
         allowed = {source["source_url"] for source in sources if source.get("source_url")}
         if cited - allowed:
