@@ -54,6 +54,18 @@ CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
 CREATE VIRTUAL TABLE IF NOT EXISTS tasks_fts USING fts5(
     task_id UNINDEXED, goal
 );
+CREATE TABLE IF NOT EXISTS memories (
+    id TEXT PRIMARY KEY,
+    category TEXT NOT NULL DEFAULT 'general',
+    content TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'user',
+    confidence REAL NOT NULL DEFAULT 1.0 CHECK(confidence >= 0 AND confidence <= 1),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(
+    memory_id UNINDEXED, category UNINDEXED, content
+);
 """
 
 
@@ -119,3 +131,42 @@ class Database:
             item["result"] = json.loads(item.pop("result_json")) if item["result_json"] else None
             result.append(item)
         return result
+
+    async def create_memory(self, category: str, content: str, source: str, confidence: float) -> dict:
+        memory_id = str(uuid4())
+        await self.connection.execute(
+            "INSERT INTO memories(id, category, content, source, confidence) VALUES (?, ?, ?, ?, ?)",
+            (memory_id, category, content, source, confidence),
+        )
+        await self.connection.execute(
+            "INSERT INTO memories_fts(memory_id, category, content) VALUES (?, ?, ?)",
+            (memory_id, category, content),
+        )
+        await self.connection.commit()
+        return await self.get_memory(memory_id)
+
+    async def get_memory(self, memory_id: str) -> dict | None:
+        async with self.connection.execute(
+            "SELECT * FROM memories WHERE id = ?", (memory_id,)
+        ) as cursor:
+            row = await cursor.fetchone()
+        return dict(row) if row else None
+
+    async def search_memories(self, query: str, limit: int = 20) -> list[dict]:
+        safe_query = '"' + query.replace('"', '""') + '"'
+        async with self.connection.execute(
+            "SELECT m.* FROM memories_fts f JOIN memories m ON m.id = f.memory_id "
+            "WHERE memories_fts MATCH ? ORDER BY rank LIMIT ?",
+            (safe_query, limit),
+        ) as cursor:
+            rows = await cursor.fetchall()
+        return [dict(row) for row in rows]
+
+    async def delete_memory(self, memory_id: str) -> bool:
+        memory = await self.get_memory(memory_id)
+        if memory is None:
+            return False
+        await self.connection.execute("DELETE FROM memories_fts WHERE memory_id = ?", (memory_id,))
+        await self.connection.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
+        await self.connection.commit()
+        return True
