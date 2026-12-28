@@ -77,5 +77,55 @@ def test_model_capability_registry_does_not_advertise_unimplemented_stream_or_to
     router = ModelRouter(CredentialVault())
     capabilities = router.capability_registry()
     assert capabilities
-    assert all(item["supports_streaming"] is False for item in capabilities)
+    assert all(item["supports_streaming"] is True for item in capabilities)
     assert all(item["supports_tools"] is False for item in capabilities)
+
+
+@pytest.mark.asyncio
+async def test_stream_router_falls_back_only_before_first_delta(monkeypatch):
+    import httpx
+
+    class Vault:
+        def get_secret(self, provider):
+            return "configured" if provider in {"openai", "google"} else None
+
+    router = ModelRouter(Vault())
+    async def fake_stream(provider, messages, model=None):
+        if provider == "openai":
+            raise httpx.ConnectError("before first delta")
+        yield "hello"
+        yield " world"
+
+    monkeypatch.setattr(router, "_stream_provider", fake_stream)
+    chunks = [
+        item async for item in router.stream_resilient(
+            "openai", [{"role": "user", "content": "hello"}], fallback_providers=["google"]
+        )
+    ]
+    assert "".join(item["delta"] for item in chunks) == "hello world"
+    assert chunks[0]["provider"] == "google"
+    assert chunks[0]["fallback_used"] is True
+
+
+@pytest.mark.asyncio
+async def test_stream_router_does_not_switch_provider_after_partial_output(monkeypatch):
+    import httpx
+
+    class Vault:
+        def get_secret(self, provider):
+            return "configured" if provider in {"openai", "google"} else None
+
+    router = ModelRouter(Vault())
+    async def fake_stream(provider, messages, model=None):
+        if provider == "openai":
+            yield "partial"
+            raise httpx.ReadError("connection dropped")
+        yield "must-not-appear"
+
+    monkeypatch.setattr(router, "_stream_provider", fake_stream)
+    iterator = router.stream_resilient(
+        "openai", [{"role": "user", "content": "hello"}], fallback_providers=["google"]
+    )
+    assert (await anext(iterator))["delta"] == "partial"
+    with pytest.raises(ModelUnavailable, match="incomplete"):
+        await anext(iterator)
