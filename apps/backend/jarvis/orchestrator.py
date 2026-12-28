@@ -132,7 +132,9 @@ class AgentOrchestrator:
             if agent is None or not agent.enabled:
                 await self._skip_queued_steps(task_id, "A planned specialist agent is unavailable.")
                 raise OrchestrationError("A planned specialist agent is no longer available.")
-            await self.database.update_task_step(stored["id"], "RUNNING")
+            if not await self.database.update_task_step(stored["id"], "RUNNING"):
+                await self._skip_queued_steps(task_id, "Step state changed before execution.")
+                raise OrchestrationError("Step could not enter RUNNING; the task may have been cancelled.")
             try:
                 async with asyncio.timeout(min(plan_step.budget_seconds, remaining)):
                     response = await self.model_router.complete_resilient(
@@ -167,7 +169,8 @@ class AgentOrchestrator:
                 output = response.get("text")
                 if not isinstance(output, str) or not output.strip() or len(output) > 20000:
                     raise OrchestrationError("Specialist output failed its response contract.")
-                await self.database.update_task_step(stored["id"], "COMPLETED", output.strip())
+                if not await self.database.update_task_step(stored["id"], "COMPLETED", output.strip()):
+                    raise OrchestrationError("Step completion postcondition failed; persisted state was no longer RUNNING.")
                 completed_by_id[plan_step.step_id] = {
                     "step_id": plan_step.step_id,
                     "agent_id": plan_step.agent_id,

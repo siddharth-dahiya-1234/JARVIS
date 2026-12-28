@@ -816,22 +816,30 @@ async def create_task(payload: TaskCreate, request: Request):
 async def _execute_task(task_id: str, goal: str, provider: str, model: str | None) -> None:
     try:
         async with task_semaphore:
-            result = await model_router.complete(
-                provider,
-                [
-                    {"role": "system", "content": "You are JARVIS Task Engine. Complete the user's task carefully. State assumptions, provide actionable results, and never claim external actions were performed unless verified."},
-                    {"role": "user", "content": goal},
-                ],
-                model,
-            )
-        await database.update_task(task_id, "COMPLETED", result)
+            decision = central_brain.intent_router.classify(goal)
+            if decision.intent.value in {"research", "coding", "workflow"}:
+                result = await orchestrator.run(task_id, goal, provider, model)
+            else:
+                result = await central_brain.respond([{"role": "user", "content": goal}], provider, model)
+        answer = result.get("text")
+        if not isinstance(answer, str) or not answer.strip():
+            raise ValueError("Task output failed the non-empty response postcondition.")
+        if decision.intent.value in {"research", "coding", "workflow"}:
+            verification = result.get("verification")
+            if not isinstance(verification, dict) or verification.get("all_steps_completed") is not True:
+                raise ValueError("Orchestrated task did not satisfy its completion postconditions.")
+        await database.update_task(task_id, "COMPLETED", {
+            **result,
+            "route": decision.model_dump(mode="json"),
+            "postconditions": {"nonempty_output": True, "automatic_tool_execution": False},
+        })
         await database.enqueue_event("task.completed", {"task_id": task_id}, max_pending=settings.max_pending_events)
     except asyncio.CancelledError:
         if task_cancel_reasons.get(task_id) == "user":
             await database.cancel_task(task_id)
         raise
     except Exception as exc:
-        safe_error = str(exc) if isinstance(exc, ModelUnavailable) else "Task execution failed. Check provider connectivity and backend logs."
+        safe_error = str(exc) if isinstance(exc, (ModelUnavailable, OrchestrationError, ValueError)) else "Task execution failed. Check provider connectivity and backend logs."
         await database.update_task(task_id, "FAILED", {"error": safe_error})
         await database.enqueue_event("task.failed", {"task_id": task_id}, max_pending=settings.max_pending_events)
 
@@ -1166,7 +1174,8 @@ async def stream_chat(payload: ChatRequest, request: Request):
             "Distinguish verified facts, estimates and uncertainty. If a capability is unavailable, say so."
         )
         assembled, provenance_items, token_estimate = central_brain.context_assembler.assemble(
-            system_prompt, effective_messages, summary, memories
+            system_prompt, effective_messages, summary, memories,
+            provider=payload.provider, model=payload.model,
         )
         provenance = [item.model_dump(mode="json") for item in provenance_items]
         intent = central_brain.intent_router.classify(payload.messages[-1].content).model_dump(mode="json")

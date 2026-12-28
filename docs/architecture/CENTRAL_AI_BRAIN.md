@@ -54,3 +54,8 @@ Still required before calling the brain production-qualified:
 - load/soak tests for concurrent streams, cancellation and provider cooldown recovery;
 - accessibility verification of streaming status announcements with Narrator/NVDA;
 - reviewed operator pricing rates for each deployed model.
+
+
+## Provider-aware context budgets
+
+`ModelRouter.context_limits` exposes context windows from the same model capability registry used by provider routing. `ContextAssembler` applies the stricter of the JARVIS context-token limit and selected provider window, reserves output headroom, retains recent conversation first, and includes summary/memory blocks only if they fit. An oversized latest user turn is rejected instead of silently omitted. The streamed route passes its selected provider/model into the same assembler.

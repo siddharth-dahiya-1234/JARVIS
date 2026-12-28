@@ -50,6 +50,11 @@ class ModelRouter:
         self._provider_failures: dict[str, int] = {}
         self._provider_cooldown_until: dict[str, float] = {}
 
+    @property
+    def context_limits(self) -> dict[str, int]:
+        """Context windows shared with the central conversation assembler."""
+        return {name: capability.context_tokens for name, capability in MODEL_CAPABILITIES.items()}
+
     def capability_registry(self) -> list[dict]:
         return [
             {**capability.__dict__, "health": self.provider_health(provider)}

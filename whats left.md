@@ -13,7 +13,7 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 ## Current checkpoint
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Latest PR head before this tracker update: `dbd0b5fb27cfde649f081cd64b3bc51ba7141833`.
+- Latest PR head before this implementation commit: `13cde60ef5bbbb71a85dedd7f79ca946708213f9`.
 - On that head, Backend CI passed (run `52271618860`) and Desktop Frontend CI passed, including keyboard navigation and axe-core WCAG A/AA checks (run `52271618734`).
 - Native Desktop CI is still running (run `52271618726`). Security/Supply Chain run `52271618730`: secret/artifact scan passed; Windows Python/npm audit and Linux RustSec/license audit are still running.
 - Three committed lockfiles exist: `apps/backend/uv.lock`, `apps/desktop/frontend/package-lock.json` and `apps/desktop/src-tauri/Cargo.lock`. Python lock resolution is scoped to the supported Windows platform.
@@ -58,6 +58,21 @@ These are already represented in the codebase. They are foundations, not claims 
 - [x] Implement authenticated WebSocket task events and durable SQLite outbox with bounded first-frame auth and at-least-once delivery.
 - [ ] Add global CPU/RAM/GPU/disk/network/provider budgets, bounded queues and backpressure. **CPU, process/system memory, disk and optional NVIDIA VRAM telemetry now feed admission gates for chat, provider tests, tasks and voice; provider and public-research sliding-window rate limits plus existing concurrency/queue/outbox/hash caps are implemented. OS-level CPU quotas, per-worker memory/VRAM reservations, non-NVIDIA GPU telemetry and rate limits for future network adapters remain outstanding.**
 - [ ] Complete accessibility, keyboard navigation, screen-reader, high-contrast and reduced-motion support. **Keyboard skip-link smoke test and axe-core WCAG A/AA browser audit passed on the latest frontend head after muted-text contrast fixes; focus, ARIA, high-contrast and reduced-motion baselines exist. Manual Windows Narrator/NVDA and real-device end-to-end acceptance remain outstanding.**
+
+### Central AI brain — implementation checkpoint (2026-12-28)
+
+Implementation foundations now on this branch include native provider SSE streaming and desktop Stop/interruption; multi-turn persistence and summary compaction; deterministic intent classification; typed bounded dependency plans; provider health/capabilities and fallback; tool/output/postcondition guardrails; idempotency and retry/backoff; provenance-aware token budgets; evaluation coverage; and model usage diagnostics.
+
+This work slice additionally enforces provider-specific context windows with output headroom, rejects latest user turns that do not fit, routes background tasks through the deterministic router and bounded orchestrator, and checks persisted planner step transitions using compare-and-set results.
+
+Evidence: `apps/backend/jarvis/{brain,llm,app,orchestrator}.py`, `apps/backend/tests/{test_brain,test_model_router,test_api}.py`, `apps/desktop/frontend/src/App.tsx`, and `docs/architecture/CENTRAL_AI_BRAIN.md`.
+
+**Still required before closing any checklist item:**
+- Backend pytest, frontend typecheck/build, native Windows desktop and security/supply-chain workflows must pass on the exact final PR head.
+- Real Windows validation of interruption/disconnect cleanup, cancellation/recovery and no partial turn persistence.
+- A measured evaluation corpus with thresholds for routing, hallucination, prompt injection and multi-step task quality must run and have results recorded.
+- Usage and any operator-configured price estimates must be checked against provider usage/billing reports; missing rates/usage must remain unavailable, not fabricated.
+- Human acceptance must verify summary continuity, provider outage recovery, approval-gated tool execution and truthful task completion reporting.
 
 ### 1. Central AI brain
 - [ ] Finish streaming multi-turn conversation, interruption, context management and summarization.
@@ -324,6 +339,8 @@ These are already represented in the codebase. They are foundations, not claims 
 - [ ] Final user acceptance test passes on the target Windows PC.
 
 ## Completed work log
+- 2026-12-28 — Central AI brain implementation foundations: provider-aware context windows, latest-turn overflow protection, task routing through the bounded planner, compare-and-set step transitions and prompt-injection/context evaluation tests. Production acceptance remains open pending exact-head CI and Windows qualification.
+
 Move tasks here only after acceptance evidence is recorded. This log does not replace full system verification.
 
 - 2026-12-28 — Created this tracker from the 21-system roadmap, feature acceptance register, architecture, threat model, data model, API contracts, operations guide and service registry.
