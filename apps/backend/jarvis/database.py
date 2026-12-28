@@ -155,19 +155,6 @@ MIGRATIONS = (
         );
         CREATE INDEX idx_memory_vectors_encoder ON memory_vectors(encoder);
     """),
-    (5, "local_reminders", """
-        CREATE TABLE reminders (
-            id TEXT PRIMARY KEY,
-            title TEXT NOT NULL,
-            notes TEXT NOT NULL DEFAULT '',
-            due_at TEXT NOT NULL,
-            timezone TEXT NOT NULL,
-            completed_at TEXT,
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        );
-        CREATE INDEX idx_reminders_due ON reminders(completed_at, due_at);
-    """),
     (4, "persistent_research_sessions_and_sources", """
         CREATE TABLE research_sessions (
             id TEXT PRIMARY KEY,
@@ -197,6 +184,19 @@ MIGRATIONS = (
         );
         CREATE INDEX idx_research_sessions_updated ON research_sessions(updated_at);
         CREATE INDEX idx_research_sources_session ON research_sources(session_id, rank);
+    """),
+    (5, "local_reminders", """
+        CREATE TABLE reminders (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            due_at TEXT NOT NULL,
+            timezone TEXT NOT NULL,
+            completed_at TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX idx_reminders_due ON reminders(completed_at, due_at);
     """),
 )
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1][0]
