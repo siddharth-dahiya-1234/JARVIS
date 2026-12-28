@@ -11,9 +11,6 @@ class FakeRouter:
 
     async def complete(self, provider, messages, model=None):
         self.calls += 1
-
-    async def complete_resilient(self, provider, messages, model=None):
-        return await self.complete(provider, messages, model)
         if self.calls == 1:
             return {
                 "provider": provider,
@@ -30,6 +27,9 @@ class FakeRouter:
         if self.calls == 3:
             return {"provider": provider, "model": "test", "text": "Quality checked.", "usage": {}}
         return {"provider": provider, "model": "test", "text": "Final answer.", "usage": {}}
+
+    async def complete_resilient(self, provider, messages, model=None):
+        return await self.complete(provider, messages, model)
 
 
 @pytest.mark.asyncio
