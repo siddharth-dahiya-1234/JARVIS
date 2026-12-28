@@ -20,6 +20,18 @@ type AuditEvent = {
   correlation_id: string;
   created_at: string;
 };
+type Provider = {
+  provider_id: "openai" | "anthropic" | "google" | "ollama";
+  display_name: string;
+  credential_required: boolean;
+  configured: boolean;
+  state: string;
+};
+const credentialProviders = [
+  { id: "openai", name: "OpenAI" },
+  { id: "anthropic", name: "Anthropic" },
+  { id: "google", name: "Google Gemini" },
+] as const;
 
 export default function SecurityConsole() {
   const [token, setToken] = useState("");
@@ -30,21 +42,27 @@ export default function SecurityConsole() {
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [rememberToken, setRememberToken] = useState(false);
   const [savedToken, setSavedToken] = useState(false);
+  const [providers, setProviders] = useState<Provider[]>([]);
+  const [providerKeys, setProviderKeys] = useState<Record<string, string>>({});
+  const [providerBusy, setProviderBusy] = useState<string | null>(null);
 
   async function loadSecurityData(sessionToken: string) {
     const headers = { "X-Jarvis-Session": sessionToken };
-    const [approvalResponse, auditResponse] = await Promise.all([
+    const [approvalResponse, auditResponse, providerResponse] = await Promise.all([
       fetch(`${API}/approvals`, { headers }),
       fetch(`${API}/audit?limit=50`, { headers }),
+      fetch(`${API}/providers`),
     ]);
     const approvalData = await approvalResponse.json();
     const auditData = await auditResponse.json();
-    if (!approvalResponse.ok || !auditResponse.ok) {
-      const detail = approvalData.detail || auditData.detail || "Security access was denied.";
+    const providerData = await providerResponse.json();
+    if (!approvalResponse.ok || !auditResponse.ok || !providerResponse.ok) {
+      const detail = approvalData.detail || auditData.detail || providerData.detail || "Security access was denied.";
       throw new Error(detail);
     }
     setApprovals(approvalData.approvals);
     setEvents(auditData.events);
+    setProviders(providerData.providers);
   }
 
   useEffect(() => {
@@ -115,11 +133,44 @@ export default function SecurityConsole() {
     }
   }
 
+  async function updateProviderCredential(providerId: string, action: "save" | "remove") {
+    if (!connected || providerBusy) return;
+    const secret = (providerKeys[providerId] || "").trim();
+    if (action === "save" && secret.length < 8) {
+      setError("Enter a valid provider API key before saving.");
+      return;
+    }
+    setProviderBusy(providerId);
+    setError("");
+    try {
+      const response = await fetch(`${API}/providers/${providerId}/credential`, {
+        method: action === "save" ? "PUT" : "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Jarvis-Session": token,
+        },
+        ...(action === "save" ? { body: JSON.stringify({ api_key: secret }) } : {}),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Provider credential update failed.");
+      if (action === "save") {
+        setProviderKeys(current => ({ ...current, [providerId]: "" }));
+      }
+      await loadSecurityData(token);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Provider credential update failed.");
+    } finally {
+      setProviderBusy(null);
+    }
+  }
+
   function disconnect() {
     setToken("");
     setConnected(false);
     setApprovals([]);
     setEvents([]);
+    setProviders([]);
+    setProviderKeys({});
     setError("");
   }
 
@@ -165,6 +216,37 @@ export default function SecurityConsole() {
             <button className="task-run" disabled={busy} onClick={() => void loadSecurityData(token).catch(err => setError(err instanceof Error ? err.message : "Refresh failed."))}>Refresh</button>
             <button className="task-run" disabled={busy} onClick={disconnect}>Lock</button>
             {savedToken && <button className="task-run" disabled={busy} onClick={() => void forgetSavedToken()}>Forget device</button>}
+          </div>
+          <div className="security-subhead">AI provider credentials</div>
+          <p className="security-description">Provider keys are stored by the backend in the operating-system credential vault. Keys are never returned to this screen after saving.</p>
+          <div className="provider-credential-list">
+            {credentialProviders.map(provider => {
+              const status = providers.find(item => item.provider_id === provider.id);
+              return (
+                <article className="provider-credential" key={provider.id}>
+                  <div className="provider-credential-head">
+                    <b>{provider.name}</b>
+                    <span className={status?.configured ? "tag ready" : "tag"}>{status?.configured ? "CONFIGURED" : "NOT CONFIGURED"}</span>
+                  </div>
+                  <div className="provider-credential-actions">
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      value={providerKeys[provider.id] || ""}
+                      onChange={event => setProviderKeys(current => ({ ...current, [provider.id]: event.target.value }))}
+                      placeholder={`New ${provider.name} API key`}
+                      aria-label={`${provider.name} API key`}
+                    />
+                    <button disabled={providerBusy !== null || !(providerKeys[provider.id] || "").trim()} onClick={() => void updateProviderCredential(provider.id, "save")}>{providerBusy === provider.id ? "Saving..." : "Save key"}</button>
+                    {status?.configured && <button className="secondary" disabled={providerBusy !== null} onClick={() => void updateProviderCredential(provider.id, "remove")}>Remove</button>}
+                  </div>
+                </article>
+              );
+            })}
+            <article className="provider-credential">
+              <div className="provider-credential-head"><b>Ollama (local)</b><span className="tag">LOCAL PROVIDER</span></div>
+              <p className="security-description">No API key is stored for Ollama. Its availability depends on your local Ollama service and downloaded model.</p>
+            </article>
           </div>
           <div className="security-subhead">Approval requests</div>
           {approvals.length ? approvals.map(item => (
