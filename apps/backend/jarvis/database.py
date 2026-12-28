@@ -155,8 +155,8 @@ class Database:
     async def search_memories(self, query: str, limit: int = 20) -> list[dict]:
         safe_query = '"' + query.replace('"', '""') + '"'
         async with self.connection.execute(
-            "SELECT m.* FROM memories_fts f JOIN memories m ON m.id = f.memory_id "
-            "WHERE memories_fts MATCH ? ORDER BY rank LIMIT ?",
+            "SELECT m.* FROM memories_fts JOIN memories m ON m.id = memories_fts.memory_id "
+            "WHERE memories_fts MATCH ? ORDER BY memories_fts.rank LIMIT ?",
             (safe_query, limit),
         ) as cursor:
             rows = await cursor.fetchall()
