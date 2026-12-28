@@ -261,3 +261,58 @@ def test_task_cannot_be_started_twice_after_completion(monkeypatch):
         second = client.post(f"/api/v1/tasks/{task_id}/execute", json={"provider": "openai"})
         assert first.status_code == 202
         assert second.status_code == 409
+
+
+def test_conversation_title_and_delete_lifecycle(monkeypatch):
+    async def fake_complete(provider, messages, model=None):
+        return {"provider": provider, "model": "test-model", "text": "Saved reply.", "usage": {}}
+
+    monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/v1/chat",
+            json={"provider": "openai", "messages": [{"role": "user", "content": "Plan my project milestones"}]},
+        )
+        assert created.status_code == 200
+        conversation_id = created.json()["conversation_id"]
+
+        conversations = client.get("/api/v1/conversations").json()["conversations"]
+        selected = next(item for item in conversations if item["id"] == conversation_id)
+        assert selected["title"] == "Plan my project milestones"
+
+        messages = client.get(f"/api/v1/conversations/{conversation_id}/messages")
+        assert messages.status_code == 200
+        assert len(messages.json()["messages"]) == 2
+
+        deleted = client.delete(f"/api/v1/conversations/{conversation_id}")
+        assert deleted.status_code == 200
+        missing = client.get(f"/api/v1/conversations/{conversation_id}/messages")
+        assert missing.status_code == 404
+
+
+def test_memory_can_be_corrected_and_search_index_is_refreshed():
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/v1/memory",
+            json={"category": "preference", "content": "Prefers blue interface"},
+        )
+        memory_id = created.json()["id"]
+
+        updated = client.put(
+            f"/api/v1/memory/{memory_id}",
+            json={"category": "design", "content": "Prefers dark blue interface"},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["category"] == "design"
+        assert updated.json()["content"] == "Prefers dark blue interface"
+
+        old_search = client.post("/api/v1/memory/search", json={"query": "blue interface"})
+        assert any(item["id"] == memory_id for item in old_search.json()["memories"])
+
+        removed = client.delete(f"/api/v1/memory/{memory_id}")
+        assert removed.status_code == 200
+        missing = client.put(
+            f"/api/v1/memory/{memory_id}",
+            json={"category": "design", "content": "Updated again"},
+        )
+        assert missing.status_code == 404
