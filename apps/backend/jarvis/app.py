@@ -161,7 +161,7 @@ async def reject_untrusted_browser_origins(request: Request, call_next):
 @app.middleware("http")
 async def request_context(request: Request, call_next):
     supplied_id = request.headers.get("X-Request-ID", "")
-    request_id = supplied_id if 0 < len(supplied_id) <= 128 and supplied_id.isascii() else str(uuid4())
+    request_id = supplied_id if 0 < len(supplied_id) <= 128 and all(char.isalnum() or char in "-_.:" for char in supplied_id) else str(uuid4())
     request.state.request_id = request_id
     structlog.contextvars.bind_contextvars(request_id=request_id)
     started = perf_counter()
@@ -479,10 +479,13 @@ async def stream_events(websocket: WebSocket):
             return
         await websocket.send_json({"type": "connection.ready", "protocol_version": "1.0.0"})
         while True:
+            try:
+                client_message = await asyncio.wait_for(websocket.receive_text(), timeout=0.5)
+                if client_message == "ping":
+                    await websocket.send_json({"type": "connection.pong"})
+            except asyncio.TimeoutError:
+                pass
             events = await database.list_pending_events(limit=100)
-            if not events:
-                await asyncio.sleep(0.5)
-                continue
             for event in events:
                 await websocket.send_json(event)
                 # Delivery is at-least-once: a disconnect between send and ack
