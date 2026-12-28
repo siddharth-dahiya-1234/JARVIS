@@ -23,7 +23,7 @@ const systems = [
 function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
-  const [tasks, setTasks] = useState<{ id: string; goal: string; status: string; result?: { text?: string; error?: string } | null }[]>([]);
+  const [tasks, setTasks] = useState<{ id: string; goal: string; status: string; result?: { text?: string; error?: string; agent_steps?: { agent_id: string; result: string }[] } | null }[]>([]);
   const [goal, setGoal] = useState("");
   const [error, setError] = useState("");
   const [chatText, setChatText] = useState("");
@@ -93,6 +93,21 @@ function App() {
     }
   }
 
+  async function orchestrateTask(taskId: string) {
+    try {
+      const response = await fetch(`${API}/tasks/${taskId}/orchestrate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider: chatProvider }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not start agent orchestration.");
+      await refresh();
+      window.setTimeout(() => void refresh(), 1500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Agent orchestration failed.");
+    }
+  }
   async function createTask(event: FormEvent) {
     event.preventDefault();
     if (!goal.trim()) return;
@@ -143,7 +158,7 @@ function App() {
         <section className="systems">{systems.map(([name, Icon], index) => <div className="system" key={name}><div className="system-icon"><Icon size={18}/></div><div><b>{name}</b><small>{index < 3 ? "Foundation" : "Planned module"}</small></div><span className="state-dot"/></div>)}</section>
 
         <div className="columns">
-          <section className="panel"><div className="panel-head"><div><div className="eyebrow">TASK INBOX</div><h3>Saved tasks</h3></div><span className="muted">{tasks.length} stored</span></div>{tasks.length ? tasks.slice(0, 6).map(task => <div className="task" key={task.id}><span className="task-icon"><Workflow size={16}/></span><div className="task-copy"><b>{task.goal}</b><small>{task.status}</small>{task.result?.text && <p>{task.result.text}</p>}{task.result?.error && <p className="task-error">{task.result.error}</p>}</div>{task.status !== "RUNNING" && task.status !== "COMPLETED" && <button className="task-run" onClick={() => void executeTask(task.id)}>Run</button>}</div>) : <div className="empty">No tasks queued yet.</div>}</section>
+          <section className="panel"><div className="panel-head"><div><div className="eyebrow">TASK INBOX</div><h3>Saved tasks</h3></div><span className="muted">{tasks.length} stored</span></div>{tasks.length ? tasks.slice(0, 6).map(task => <div className="task" key={task.id}><span className="task-icon"><Workflow size={16}/></span><div className="task-copy"><b>{task.goal}</b><small>{task.status}</small>{task.result?.text && <p>{task.result.text}</p>}{task.result?.agent_steps?.length ? <small>{task.result.agent_steps.length} specialist agents completed</small> : null}{task.result?.error && <p className="task-error">{task.result.error}</p>}</div>{task.status !== "RUNNING" && task.status !== "COMPLETED" && <><button className="task-run" onClick={() => void executeTask(task.id)}>Run</button><button className="task-run" onClick={() => void orchestrateTask(task.id)}>Use agents</button></>}</div>) : <div className="empty">No tasks queued yet.</div>}</section>
           <section className="panel"><div className="panel-head"><div><div className="eyebrow">PROVIDER LAYER</div><h3>AI connections</h3></div></div>{providers.map(provider => <div className="provider" key={provider.provider_id}><span>{provider.display_name}</span><span className={provider.configured ? "tag ready" : "tag"}>{provider.state}</span></div>)}</section>
         </div>
 
