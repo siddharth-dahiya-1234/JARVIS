@@ -280,7 +280,8 @@ class CentralAIBrain:
             re.IGNORECASE,
         ):
             raise ValueError("Model output contains an unverified external-action completion claim.")
-        return text.strip()
+        validated = BrainOutput.model_validate({"text": text.strip()})
+        return validated.text
 
     @staticmethod
     def _token_count(usage: dict[str, Any], direction: str) -> int | None:
