@@ -54,3 +54,22 @@ async def test_recovery_does_not_change_queued_or_completed_tasks(tmp_path: Path
         assert finished["result"] == {"text": "Done"}
     finally:
         await database.close()
+
+
+@pytest.mark.asyncio
+async def test_task_claim_is_atomic_and_allows_failed_task_retry(tmp_path: Path):
+    database = Database(tmp_path / "jarvis.sqlite3")
+    await database.connect()
+    try:
+        task = await database.create_task("Run once at a time", 5)
+        assert await database.claim_task(task["id"]) is True
+        assert await database.claim_task(task["id"]) is False
+
+        await database.update_task(task["id"], "FAILED", {"error": "temporary failure"})
+        assert await database.claim_task(task["id"]) is True
+        assert await database.claim_task(task["id"]) is False
+
+        await database.update_task(task["id"], "COMPLETED", {"text": "finished"})
+        assert await database.claim_task(task["id"]) is False
+    finally:
+        await database.close()
