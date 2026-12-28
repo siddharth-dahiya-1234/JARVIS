@@ -110,7 +110,10 @@ class ChatResponse(BaseModel):
     provenance: list[dict] = Field(default_factory=list)
     context_tokens_estimate: int = 0
     latency_ms: float = 0
+    input_tokens: int | None = None
+    output_tokens: int | None = None
     estimated_cost_usd: float | None = None
+    cost_estimate_status: str = "pricing_not_configured"
     fallback_used: bool = False
     verified: bool = False
 
