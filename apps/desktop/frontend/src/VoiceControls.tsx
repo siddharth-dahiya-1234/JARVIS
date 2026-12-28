@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Mic, MicOff, Volume2 } from "lucide-react";
+import { Mic, MicOff } from "lucide-react";
 
 const API = "http://127.0.0.1:8765/api/v1";
 
