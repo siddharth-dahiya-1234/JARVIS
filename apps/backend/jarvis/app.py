@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, UploadFile, status
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
@@ -69,6 +69,23 @@ orchestrator = AgentOrchestrator(database, model_router, agent_registry)
 approval_service = ApprovalService(database)
 voice_service = VoiceService(settings.voice_model, settings.voice_model_dir)
 task_semaphore = asyncio.Semaphore(settings.task_concurrency)
+active_task_jobs: dict[str, asyncio.Task] = {}
+task_cancel_reasons: dict[str, str] = {}
+
+
+def _schedule_task(task_id: str, coroutine) -> asyncio.Task:
+    job = asyncio.create_task(coroutine, name=f"jarvis-task-{task_id}")
+    active_task_jobs[task_id] = job
+
+    def cleanup(completed: asyncio.Task) -> None:
+        if active_task_jobs.get(task_id) is completed:
+            active_task_jobs.pop(task_id, None)
+        task_cancel_reasons.pop(task_id, None)
+        if not completed.cancelled():
+            completed.exception()
+
+    job.add_done_callback(cleanup)
+    return job
 
 
 @asynccontextmanager
@@ -79,8 +96,21 @@ async def lifespan(app: FastAPI):
     app.state.started_at = datetime.now(UTC)
     app.state.database = database
     app.state.files = WorkspaceFileService(settings.workspace_dir)
-    yield
-    await database.close()
+    try:
+        yield
+    finally:
+        active_jobs = list(active_task_jobs.items())
+        for task_id, job in active_jobs:
+            task_cancel_reasons[task_id] = "shutdown"
+            job.cancel()
+        if active_jobs:
+            await asyncio.gather(
+                *(job for _, job in active_jobs),
+                return_exceptions=True,
+            )
+        active_task_jobs.clear()
+        task_cancel_reasons.clear()
+        await database.close()
 
 
 app = FastAPI(
@@ -449,12 +479,16 @@ async def _execute_task(task_id: str, goal: str, provider: str, model: str | Non
                 model,
             )
         await database.update_task(task_id, "COMPLETED", result)
+    except asyncio.CancelledError:
+        if task_cancel_reasons.get(task_id) == "user":
+            await database.cancel_task(task_id)
+        raise
     except Exception as exc:
         safe_error = str(exc) if isinstance(exc, ModelUnavailable) else "Task execution failed. Check provider connectivity and backend logs."
         await database.update_task(task_id, "FAILED", {"error": safe_error})
 
 @app.post("/api/v1/tasks/{task_id}/execute", status_code=status.HTTP_202_ACCEPTED)
-async def execute_task(task_id: str, payload: TaskRun, background_tasks: BackgroundTasks, request: Request):
+async def execute_task(task_id: str, payload: TaskRun, request: Request):
     _require_local_session(request)
     task = await database.get_task(task_id)
     if task is None:
@@ -464,7 +498,7 @@ async def execute_task(task_id: str, payload: TaskRun, background_tasks: Backgro
             status_code=409,
             detail="Task is already running or has already completed.",
         )
-    background_tasks.add_task(_execute_task, task_id, task["goal"], payload.provider, payload.model)
+    _schedule_task(task_id, _execute_task(task_id, task["goal"], payload.provider, payload.model))
     return {"task_id": task_id, "status": "RUNNING", "provider": payload.provider}
 
 
@@ -473,6 +507,10 @@ async def _orchestrate_task(task_id: str, goal: str, provider: str, model: str |
         async with task_semaphore:
             result = await orchestrator.run(task_id, goal, provider, model)
         await database.update_task(task_id, "COMPLETED", result)
+    except asyncio.CancelledError:
+        if task_cancel_reasons.get(task_id) == "user":
+            await database.cancel_task(task_id)
+        raise
     except Exception as exc:
         safe_error = (
             str(exc)
@@ -483,7 +521,7 @@ async def _orchestrate_task(task_id: str, goal: str, provider: str, model: str |
 
 
 @app.post("/api/v1/tasks/{task_id}/orchestrate", status_code=status.HTTP_202_ACCEPTED)
-async def orchestrate_task(task_id: str, payload: TaskRun, background_tasks: BackgroundTasks, request: Request):
+async def orchestrate_task(task_id: str, payload: TaskRun, request: Request):
     _require_local_session(request)
     task = await database.get_task(task_id)
     if task is None:
@@ -493,10 +531,41 @@ async def orchestrate_task(task_id: str, payload: TaskRun, background_tasks: Bac
             status_code=409,
             detail="Task is already running or has already completed.",
         )
-    background_tasks.add_task(
-        _orchestrate_task, task_id, task["goal"], payload.provider, payload.model
+    _schedule_task(
+        task_id,
+        _orchestrate_task(task_id, task["goal"], payload.provider, payload.model),
     )
     return {"task_id": task_id, "status": "RUNNING", "mode": "multi_agent", "provider": payload.provider}
+
+
+@app.post("/api/v1/tasks/{task_id}/cancel")
+async def cancel_task(task_id: str, request: Request):
+    _require_local_session(request)
+    task = await database.get_task(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found.")
+    if task["status"] not in {"QUEUED", "RUNNING"}:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Task cannot be cancelled from status {task['status']}.",
+        )
+    job = active_task_jobs.get(task_id)
+    if job is not None and not job.done():
+        task_cancel_reasons[task_id] = "user"
+        job.cancel()
+        try:
+            await job
+        except asyncio.CancelledError:
+            pass
+    else:
+        await database.cancel_task(task_id)
+    updated = await database.get_task(task_id)
+    if updated is None or updated["status"] != "CANCELLED":
+        raise HTTPException(
+            status_code=409,
+            detail="Task finished before cancellation could be applied.",
+        )
+    return {"task_id": task_id, "status": "CANCELLED"}
 
 
 @app.get("/api/v1/tasks/{task_id}/steps")
