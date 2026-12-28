@@ -1,6 +1,12 @@
 name: Refresh committed dependency lockfiles
 
 on:
+  push:
+    paths:
+      - "apps/backend/pyproject.toml"
+      - "apps/desktop/frontend/package.json"
+      - "apps/desktop/src-tauri/Cargo.toml"
+      - ".github/workflows/refresh-lockfiles.yml"
   workflow_dispatch:
 
 permissions:
