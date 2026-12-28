@@ -477,7 +477,7 @@ function App() {
           return <div className="system" key={name} title={service?.message || "Waiting for service health report."}>
             <div className="system-icon"><Icon size={18}/></div>
             <div><b>{name}</b><small>{state.replaceAll("_", " ")}</small></div>
-            <span className={`state-dot ${state.toLowerCase()}`} aria-label={`${name}: ${state}`}/>
+            <span className={`state-dot ${state.toLowerCase()}`} aria-hidden="true"/>
           </div>;
         })}</section>
 
