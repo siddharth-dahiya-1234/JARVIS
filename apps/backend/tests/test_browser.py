@@ -204,4 +204,4 @@ async def test_pinned_transport_dials_validated_ip_and_preserves_tls_hostname(mo
         "sni": b"research.example",
     }
     assert request.url.host == "research.example"
-    assert "host" not in request.headers
+    assert request.headers["host"] == "research.example"
