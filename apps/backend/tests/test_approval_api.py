@@ -15,6 +15,7 @@ def test_sensitive_tool_requires_approved_single_use_request(monkeypatch):
             permission=PermissionClass.EXTERNAL_SIDE_EFFECT,
             required_arguments=frozenset({"target"}),
             allowed_arguments=frozenset({"target"}),
+            postcondition=lambda result: result.get("completed") is True,
         ),
         lambda arguments: {"completed": True, "target": arguments["target"]},
     )
