@@ -23,6 +23,7 @@ from .files import FileScopeError, WorkspaceFileService
 from .llm import ModelRouter, ModelUnavailable
 from .orchestrator import AgentOrchestrator, OrchestrationError
 from .models import (
+    BrowserURLRequest,
     ApprovalCreate,
     ChatRequest,
     ChatResponse,
@@ -42,6 +43,7 @@ from .providers import ProviderRegistry
 from .security import AuthorizationService, CredentialVault
 from .tools import ToolRegistry, register_builtin_tools
 from .voice import VoiceService, VoiceUnavailable, VoiceTranscriptionError
+from .browser import BrowserURLPolicyError, validate_public_https_url
 
 settings = get_settings()
 database = Database(settings.database_path)
@@ -647,6 +649,16 @@ async def delete_conversation(conversation_id: str, request: Request):
     if not deleted:
         raise HTTPException(status_code=404, detail="Conversation not found.")
     return {"deleted": True, "conversation_id": conversation_id}
+
+
+@app.post("/api/v1/browser/validate")
+async def validate_browser_destination(payload: BrowserURLRequest, request: Request):
+    """Validate a public HTTPS destination; this endpoint does not fetch page content."""
+    _require_local_session(request)
+    try:
+        return await validate_public_https_url(payload.url)
+    except BrowserURLPolicyError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/files")
