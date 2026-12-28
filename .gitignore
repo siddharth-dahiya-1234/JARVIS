@@ -1,0 +1,72 @@
+# Secrets and environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+.token
+.token.*
+auth.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.pyright/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+ENV/
+build/
+dist/
+*.egg-info/
+
+# Node / frontend
+node_modules/
+.npm/
+.pnpm-store/
+.vite/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Rust / Tauri
+target/
+src-tauri/target/
+src-tauri/gen/
+
+# .NET
+bin/
+obj/
+.vs/
+TestResults/
+
+# Runtime data: never commit user content or local databases
+data/
+models/
+workspace/
+Backups/
+backups/
+logs/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
