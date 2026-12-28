@@ -347,7 +347,7 @@ async def _create_reminder_tool(arguments: dict) -> dict:
     recurrence = arguments.get("recurrence", "none")
     if not isinstance(notes, str) or len(notes) > 2000:
         raise ValueError("Reminder notes must be text up to 2000 characters.")
-    if recurrence not in {"none", "daily", "weekdays", "weekly", "monthly"}:
+    if not isinstance(recurrence, str) or recurrence not in {"none", "daily", "weekdays", "weekly", "monthly"}:
         raise ValueError("Unsupported reminder recurrence.")
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
     try:
