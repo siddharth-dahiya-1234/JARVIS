@@ -41,7 +41,7 @@ class AgentRegistry:
                 "purpose": agent.purpose,
                 "allowed_tools": list(agent.allowed_tools),
                 "enabled": agent.enabled,
-                "implementation_state": "CATALOGUED",
+                "implementation_state": "MODEL_REASONING_ONLY",
             }
             for agent in self._agents.values()
         ]
