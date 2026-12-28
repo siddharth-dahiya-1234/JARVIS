@@ -43,7 +43,7 @@ class AgentOrchestrator:
             if item["enabled"] and item["agent_id"] not in {"main", "security"}
         ]
         urls = list(dict.fromkeys(
-            match.rstrip(".,;:!?\\\"'") for match in re.findall(r"https://[^\\s<>()]+", goal)
+            match.rstrip(".,;:!?\\\"'") for match in re.findall(r"https://[^\s<>()]+", goal)
         ))[:3]
         browser_sources: list[dict[str, Any]] = []
         for url in urls:
@@ -111,7 +111,6 @@ class AgentOrchestrator:
                 for step in ordered
             ],
         )
-        step_by_id = {step.step_id: step for step in ordered}
         completed_by_id: dict[str, dict[str, str]] = {}
         step_results: list[dict[str, Any]] = []
         loop = asyncio.get_running_loop()
