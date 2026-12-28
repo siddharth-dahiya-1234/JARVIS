@@ -579,7 +579,7 @@ class Database:
         """Deterministic local feature-hash embedding; no network or external model required."""
         weights: dict[int, float] = {}
         tokens = re.findall(r"[a-z0-9]+", text.casefold())
-        features = tokens + [f"{a}_{b}" for a, b in zip(tokens, tokens[1:])]
+        features = tokens + [f"{a}_{b}" for a, b in zip(tokens, tokens[1:], strict=False)]
         for feature in features:
             digest = hashlib.sha256(feature.encode("utf-8")).digest()
             index = int.from_bytes(digest[:4], "big") % dimensions
@@ -688,7 +688,7 @@ class Database:
         scores: dict[str, float] = {}
         for row in vector_rows:
             vector = json.loads(row["vector_json"])
-            scores[row["memory_id"]] = sum(a * b for a, b in zip(query_vector, vector))
+            scores[row["memory_id"]] = sum(a * b for a, b in zip(query_vector, vector, strict=False))
         fts_rank = {item["id"]: 1.0 - index / max(1, len(fts)) for index, item in enumerate(fts)}
         ids = set(scores) | set(fts_rank)
         ranked = sorted(ids, key=lambda key: 0.65 * scores.get(key, 0.0) + 0.35 * fts_rank.get(key, 0.0), reverse=True)
