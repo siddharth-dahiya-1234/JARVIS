@@ -24,6 +24,7 @@ class ServiceHealth(BaseModel):
     service_id: str
     state: ServiceState
     message: str
+    reason_code: str = Field(default="STATUS_REPORTED", min_length=1, max_length=80)
     checked_at: datetime = Field(default_factory=utc_now)
 
 
