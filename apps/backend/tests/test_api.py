@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.app import app
@@ -400,8 +401,6 @@ def test_chat_includes_saved_memories_only_after_explicit_opt_in(monkeypatch):
 
     monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
     with TestClient(app) as client:
-        with TestClient(app) as setup_client:
-            pass
         memory = client.post(
             "/api/v1/memory",
             json={
@@ -428,17 +427,22 @@ def test_chat_includes_saved_memories_only_after_explicit_opt_in(monkeypatch):
         assert "concise technical explanations" in observed[-1]
 
 
-def test_relevant_memory_search_ignores_stop_words_and_limits_results():
-    from jarvis.app import database
+@pytest.mark.asyncio
+async def test_relevant_memory_search_ignores_stop_words_and_limits_results(tmp_path):
+    from jarvis.database import Database
 
-    with TestClient(app):
-        first = __import__("asyncio").run(
-            database.create_memory("test", "JARVIS voice uses local transcription", "test", 1.0)
+    database = Database(tmp_path / "memory-search.sqlite3")
+    await database.connect()
+    try:
+        first = await database.create_memory(
+            "test", "JARVIS voice uses local transcription", "test", 1.0
         )
-        results = __import__("asyncio").run(
-            database.search_relevant_memories("please tell me about voice transcription", limit=1)
+        results = await database.search_relevant_memories(
+            "please tell me about voice transcription", limit=1
         )
         assert results
         assert results[0]["id"] == first["id"]
-        empty = __import__("asyncio").run(database.search_relevant_memories("the and for"))
+        empty = await database.search_relevant_memories("the and for")
         assert empty == []
+    finally:
+        await database.close()
