@@ -138,6 +138,8 @@ async def create_approval(payload: ApprovalCreate, request: Request):
         return await approval_service.create_request(payload.tool_id, payload.arguments)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/v1/approvals/{approval_id}/approve")
