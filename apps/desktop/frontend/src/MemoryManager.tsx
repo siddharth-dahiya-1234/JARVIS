@@ -19,6 +19,9 @@ export default function MemoryManager() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editCategory, setEditCategory] = useState("general");
+  const [editContent, setEditContent] = useState("");
 
   async function search(event?: FormEvent) {
     event?.preventDefault();
@@ -68,6 +71,37 @@ export default function MemoryManager() {
     }
   }
 
+  function beginEdit(memory: Memory) {
+    setEditingId(memory.id);
+    setEditCategory(memory.category);
+    setEditContent(memory.content);
+    setError("");
+    setNotice("");
+  }
+
+  async function saveEdit(memoryId: string) {
+    if (busy || !editCategory.trim() || !editContent.trim()) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API}/memory/${memoryId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category: editCategory.trim(), content: editContent.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not update memory.");
+      setMemories(current => current.map(item => item.id === memoryId ? data : item));
+      setEditingId(null);
+      setNotice("Memory updated.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update memory.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function remove(memoryId: string) {
     if (busy || !window.confirm("Permanently delete this memory?")) return;
     setBusy(true);
@@ -107,8 +141,23 @@ export default function MemoryManager() {
         {memories.map(memory => (
           <article className="memory-item" key={memory.id}>
             <div className="memory-item-head"><span className="tag">{memory.category}</span><small>{new Date(memory.created_at).toLocaleString()}</small></div>
-            <p>{memory.content}</p>
-            <div className="memory-item-foot"><small>Source: {memory.source} · Confidence: {Math.round(memory.confidence * 100)}%</small><button className="task-run danger" disabled={busy} onClick={() => void remove(memory.id)}>Delete</button></div>
+            {editingId === memory.id ? (
+              <div className="memory-edit">
+                <input aria-label="Edit memory category" value={editCategory} onChange={event => setEditCategory(event.target.value)} maxLength={80} />
+                <textarea aria-label="Edit memory content" value={editContent} onChange={event => setEditContent(event.target.value)} rows={3} maxLength={10000} />
+                <div className="memory-edit-actions">
+                  <button disabled={busy || !editCategory.trim() || !editContent.trim()} onClick={() => void saveEdit(memory.id)}>Save changes</button>
+                  <button className="secondary" disabled={busy} onClick={() => setEditingId(null)}>Cancel</button>
+                </div>
+              </div>
+            ) : <p>{memory.content}</p>}
+            <div className="memory-item-foot">
+              <small>Source: {memory.source} · Confidence: {Math.round(memory.confidence * 100)}%</small>
+              <div className="memory-item-actions">
+                {editingId !== memory.id && <button className="task-run" disabled={busy} onClick={() => beginEdit(memory)}>Edit</button>}
+                <button className="task-run danger" disabled={busy} onClick={() => void remove(memory.id)}>Delete</button>
+              </div>
+            </div>
           </article>
         ))}
         {!memories.length && <p className="security-empty">Search for a phrase or add a new memory. Saved memories can be permanently deleted here.</p>}
