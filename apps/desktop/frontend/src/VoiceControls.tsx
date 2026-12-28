@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff } from "lucide-react";
 
 const API = "http://127.0.0.1:8765/api/v1";
@@ -16,6 +16,15 @@ export default function VoiceControls({ sessionToken, disabled = false, onTransc
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => () => {
+    if (recorder.current && recorder.current.state !== "inactive") {
+      recorder.current.onstop = null;
+      recorder.current.stop();
+    }
+    stream.current?.getTracks().forEach(track => track.stop());
+    stream.current = null;
+  }, []);
 
   async function startRecording() {
     if (!sessionToken || disabled || recording || busy) return;
