@@ -119,7 +119,7 @@ JARVIS stores reminders in its local SQLite database. The authenticated `/api/v1
 
 ## PDF extraction status
 
-The Documents Workbench discovers PDF files and the backend contains bounded, page-aware extraction logic. The current dependency manifest does not include `pypdf`, so actual extraction returns HTTP 503 until that dependency is restored and the Windows-only committed lockfile is regenerated. OCR, scanned PDFs, and layout/table extraction remain future work.
+The Documents Workbench discovers PDF files and the backend contains bounded, page-aware extraction logic. The current dependency manifest does not include `pypdf`, so actual extraction returns HTTP 503 until that dependency is restored and the Windows-only committed lockfile is regenerated. The backend bundles IANA timezone data with `tzdata`, so reminder validation does not depend on the host Windows timezone database. OCR, scanned PDFs, and layout/table extraction remain future work.
 
 ## Local reminders
 
