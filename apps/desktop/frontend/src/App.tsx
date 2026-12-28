@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import SecurityConsole from "./SecurityConsole";
 import MemoryManager from "./MemoryManager";
@@ -45,10 +45,15 @@ function App() {
   const [chatHistory, setChatHistory] = useState<ChatHistoryMessage[]>([]);
   const [conversationBusy, setConversationBusy] = useState(false);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const sessionTokenRef = useRef<string | null>(null);
   const [includeMemories, setIncludeMemories] = useState(false);
 
+  useEffect(() => {
+    sessionTokenRef.current = sessionToken;
+  }, [sessionToken]);
+
   async function refresh(tokenOverride?: string | null) {
-    const activeToken = tokenOverride === undefined ? sessionToken : tokenOverride;
+    const activeToken = tokenOverride === undefined ? sessionTokenRef.current : tokenOverride;
     try {
       const [healthResponse, providerResponse] = await Promise.all([
         fetch(`${API}/health`),
