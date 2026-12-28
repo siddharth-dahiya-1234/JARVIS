@@ -25,7 +25,5 @@ jobs:
           cache-dependency-path: apps/desktop/frontend/package-lock.json
       - run: npm ci
       - run: npm run build
-      - name: Install Chromium for accessibility tests
-        run: npx playwright install chromium
       - name: Run keyboard and WCAG accessibility tests
         run: npm run test:a11y
