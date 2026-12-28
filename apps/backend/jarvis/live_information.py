@@ -44,6 +44,8 @@ async def get_weather(city: str) -> dict[str, Any]:
             if not isinstance(locations, list) or not locations:
                 raise ValueError("No matching city was found.")
             location = locations[0]
+            if not isinstance(location, dict):
+                raise LiveInformationUnavailable("The location service returned invalid data.")
             latitude = location.get("latitude")
             longitude = location.get("longitude")
             if not isinstance(latitude, (int, float)) or not isinstance(longitude, (int, float)):
@@ -79,6 +81,8 @@ async def get_weather(city: str) -> dict[str, Any]:
     highs = daily.get("temperature_2m_max", [])
     lows = daily.get("temperature_2m_min", [])
     rain = daily.get("precipitation_probability_max", [])
+    if not all(isinstance(values, list) for values in (daily_times, highs, lows, rain)):
+        raise LiveInformationUnavailable("The weather service returned invalid forecast data.")
     forecast = []
     for index, day in enumerate(daily_times[:3]):
         forecast.append({
