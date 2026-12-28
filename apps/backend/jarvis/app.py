@@ -560,6 +560,11 @@ async def cancel_task(task_id: str, request: Request):
     else:
         await database.cancel_task(task_id)
     updated = await database.get_task(task_id)
+    # A task cancelled before its coroutine's first event-loop turn never enters
+    # its cancellation handler, so enforce the same atomic DB transition here.
+    if updated is not None and updated["status"] in {"QUEUED", "RUNNING"}:
+        await database.cancel_task(task_id)
+        updated = await database.get_task(task_id)
     if updated is None or updated["status"] != "CANCELLED":
         raise HTTPException(
             status_code=409,
