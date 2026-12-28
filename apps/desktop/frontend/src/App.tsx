@@ -119,7 +119,7 @@ function App() {
         {error && <div className="alert">{error}</div>}
 
         <section className="hero">
-          <div className="hero-copy"><div className="eyebrow cyan">JARVIS INTELLIGENCE</div><h2>At your command.</h2><p>Your desktop intelligence system is initializing. Core services and connected providers will appear here as they come online.</p><form className="command" onSubmit={createTask}><Sparkles size={18}/><input value={goal} onChange={e => setGoal(e.target.value)} placeholder="Create a task or describe what you need..." /><button type="submit">Queue task</button></form></div>
+          <div className="hero-copy"><div className="eyebrow cyan">JARVIS INTELLIGENCE</div><h2>At your command.</h2><p>Your desktop intelligence system is initializing. Core services and connected providers will appear here as they come online.</p><form className="command" onSubmit={createTask}><Sparkles size={18}/><input value={goal} onChange={e => setGoal(e.target.value)} placeholder="Create a task or describe what you need..." /><button type="submit">Save task</button></form></div>
           <div className="core-visual"><div className="ring ring-a"/><div className="ring ring-b"/><div className="core"><BrainCircuit size={48}/></div><div className="orbit-dot"/></div>
         </section>
 
@@ -127,7 +127,7 @@ function App() {
         <section className="systems">{systems.map(([name, Icon], index) => <div className="system" key={name}><div className="system-icon"><Icon size={18}/></div><div><b>{name}</b><small>{index < 3 ? "Foundation" : "Planned module"}</small></div><span className="state-dot"/></div>)}</section>
 
         <div className="columns">
-          <section className="panel"><div className="panel-head"><div><div className="eyebrow">EXECUTION ENGINE</div><h3>Recent tasks</h3></div><span className="muted">{tasks.length} stored</span></div>{tasks.length ? tasks.slice(0, 6).map(task => <div className="task" key={task.id}><span className="task-icon"><Workflow size={16}/></span><div><b>{task.goal}</b><small>{task.status}</small></div></div>) : <div className="empty">No tasks queued yet.</div>}</section>
+          <section className="panel"><div className="panel-head"><div><div className="eyebrow">TASK INBOX</div><h3>Saved tasks</h3></div><span className="muted">{tasks.length} stored</span></div>{tasks.length ? tasks.slice(0, 6).map(task => <div className="task" key={task.id}><span className="task-icon"><Workflow size={16}/></span><div><b>{task.goal}</b><small>{task.status}</small></div></div>) : <div className="empty">No tasks queued yet.</div>}</section>
           <section className="panel"><div className="panel-head"><div><div className="eyebrow">PROVIDER LAYER</div><h3>AI connections</h3></div></div>{providers.map(provider => <div className="provider" key={provider.provider_id}><span>{provider.display_name}</span><span className={provider.configured ? "tag ready" : "tag"}>{provider.state}</span></div>)}</section>
         </div>
 
