@@ -101,11 +101,17 @@ Payloads must be redacted and sized. Durable events are committed to the outbox 
 - `POST /api/v1/chat` (provider-backed, persistent conversation history)
 - `GET/POST /api/v1/tasks`
 - `GET /api/v1/tasks/{task_id}`
+- `POST /api/v1/tasks/{task_id}/execute` (background model execution; poll task state for completion)
 - `GET /api/v1/agents`
 - `GET /api/v1/tools`
 - `POST /api/v1/tools/{tool_id}/execute`
 - `POST /api/v1/memory`
 - `POST /api/v1/memory/search`
 - `DELETE /api/v1/memory/{memory_id}`
+- `GET /api/v1/conversations`
+- `GET /api/v1/conversations/{conversation_id}/messages`
+- `GET /api/v1/files`
+- `POST /api/v1/files/search`
+- `GET /api/v1/files/content`
 
-The current built-in tool catalog contains a safe UTC-time tool. The agent catalogue defines specialist roles but does not yet provide full autonomous agent execution. Tasks are persisted but not yet run by a background worker.
+Task execution is now available as an explicit background operation. The task runner submits the saved goal to the selected model provider, persists `RUNNING`, then stores either a `COMPLETED` result or a safe `FAILED` error. It does not yet execute external tools or multi-agent plans; those require the approval broker and orchestration layer. The current built-in tool catalog contains a safe UTC-time tool. The agent catalogue defines specialist roles but does not yet provide full autonomous agent execution.
