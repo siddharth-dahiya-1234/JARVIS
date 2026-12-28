@@ -22,8 +22,15 @@ def test_sensitive_tool_requires_approved_single_use_request(monkeypatch):
     arguments = {"target": "demo"}
 
     with TestClient(app) as client:
+        unauthenticated = client.post(
+            f"/api/v1/tools/{tool_id}/execute",
+            json={"arguments": arguments},
+        )
+        assert unauthenticated.status_code == 401
+
         denied = client.post(
             f"/api/v1/tools/{tool_id}/execute",
+            headers=headers,
             json={"arguments": arguments},
         )
         assert denied.status_code == 403
