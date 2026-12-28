@@ -129,3 +129,44 @@ def test_storage_analysis_rejects_invalid_limits(tmp_path: Path):
     with pytest.raises(ValueError):
         service.analyze_storage(max_files=0)
 
+
+
+def test_workspace_csv_analysis_summarizes_numeric_and_categorical_columns(tmp_path: Path):
+    service = WorkspaceFileService(tmp_path)
+    source = tmp_path / "sales.csv"
+    source.write_text(
+        "revenue,region\n10,North\n20,South\n30,North\n,South\n",
+        encoding="utf-8",
+    )
+    report = service.analyze_csv("sales.csv")
+    assert report["row_count"] == 4
+    assert report["column_count"] == 2
+    assert report["read_only"] is True
+    revenue, region = report["columns"]
+    assert revenue["kind"] == "numeric"
+    assert revenue["min"] == 10
+    assert revenue["max"] == 30
+    assert revenue["mean"] == 20
+    assert revenue["missing"] == 1
+    assert region["kind"] == "categorical"
+    assert region["unique"] == 2
+    assert source.read_text(encoding="utf-8").startswith("revenue")
+
+
+def test_workspace_csv_analysis_enforces_path_type_and_row_bounds(tmp_path: Path):
+    service = WorkspaceFileService(tmp_path)
+    (tmp_path / "notes.txt").write_text("not a csv", encoding="utf-8")
+    with pytest.raises(ValueError):
+        service.analyze_csv("notes.txt")
+    with pytest.raises(ValueError):
+        service.analyze_csv("notes.txt", max_rows=10001)
+    with pytest.raises(FileScopeError):
+        service.analyze_csv("../outside.csv")
+
+
+def test_workspace_csv_analysis_marks_truncated_data(tmp_path: Path):
+    service = WorkspaceFileService(tmp_path)
+    (tmp_path / "many.csv").write_text("value\n1\n2\n3\n", encoding="utf-8")
+    report = service.analyze_csv("many.csv", max_rows=2)
+    assert report["row_count"] == 2
+    assert report["truncated"] is True

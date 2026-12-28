@@ -213,3 +213,8 @@ class AgentUpdate(BaseModel):
     model_config = {"extra": "forbid"}
 
     enabled: bool
+
+
+class CSVAnalysisRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=1024)
+    max_rows: int = Field(default=5000, ge=1, le=10000)

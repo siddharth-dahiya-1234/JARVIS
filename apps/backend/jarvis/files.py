@@ -1,4 +1,7 @@
+import csv
 import hashlib
+import io
+import math
 from collections import Counter, defaultdict
 from pathlib import Path, PureWindowsPath
 
@@ -137,6 +140,93 @@ class WorkspaceFileService:
                     if len(matches) >= limit:
                         break
         return matches
+
+
+    def analyze_csv(self, relative_path: str, max_rows: int = 10000) -> dict:
+        """Analyze a bounded CSV without executing formulas or modifying the source."""
+        if not 1 <= max_rows <= 10000:
+            raise ValueError("CSV analysis row limit must be between 1 and 10000.")
+        path = self._resolve(relative_path)
+        if path.suffix.lower() != ".csv":
+            raise ValueError("Only .csv files can be analyzed by this tool.")
+        if not path.is_file():
+            raise FileNotFoundError("CSV file not found.")
+        with path.open("rb") as source:
+            payload = source.read(min(self.max_read_bytes, 2_000_000) + 1)
+        if len(payload) > min(self.max_read_bytes, 2_000_000):
+            raise ValueError("CSV exceeds the 2 MB analysis size limit.")
+        try:
+            reader = csv.reader(io.StringIO(payload.decode("utf-8-sig"), newline=""))
+            headers = next(reader, None)
+            if not headers:
+                raise ValueError("CSV file is empty or has no header row.")
+            if len(headers) > 100:
+                raise ValueError("CSV files are limited to 100 columns.")
+            names = []
+            seen = {}
+            for index, raw in enumerate(headers):
+                base = (raw.strip() or f"column_{index + 1}")[:120]
+                seen[base] = seen.get(base, 0) + 1
+                names.append(base if seen[base] == 1 else f"{base}_{seen[base]}")
+            values = [[] for _ in names]
+            preview = []
+            scanned_rows = 0
+            truncated = False
+            for row in reader:
+                if not row or all(not cell.strip() for cell in row):
+                    continue
+                if scanned_rows >= max_rows:
+                    truncated = True
+                    break
+                row = (row + [""] * len(names))[:len(names)]
+                scanned_rows += 1
+                for index, cell in enumerate(row):
+                    values[index].append(cell.strip()[:2000])
+                if len(preview) < 10:
+                    preview.append(dict(zip(names, row, strict=False)))
+        except (csv.Error, UnicodeDecodeError) as exc:
+            raise ValueError("CSV could not be parsed as valid UTF-8 comma-separated data.") from exc
+
+        columns = []
+        for name, cells in zip(names, values, strict=True):
+            nonempty = [cell for cell in cells if cell]
+            numeric = []
+            for cell in nonempty:
+                try:
+                    number = float(cell.replace(",", ""))
+                    if math.isfinite(number):
+                        numeric.append(number)
+                except ValueError:
+                    continue
+            missing = len(cells) - len(nonempty)
+            if nonempty and len(numeric) >= max(1, math.ceil(len(nonempty) * 0.8)):
+                columns.append({
+                    "name": name, "kind": "numeric", "non_empty": len(nonempty),
+                    "missing": missing, "numeric_count": len(numeric),
+                    "min": min(numeric), "max": max(numeric),
+                    "mean": math.fsum(numeric) / len(numeric),
+                })
+            else:
+                counts = Counter(nonempty)
+                columns.append({
+                    "name": name, "kind": "categorical", "non_empty": len(nonempty),
+                    "missing": missing,
+                    "unique": len(counts),
+                    "top_values": [
+                        {"value": value[:120], "count": count}
+                        for value, count in counts.most_common(10)
+                    ],
+                })
+        return {
+            "path": relative_path,
+            "row_count": scanned_rows,
+            "column_count": len(names),
+            "truncated": truncated,
+            "columns": columns,
+            "preview": preview,
+            "read_only": True,
+            "limits": {"max_rows": max_rows, "max_bytes": min(self.max_read_bytes, 2_000_000), "max_columns": 100},
+        }
 
     def analyze_storage(
         self,

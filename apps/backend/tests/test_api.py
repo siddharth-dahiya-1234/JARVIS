@@ -1002,3 +1002,38 @@ def test_agent_tool_scope_uses_assigned_tools_and_shared_authorization():
             json={"arguments": {}},
         )
         assert denied.status_code == 403
+
+
+def test_csv_analysis_api_requires_session_and_returns_bounded_summary(monkeypatch):
+    from jarvis import app as app_module
+
+    monkeypatch.setattr(app_module.settings, "local_token", "csv-test-token")
+    with TestClient(app) as client:
+        unauthenticated = client.post(
+            "/api/v1/files/analyze-csv",
+            json={"path": "sales.csv"},
+        )
+        assert unauthenticated.status_code == 401
+
+        app.state.files.root.mkdir(parents=True, exist_ok=True)
+        (app.state.files.root / "sales.csv").write_text(
+            "amount,area\\n100,North\\n200,South\\n", encoding="utf-8"
+        )
+        response = client.post(
+            "/api/v1/files/analyze-csv",
+            headers={"X-Jarvis-Session": "csv-test-token"},
+            json={"path": "sales.csv", "max_rows": 100},
+        )
+        assert response.status_code == 200
+        assert response.json()["row_count"] == 2
+        assert response.json()["columns"][0]["kind"] == "numeric"
+
+
+def test_data_analyst_agent_has_scoped_csv_analysis_tool():
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/agents/data_analyst/tools/workspace.analyze_csv/execute",
+            json={"arguments": {"path": "sales.csv"}},
+        )
+        assert response.status_code == 200
+        assert response.json()["result"]["read_only"] is True

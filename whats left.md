@@ -13,7 +13,7 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 ## Current checkpoint
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Current branch head: 99da617d16b4a6cf6e2989f58b72edba2c5b5dbc (Part 1 implementation complete; exact-head CI approval is pending). Baseline before Part 1: d3aef4b20fd065e3d4b4922c21cdae3da043aa1f.
+- Current branch head: 530c1dd5375ab7987c5e3f7cf0db36ebe187bef8. Part 1 is verified: Backend, Frontend, Native Desktop and Security/Supply Chain passed on this exact SHA.
 - Backend CI on the earlier head `5220ecce504c4676e7db8f160f86a75a5bba777b` exposed 3 failures (174 passed): stop-word-only memory retrieval returned a zero-score vector candidate; approved ingestion returned HTTP 200 despite its declared 201 contract; and migration-version assertions expected 2 after migration 3. The schema-version assertions have since been corrected in commits `b506388` and `9622a02`.
 - Commit `13d42b0` is now verified: Backend, Native Desktop, Frontend, Security/Supply Chain and API TypeScript contract generation all passed on that exact SHA.
 - Feature-first implementation is now the active phase. Build vertical slices end-to-end before scheduling the full regression/security qualification pass.
@@ -396,11 +396,12 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - [x] Add authenticated agent preference API with protected Main Assistant/Security agents and audit events.
 - [x] Add desktop Agent Manager with enabled state, tool assignment visibility and honest reasoning-only labels.
 - [x] Add scoped, read-only workspace list/search/text-read tools and an authenticated per-agent tool execution route that reuses the shared authorization, approval and idempotency path. Main, Research, Browser, Coding, Documents, Data Analyst, System and QA have explicit tool assignments; other agents remain reasoning-only.
-- [ ] Complete backend/frontend/native CI and Security/Supply Chain on the final Part 1 head; generated OpenAPI declarations are regenerated automatically when backend routes change.
-- [ ] Confirm Part 1 feature acceptance and leave Part 2 clearly scoped.
+- [x] Complete backend/frontend/native CI and Security/Supply Chain on Part 1 head `530c1dd`; all four workflows passed.
+- [x] Confirm Part 1 feature acceptance and define Part 2/3 scope; PR remains draft and unmerged.
 
-### Part 2 — Remaining feature integration (next chat)
+### Part 2 — Remaining feature integration (active chat)
 - [ ] Implement remaining specialist tools and agent handoffs using default-deny permissions and approval gates.
+- [ ] Deliver Data Analyst CSV analysis with bounded parsing, summary statistics, protected API, agent tool and desktop Data Workbench.
 - [ ] Complete browser research reports, citations, PDF/document reading and persistent research sessions.
 - [ ] Integrate Windows desktop automation, file/document workflows, data analysis, productivity, communication and media capabilities.
 - [ ] Connect remaining roadmap systems to real backend services and desktop workflows; remove decorative-only capability claims.
@@ -414,9 +415,13 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - [ ] Record release artifacts, checksums, setup instructions and final acceptance evidence.
 
 ## Part 1 completion log
+- 2026-12-28 — Verified exact Part 1 head `530c1dd5375ab7987c5e3f7cf0db36ebe187bef8`: Backend CI, Desktop Frontend CI, Native Desktop CI and Security/Supply Chain all passed. Part 1 is complete and verified.
 - 2026-12-28 — Scoped workspace tools are registered as read-only; agent-specific execution rejects unassigned tools and routes allowed calls through the shared authorization/approval/idempotency implementation. Backend CI found one stale test label (TOOL_BACKED vs TOOLS_ASSIGNED); corrected in the next commit before final Part 1 verification.
 - 2026-12-28 — Part 1 started from d3aef4b20fd065e3d4b4922c21cdae3da043aa1f; Backend, Frontend, Native Desktop and Security/Supply Chain workflows were all passing on that baseline.
 
 - 2026-12-28 — Added persisted agent controls, protected core agents, audit events, desktop Agent Manager, scoped read-only workspace tools, and agent-specific tool execution through the existing authorization/approval/idempotency path (commits 362c8dc, 11bed5d, 9a8765d, c8432a6). Exact-head CI on the latest branch head is blocked before jobs start with GitHub Actions conclusion action_required. The backend run on c8432a6 failed on the stale TOOL_BACKED assertion; the assertion was corrected in 99da617. Backend passed on 11bed5d before the additional scoped-workspace slice. Approve the pending PR workflows in GitHub Actions, then record exact-head results before declaring Part 1 verified.
 
 - 2026-12-28 — Part 1 feature implementation reached branch head 99da617d16b4a6cf6e2989f58b72edba2c5b5dbc. Automated release-style verification remains gated on GitHub Actions workflow approval; the draft PR remains open and unmerged.
+
+## Part 2 progress log
+- 2026-12-28 — Started CSV analysis vertical slice: bounded read-only workspace CSV parser, protected analysis endpoint, scoped Data Analyst tool and desktop Data Workbench. CI pending on this implementation.

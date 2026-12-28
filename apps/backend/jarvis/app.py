@@ -36,6 +36,7 @@ from .models import (
     ChatResponse,
     FileSearch,
     FileContentSearch,
+    CSVAnalysisRequest,
     HealthResponse,
     MemoryCreate,
     MemorySearch,
@@ -310,6 +311,18 @@ tool_registry.register(
         allowed_arguments=frozenset({"query", "limit"}),
     ),
     lambda arguments: {"matches": app.state.files.search(arguments["query"], limit=arguments.get("limit", 50))},
+)
+tool_registry.register(
+    ToolDefinition(
+        tool_id="workspace.analyze_csv",
+        description="Analyze a bounded UTF-8 CSV in the read-only JARVIS workspace; returns column summaries and a small preview.",
+        permission=PermissionClass.PUBLIC_READ,
+        required_arguments=frozenset({"path"}),
+        allowed_arguments=frozenset({"path", "max_rows"}),
+    ),
+    lambda arguments: app.state.files.analyze_csv(
+        arguments["path"], max_rows=arguments.get("max_rows", 5000)
+    ),
 )
 tool_registry.register(
     ToolDefinition(
@@ -1613,6 +1626,19 @@ async def analyze_workspace_storage(request: Request):
 async def list_workspace_files(request: Request):
     _require_local_session(request)
     return {"files": app.state.files.list_files()}
+
+
+@app.post("/api/v1/files/analyze-csv")
+async def analyze_workspace_csv(payload: CSVAnalysisRequest, request: Request):
+    _require_local_session(request)
+    try:
+        return app.state.files.analyze_csv(payload.path, payload.max_rows)
+    except FileScopeError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/v1/files/search")
