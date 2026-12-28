@@ -29,6 +29,7 @@ def _minimal_pdf(text: str = "JARVIS PDF extraction test") -> bytes:
 
 
 def test_pdf_text_extraction_preserves_page_number(tmp_path: Path) -> None:
+    pytest.importorskip("pypdf")
     service = WorkspaceFileService(tmp_path)
     (tmp_path / "sample.pdf").write_bytes(_minimal_pdf())
     result = service.read_document("sample.pdf")
