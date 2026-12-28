@@ -178,6 +178,10 @@ class AgentOrchestrator:
                     "status": "COMPLETED",
                     "budget_seconds": plan_step.budget_seconds,
                 })
+            except asyncio.CancelledError:
+                await self.database.update_task_step(stored["id"], "CANCELLED", "Cancelled by user.")
+                await self._skip_queued_steps(task_id, "Task was cancelled.")
+                raise
             except TimeoutError as exc:
                 await self.database.update_task_step(stored["id"], "FAILED", "Step time budget exceeded.")
                 await self._skip_queued_steps(task_id, "An earlier step exceeded its time budget.")
