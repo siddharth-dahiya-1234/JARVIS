@@ -1,0 +1,93 @@
+# JARVIS API and Tool Contracts
+
+This document defines logical contracts. Concrete routes and Pydantic classes are implemented in Phases 1–2.
+
+## API conventions
+- Bind service API to 127.0.0.1 only.
+- Require an unpredictable per-installation session secret for local clients.
+- Use JSON request/response payloads and stable error codes.
+- Version routes under `/api/v1`.
+- Stream lifecycle and task events over an authenticated WebSocket.
+- Include `request_id`, `correlation_id` and, where applicable, `task_id`.
+- Enforce request size, timeout and concurrency limits.
+- Never expose raw provider credentials or sensitive OS details.
+
+## Initial endpoint groups
+
+| Route | Method | Purpose |
+|---|---|---|
+| /api/v1/health | GET | Backend health |
+| /api/v1/services | GET | Service registry health |
+| /api/v1/conversations | GET/POST | List/create conversations |
+| /api/v1/conversations/{id} | GET/DELETE | Inspect/delete conversation |
+| /api/v1/conversations/{id}/messages | POST | Send a user message |
+| /api/v1/tasks | GET/POST | List/create tasks |
+| /api/v1/tasks/{id} | GET | Task state and progress |
+| /api/v1/tasks/{id}/cancel | POST | Request task cancellation |
+| /api/v1/approvals | GET | Pending approvals |
+| /api/v1/approvals/{id}/decision | POST | Approve/reject an exact action |
+| /api/v1/memory/search | POST | Search user memory |
+| /api/v1/memory | GET/POST | Inspect/create memory under policy |
+| /api/v1/memory/{id} | PATCH/DELETE | Correct/delete memory |
+| /api/v1/integrations | GET | Connection status |
+| /api/v1/integrations/{id}/connect | POST | Begin provider connection |
+| /api/v1/integrations/{id}/disconnect | POST | Disconnect/revoke |
+| /api/v1/settings | GET/PATCH | Read/update validated settings |
+| /api/v1/events | WS | Authenticated event stream |
+
+## Error envelope
+
+```json
+{
+  "error": {
+    "code": "PERMISSION_REQUIRED",
+    "message": "This operation requires approval.",
+    "retryable": false,
+    "request_id": "opaque-id"
+  }
+}
+```
+
+Do not return stack traces, provider secrets, file contents or raw authorization headers to clients.
+
+## Tool contract
+
+A tool has:
+- `tool_id`, `version`, `name`, `description`
+- strict JSON input and output schemas
+- owning module and execution target
+- permission class and resource scope
+- read/write/destructive side-effect classification
+- timeout, cancellation and retry policy
+- idempotency declaration
+- health/availability state
+- audit classification
+
+## Tool execution envelope
+
+```json
+{
+  "tool_id": "files.search",
+  "tool_version": "1",
+  "arguments": {"query": "recent project report", "scope": "approved_workspace"},
+  "task_id": "opaque-task-id",
+  "correlation_id": "opaque-correlation-id"
+}
+```
+
+The backend validates the schema and authorization before dispatch. A tool cannot self-authorize. Arguments are canonicalized and hashed for approval binding. Output is schema-validated and independently verified where possible.
+
+## Event envelope
+
+```json
+{
+  "event_id": "opaque-id",
+  "event_type": "task.progress",
+  "occurred_at": "UTC ISO-8601",
+  "correlation_id": "opaque-id",
+  "task_id": "opaque-id",
+  "payload": {"step": "research", "progress": 0.4}
+}
+```
+
+Payloads must be redacted and sized. Durable events are committed to the outbox before UI publication.
