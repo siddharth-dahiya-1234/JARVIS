@@ -452,3 +452,42 @@ async def test_relevant_memory_search_ignores_stop_words_and_limits_results(tmp_
         assert empty == []
     finally:
         await database.close()
+
+
+
+def test_browser_research_endpoint_requires_local_session(monkeypatch):
+    from jarvis.app import settings
+
+    monkeypatch.setattr(settings, "local_token", "research-session-token-123456")
+    with TestClient(app) as client:
+        denied = client.post(
+            "/api/v1/browser/research", json={"url": "https://example.com"}
+        )
+        assert denied.status_code == 401
+
+
+def test_browser_research_endpoint_returns_source_citation(monkeypatch):
+    from jarvis.app import settings
+
+    async def fake_research(url):
+        return {
+            "source_url": url,
+            "status_code": 200,
+            "title": "Verified page",
+            "description": "Description",
+            "content": "Readable text",
+            "truncated": False,
+            "redirect_count": 1,
+        }
+
+    monkeypatch.setattr(settings, "local_token", "research-session-token-123456")
+    monkeypatch.setattr("jarvis.app.research_page", fake_research)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/browser/research",
+            headers={"X-Jarvis-Session": "research-session-token-123456"},
+            json={"url": "https://example.com"},
+        )
+        assert response.status_code == 200
+        assert response.json()["source_url"] == "https://example.com"
+        assert response.json()["title"] == "Verified page"
