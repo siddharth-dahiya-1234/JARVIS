@@ -27,6 +27,7 @@ type Provider = {
   configured: boolean;
   state: string;
 };
+type WorkspaceFile = { path: string; name: string; suffix: string; size: number; modified_at: number };
 const credentialProviders = [
   { id: "openai", name: "OpenAI" },
   { id: "anthropic", name: "Anthropic" },
@@ -45,24 +46,32 @@ export default function SecurityConsole() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [providerKeys, setProviderKeys] = useState<Record<string, string>>({});
   const [providerBusy, setProviderBusy] = useState<string | null>(null);
+  const [workspaceFiles, setWorkspaceFiles] = useState<WorkspaceFile[]>([]);
+  const [workspaceQuery, setWorkspaceQuery] = useState("");
+  const [workspaceContent, setWorkspaceContent] = useState("");
+  const [workspacePath, setWorkspacePath] = useState("");
+  const [workspaceBusy, setWorkspaceBusy] = useState(false);
 
   async function loadSecurityData(sessionToken: string) {
     const headers = { "X-Jarvis-Session": sessionToken };
-    const [approvalResponse, auditResponse, providerResponse] = await Promise.all([
+    const [approvalResponse, auditResponse, providerResponse, fileResponse] = await Promise.all([
       fetch(`${API}/approvals`, { headers }),
       fetch(`${API}/audit?limit=50`, { headers }),
       fetch(`${API}/providers`),
+      fetch(`${API}/files`, { headers }),
     ]);
     const approvalData = await approvalResponse.json();
     const auditData = await auditResponse.json();
     const providerData = await providerResponse.json();
-    if (!approvalResponse.ok || !auditResponse.ok || !providerResponse.ok) {
-      const detail = approvalData.detail || auditData.detail || providerData.detail || "Security access was denied.";
+    const fileData = await fileResponse.json();
+    if (!approvalResponse.ok || !auditResponse.ok || !providerResponse.ok || !fileResponse.ok) {
+      const detail = approvalData.detail || auditData.detail || providerData.detail || fileData.detail || "Security access was denied.";
       throw new Error(detail);
     }
     setApprovals(approvalData.approvals);
     setEvents(auditData.events);
     setProviders(providerData.providers);
+    setWorkspaceFiles(fileData.files);
   }
 
   useEffect(() => {
@@ -133,6 +142,48 @@ export default function SecurityConsole() {
     }
   }
 
+  async function searchWorkspace(event: React.FormEvent) {
+    event.preventDefault();
+    if (!connected || workspaceBusy || !workspaceQuery.trim()) return;
+    setWorkspaceBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/files/search`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Jarvis-Session": token },
+        body: JSON.stringify({ query: workspaceQuery.trim(), limit: 100 }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Workspace search failed.");
+      setWorkspaceFiles(data.files);
+      setWorkspaceContent("");
+      setWorkspacePath("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Workspace search failed.");
+    } finally {
+      setWorkspaceBusy(false);
+    }
+  }
+
+  async function readWorkspaceFile(path: string) {
+    if (!connected || workspaceBusy) return;
+    setWorkspaceBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/files/content?relative_path=${encodeURIComponent(path)}`, {
+        headers: { "X-Jarvis-Session": token },
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not read workspace file.");
+      setWorkspacePath(data.path);
+      setWorkspaceContent(data.content);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not read workspace file.");
+    } finally {
+      setWorkspaceBusy(false);
+    }
+  }
+
   async function updateProviderCredential(providerId: string, action: "save" | "remove") {
     if (!connected || providerBusy) return;
     const secret = (providerKeys[providerId] || "").trim();
@@ -171,6 +222,9 @@ export default function SecurityConsole() {
     setEvents([]);
     setProviders([]);
     setProviderKeys({});
+    setWorkspaceFiles([]);
+    setWorkspaceContent("");
+    setWorkspacePath("");
     setError("");
   }
 
@@ -217,6 +271,23 @@ export default function SecurityConsole() {
             <button className="task-run" disabled={busy} onClick={disconnect}>Lock</button>
             {savedToken && <button className="task-run" disabled={busy} onClick={() => void forgetSavedToken()}>Forget device</button>}
           </div>
+          <div className="security-subhead">Workspace files · read-only</div>
+          <p className="security-description">Browse, search and preview text files inside the configured JARVIS workspace. File operations are read-only in this build.</p>
+          <form className="workspace-search" onSubmit={searchWorkspace}>
+            <input aria-label="Search workspace files" value={workspaceQuery} onChange={event => setWorkspaceQuery(event.target.value)} placeholder="Search file names and paths..." />
+            <button disabled={workspaceBusy || !workspaceQuery.trim()}>{workspaceBusy ? "Searching..." : "Search"}</button>
+            <button type="button" className="secondary" disabled={workspaceBusy} onClick={() => void loadSecurityData(token)}>Show recent files</button>
+          </form>
+          <div className="workspace-file-list">
+            {workspaceFiles.map(file => (
+              <div className="workspace-file" key={file.path}>
+                <div><b>{file.name}</b><small>{file.path} · {(file.size / 1024).toFixed(1)} KB</small></div>
+                <button className="task-run" disabled={workspaceBusy} onClick={() => void readWorkspaceFile(file.path)}>Preview</button>
+              </div>
+            ))}
+            {!workspaceFiles.length && <p className="security-empty">No workspace files listed. Add files to the configured workspace folder or search by name.</p>}
+          </div>
+          {workspacePath && <div className="workspace-preview"><div className="workspace-preview-head"><b>{workspacePath}</b><button className="task-run" onClick={() => { setWorkspacePath(""); setWorkspaceContent(""); }}>Close preview</button></div><pre>{workspaceContent}</pre></div>}
           <div className="security-subhead">AI provider credentials</div>
           <p className="security-description">Provider keys are stored by the backend in the operating-system credential vault. Keys are never returned to this screen after saving.</p>
           <div className="provider-credential-list">
