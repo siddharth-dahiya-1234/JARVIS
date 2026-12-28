@@ -118,6 +118,7 @@ export interface Reminder {
   due_at: string;
   timezone: string;
   completed_at: string | null;
+  notified_at: string | null;
   created_at: string;
   updated_at: string;
 }
