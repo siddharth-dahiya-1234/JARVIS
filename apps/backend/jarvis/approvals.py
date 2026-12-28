@@ -128,10 +128,12 @@ class ApprovalService:
         if item is None:
             raise ApprovalError("A valid approval is required.")
         if item["tool_id"] != tool_id:
+            await self._audit("approval.consume", tool_id, "DENIED_TOOL_MISMATCH", approval_id)
             raise ApprovalError("Approval does not authorize this tool.")
         stored_hash = await self._stored_hash(approval_id)
         supplied_hash = self._arguments_hash(arguments)
         if not hmac.compare_digest(stored_hash or "", supplied_hash):
+            await self._audit("approval.consume", tool_id, "DENIED_ARGUMENT_MISMATCH", approval_id)
             raise ApprovalError("Approval does not match these tool arguments.")
         now = datetime.now(UTC).isoformat()
         cursor = await self.database.connection.execute(
