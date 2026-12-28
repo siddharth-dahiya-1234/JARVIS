@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile, status
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
@@ -355,6 +355,33 @@ def _require_local_session(request: Request) -> None:
         raise HTTPException(status_code=401, detail="A valid local JARVIS session is required.")
 
 
+@app.websocket("/api/v1/events")
+async def stream_events(websocket: WebSocket):
+    configured_token = settings.local_token
+    supplied_token = websocket.headers.get("X-Jarvis-Session", "")
+    if not configured_token and settings.env.lower() != "development":
+        await websocket.close(code=1013, reason="Local session is not configured.")
+        return
+    if configured_token and not secrets.compare_digest(supplied_token, configured_token):
+        await websocket.close(code=4401, reason="A valid local JARVIS session is required.")
+        return
+
+    await websocket.accept()
+    try:
+        while True:
+            events = await database.list_pending_events(limit=100)
+            if not events:
+                await asyncio.sleep(0.5)
+                continue
+            for event in events:
+                await websocket.send_json(event)
+                # Delivery is at-least-once: a disconnect between send and ack
+                # can cause a replay, so consumers should deduplicate event_id.
+                await database.mark_event_delivered(event["event_id"])
+    except WebSocketDisconnect:
+        return
+
+
 @app.get("/api/v1/approvals")
 async def list_approvals(request: Request):
     _require_local_session(request)
@@ -464,6 +491,7 @@ async def test_provider_connection(provider_id: str, request: Request):
 async def create_task(payload: TaskCreate, request: Request):
     _require_local_session(request)
     task = await database.create_task(payload.goal, payload.priority)
+    await database.enqueue_event("task.created", {"task_id": task["id"], "status": task["status"]})
     return task
 
 
@@ -479,6 +507,7 @@ async def _execute_task(task_id: str, goal: str, provider: str, model: str | Non
                 model,
             )
         await database.update_task(task_id, "COMPLETED", result)
+        await database.enqueue_event("task.completed", {"task_id": task_id})
     except asyncio.CancelledError:
         if task_cancel_reasons.get(task_id) == "user":
             await database.cancel_task(task_id)
@@ -486,6 +515,7 @@ async def _execute_task(task_id: str, goal: str, provider: str, model: str | Non
     except Exception as exc:
         safe_error = str(exc) if isinstance(exc, ModelUnavailable) else "Task execution failed. Check provider connectivity and backend logs."
         await database.update_task(task_id, "FAILED", {"error": safe_error})
+        await database.enqueue_event("task.failed", {"task_id": task_id})
 
 @app.post("/api/v1/tasks/{task_id}/execute", status_code=status.HTTP_202_ACCEPTED)
 async def execute_task(task_id: str, payload: TaskRun, request: Request):
@@ -498,6 +528,7 @@ async def execute_task(task_id: str, payload: TaskRun, request: Request):
             status_code=409,
             detail="Task is already running or has already completed.",
         )
+    await database.enqueue_event("task.started", {"task_id": task_id, "mode": "single_agent"})
     _schedule_task(task_id, _execute_task(task_id, task["goal"], payload.provider, payload.model))
     return {"task_id": task_id, "status": "RUNNING", "provider": payload.provider}
 
@@ -531,6 +562,7 @@ async def orchestrate_task(task_id: str, payload: TaskRun, request: Request):
             status_code=409,
             detail="Task is already running or has already completed.",
         )
+    await database.enqueue_event("task.started", {"task_id": task_id, "mode": "multi_agent"})
     _schedule_task(
         task_id,
         _orchestrate_task(task_id, task["goal"], payload.provider, payload.model),
@@ -570,6 +602,7 @@ async def cancel_task(task_id: str, request: Request):
             status_code=409,
             detail="Task finished before cancellation could be applied.",
         )
+    await database.enqueue_event("task.cancelled", {"task_id": task_id})
     return {"task_id": task_id, "status": "CANCELLED"}
 
 
