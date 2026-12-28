@@ -233,3 +233,20 @@ class ResearchReportRequest(BaseModel):
 class DocumentReadRequest(BaseModel):
     path: str = Field(min_length=1, max_length=1024)
     max_characters: int = Field(default=50000, ge=1000, le=100000)
+
+
+class ReminderCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+    title: str = Field(min_length=1, max_length=160)
+    due_at: datetime
+    notes: str = Field(default="", max_length=2000)
+    timezone: str = Field(default="Asia/Kolkata", min_length=1, max_length=80)
+
+
+class ReminderUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    due_at: datetime | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+    timezone: str | None = Field(default=None, min_length=1, max_length=80)
+    completed: bool | None = None
