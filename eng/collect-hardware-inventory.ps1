@@ -19,6 +19,11 @@ $drives = @(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" | ForEach-Ob
         FreeBytes = if ($_.FreeSpace) { [uint64]$_.FreeSpace } else { $null }
     }
 })
+$nvidia = @()
+if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
+    $nvidia = @(& nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader 2>$null |
+        ConvertFrom-Csv -Header Name,MemoryTotal,DriverVersion)
+}
 $audio = @(Get-CimInstance Win32_SoundDevice | ForEach-Object {
     [pscustomobject]@{
         Name = $_.Name
@@ -45,6 +50,8 @@ $inventory = [pscustomobject]@{
         InstalledBytes = [uint64]$computer.TotalPhysicalMemory
     }
     GPUs = $gpus
+    NvidiaSmi = $nvidia
+    GPUInventoryNote = "Win32_VideoController.AdapterRAM is a 32-bit WMI field and may under-report VRAM above 4 GiB; prefer NvidiaSmi memory.total where available."
     FixedDrives = $drives
     AudioDevices = $audio
 }
