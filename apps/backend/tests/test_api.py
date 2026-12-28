@@ -125,11 +125,11 @@ def test_agent_catalog_and_builtin_tool_execution():
 
 
 def test_task_execution_runs_in_background_and_persists_result(monkeypatch):
-    async def fake_complete(provider, messages, model=None):
+    async def fake_respond(messages, provider, model=None, summary=None, memories=None):
         assert messages[-1]["content"] == "Summarise the latest project status"
-        return {"provider": provider, "model": "test-model", "text": "Project is progressing.", "usage": {}}
+        return {"provider": provider, "model": "test-model", "text": "Project is progressing.", "usage": {}, "verified": False}
 
-    monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
+    monkeypatch.setattr("jarvis.app.central_brain.respond", fake_respond)
     with TestClient(app) as client:
         created = client.post(
             "/api/v1/tasks",
@@ -164,10 +164,10 @@ def test_task_execution_rejects_unknown_task():
 def test_task_execution_persists_provider_failure(monkeypatch):
     from jarvis.llm import ModelUnavailable
 
-    async def unavailable(provider, messages, model=None):
+    async def unavailable(messages, provider, model=None, summary=None, memories=None):
         raise ModelUnavailable("OpenAI is not configured.")
 
-    monkeypatch.setattr("jarvis.app.model_router.complete", unavailable)
+    monkeypatch.setattr("jarvis.app.central_brain.respond", unavailable)
     with TestClient(app) as client:
         created = client.post("/api/v1/tasks", json={"goal": "Run without credentials"})
         task_id = created.json()["id"]
@@ -276,12 +276,12 @@ def test_service_registry_reports_unconfigured_capabilities():
 
 
 def test_task_cannot_be_started_twice_after_completion(monkeypatch):
-    async def fake_complete(provider, messages, model=None):
-        return {"provider": provider, "model": "test-model", "text": "Finished.", "usage": {}}
+    async def fake_respond(messages, provider, model=None, summary=None, memories=None):
+        return {"provider": provider, "model": "test-model", "text": "Finished.", "usage": {}, "verified": False}
 
-    monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
+    monkeypatch.setattr("jarvis.app.central_brain.respond", fake_respond)
     with TestClient(app) as client:
-        created = client.post("/api/v1/tasks", json={"goal": "Execute exactly once"})
+        created = client.post("/api/v1/tasks", json={"goal": "A simple one-shot task"})
         task_id = created.json()["id"]
         first = client.post(f"/api/v1/tasks/{task_id}/execute", json={"provider": "openai"})
         second = client.post(f"/api/v1/tasks/{task_id}/execute", json={"provider": "openai"})
