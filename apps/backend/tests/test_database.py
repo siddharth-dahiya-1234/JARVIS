@@ -65,3 +65,27 @@ async def test_event_outbox_rejects_oversized_payload(tmp_path):
     finally:
         await database.close()
 
+@pytest.mark.asyncio
+async def test_database_records_schema_version_and_rejects_newer_database(tmp_path):
+    path = tmp_path / "versioned.sqlite3"
+    database = Database(path)
+    await database.connect()
+    try:
+        row = await database.connection.execute_fetchall("PRAGMA user_version")
+        assert row[0][0] == 1
+        versions = await database.connection.execute_fetchall(
+            "SELECT version FROM schema_version ORDER BY version"
+        )
+        assert versions[-1][0] == 1
+    finally:
+        await database.close()
+
+    newer_path = tmp_path / "newer.sqlite3"
+    connection = sqlite3.connect(newer_path)
+    connection.execute("PRAGMA user_version = 999")
+    connection.close()
+    incompatible = Database(newer_path)
+    with pytest.raises(RuntimeError, match="newer than this JARVIS build supports"):
+        await incompatible.connect()
+    assert incompatible._connection is None
+
