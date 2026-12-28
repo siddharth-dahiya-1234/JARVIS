@@ -631,6 +631,23 @@ async def health():
         services.append(
             ServiceHealth(service_id=service_id, state=ServiceState.NOT_CONFIGURED, message=message, reason_code=reason_code)
         )
+    try:
+        import importlib.util
+        pdf_parser_available = importlib.util.find_spec("pypdf") is not None
+    except (ImportError, ValueError):
+        pdf_parser_available = False
+    services.append(
+        ServiceHealth(
+            service_id="documents",
+            state=ServiceState.READY if pdf_parser_available else ServiceState.DEGRADED,
+            message=(
+                "Bounded PDF text extraction and workspace document discovery are available; OCR and layout extraction are not included."
+                if pdf_parser_available
+                else "Workspace document discovery is available; install the optional PDF extra to enable PDF text extraction."
+            ),
+            reason_code="PDF_TEXT_EXTRACTION_READY" if pdf_parser_available else "PDF_PARSER_OPTIONAL_DEPENDENCY_MISSING",
+        )
+    )
     for service_id, state, reason_code, message in (
         ("memory", ServiceState.READY, "LOCAL_MEMORY_READY", "Local SQLite memory APIs are available."),
         ("multi_agent", ServiceState.READY, "SPECIALIST_ORCHESTRATION_READY", "Bounded specialist planning, persisted steps and cancellation are available."),
@@ -641,7 +658,7 @@ async def health():
         ("desktop_interface", ServiceState.READY, "DESKTOP_CONSOLE_FOUNDATION", "The React/Tauri desktop console is available; full accessibility acceptance is pending."),
         ("multimodal", ServiceState.NOT_CONFIGURED, "MULTIMODAL_PIPELINE_MISSING", "A unified mixed text, audio, image, video and document pipeline is not connected."),
         ("coding_intelligence", ServiceState.NOT_CONFIGURED, "CODING_AGENT_MISSING", "No isolated project coding agent and test runner are connected."),
-        ("productivity", ServiceState.NOT_CONFIGURED, "PRODUCTIVITY_ADAPTERS_MISSING", "Calendar, reminder and notification adapters are not connected."),
+        ("productivity", ServiceState.DEGRADED, "LOCAL_REMINDERS_READY_CALENDAR_PENDING", "Local reminder CRUD, due-item claiming and opt-in desktop notifications are available while JARVIS is running; recurring schedules and external calendar sync are not configured."),
         ("communication", ServiceState.NOT_CONFIGURED, "COMMUNICATION_ADAPTERS_MISSING", "Mail OAuth and mailbox adapters are not connected."),
         ("entertainment", ServiceState.NOT_CONFIGURED, "MEDIA_ADAPTERS_MISSING", "Media provider adapters and playback controls are not connected."),
         ("live_information", ServiceState.NOT_CONFIGURED, "LIVE_INFORMATION_ADAPTERS_MISSING", "Current information provider adapters are not connected."),
