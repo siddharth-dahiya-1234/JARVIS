@@ -113,3 +113,8 @@ class ToolExecute(BaseModel):
 class FileSearch(BaseModel):
     query: str = Field(min_length=1, max_length=300)
     limit: int = Field(default=50, ge=1, le=200)
+
+
+class FileContentSearch(BaseModel):
+    query: str = Field(min_length=1, max_length=500)
+    limit: int = Field(default=50, ge=1, le=100)
