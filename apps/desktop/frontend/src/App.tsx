@@ -211,7 +211,7 @@ function App() {
     try {
       const response = await fetch(`${API}/tasks/${taskId}/orchestrate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(sessionToken ? { "X-Jarvis-Session": sessionToken } : {}) },
         body: JSON.stringify({ provider: chatProvider }),
       });
       const data = await response.json();
