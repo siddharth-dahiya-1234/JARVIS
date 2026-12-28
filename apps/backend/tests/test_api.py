@@ -91,7 +91,7 @@ def test_chat_persists_conversation_history(monkeypatch):
         assert messages[0]["role"] == "system"
         return {"provider": provider, "model": "test-model", "text": "Hello back.", "usage": {}}
 
-    monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
+    monkeypatch.setattr("jarvis.app.model_router.complete_resilient", fake_complete)
     with TestClient(app) as client:
         first = client.post(
             "/api/v1/chat",
@@ -129,7 +129,7 @@ def test_task_execution_runs_in_background_and_persists_result(monkeypatch):
         assert messages[-1]["content"] == "Summarise the latest project status"
         return {"provider": provider, "model": "test-model", "text": "Project is progressing.", "usage": {}}
 
-    monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
+    monkeypatch.setattr("jarvis.app.model_router.complete_resilient", fake_complete)
     with TestClient(app) as client:
         created = client.post(
             "/api/v1/tasks",
@@ -279,7 +279,7 @@ def test_task_cannot_be_started_twice_after_completion(monkeypatch):
     async def fake_complete(provider, messages, model=None):
         return {"provider": provider, "model": "test-model", "text": "Finished.", "usage": {}}
 
-    monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
+    monkeypatch.setattr("jarvis.app.model_router.complete_resilient", fake_complete)
     with TestClient(app) as client:
         created = client.post("/api/v1/tasks", json={"goal": "Execute exactly once"})
         task_id = created.json()["id"]
@@ -293,7 +293,7 @@ def test_conversation_title_and_delete_lifecycle(monkeypatch):
     async def fake_complete(provider, messages, model=None):
         return {"provider": provider, "model": "test-model", "text": "Saved reply.", "usage": {}}
 
-    monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
+    monkeypatch.setattr("jarvis.app.model_router.complete_resilient", fake_complete)
     with TestClient(app) as client:
         created = client.post(
             "/api/v1/chat",
@@ -420,7 +420,7 @@ def test_chat_includes_saved_memories_only_after_explicit_opt_in(monkeypatch):
         observed.append(messages[0]["content"])
         return {"provider": provider, "model": "test-model", "text": "Understood.", "usage": {}}
 
-    monkeypatch.setattr("jarvis.app.model_router.complete", fake_complete)
+    monkeypatch.setattr("jarvis.app.model_router.complete_resilient", fake_complete)
     with TestClient(app) as client:
         memory = client.post(
             "/api/v1/memory",
@@ -751,3 +751,45 @@ def test_safe_settings_can_be_updated_exported_and_imported(monkeypatch):
         )
         assert unsupported.status_code == 422
 
+
+
+def test_chat_idempotency_replays_response_without_duplicate_messages(monkeypatch):
+    async def fake_complete(provider, messages, model=None):
+        return {"provider": provider, "model": "test-model", "text": "Exactly once.", "usage": {"prompt_tokens": 12, "completion_tokens": 4}}
+
+    monkeypatch.setattr("jarvis.app.model_router.complete_resilient", fake_complete)
+    with TestClient(app) as client:
+        payload = {
+            "provider": "openai",
+            "idempotency_key": "chat-retry-0001",
+            "messages": [{"role": "user", "content": "Run this once"}],
+        }
+        first = client.post("/api/v1/chat", json=payload)
+        assert first.status_code == 200
+        second = client.post("/api/v1/chat", json=payload)
+        assert second.status_code == 200
+        assert second.json()["conversation_id"] == first.json()["conversation_id"]
+        assert second.json()["text"] == "Exactly once."
+        conversation_id = first.json()["conversation_id"]
+        messages = client.get(f"/api/v1/conversations/{conversation_id}/messages")
+        assert len(messages.json()["messages"]) == 2
+
+        changed = {
+            **payload,
+            "messages": [{"role": "user", "content": "Different request"}],
+        }
+        conflict = client.post("/api/v1/chat", json=changed)
+        assert conflict.status_code == 409
+
+
+def test_brain_route_is_deterministic_and_never_executes_side_effects():
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/brain/route",
+            json={"text": "Send an email to the team"},
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["decision"]["intent"] == "tool"
+        assert body["execution_policy"] == "approval_required"
+        assert body["automatic_side_effects"] is False
