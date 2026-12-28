@@ -1,6 +1,7 @@
-import keyring
 from dataclasses import dataclass
 from enum import IntEnum
+
+import keyring
 from keyring.errors import PasswordDeleteError
 
 
