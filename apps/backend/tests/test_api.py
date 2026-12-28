@@ -157,3 +157,38 @@ def test_task_execution_persists_provider_failure(monkeypatch):
         task = client.get(f"/api/v1/tasks/{task_id}").json()
         assert task["status"] == "FAILED"
         assert "not configured" in task["result"]["error"]
+
+
+def test_multi_agent_task_route_runs_and_exposes_steps(monkeypatch):
+    async def fake_orchestrate(task_id, goal, provider, model=None):
+        await __import__("jarvis.app", fromlist=["database"]).database.replace_task_steps(
+            task_id,
+            [{"agent_id": "research", "instruction": "Collect key facts"}],
+        )
+        steps = await __import__("jarvis.app", fromlist=["database"]).database.list_task_steps(task_id)
+        await __import__("jarvis.app", fromlist=["database"]).database.update_task_step(
+            steps[0]["id"], "COMPLETED", "Verified facts."
+        )
+        return {
+            "provider": provider,
+            "model": "test-model",
+            "text": "A verified summary.",
+            "agent_steps": [{"agent_id": "research", "result": "Verified facts."}],
+            "usage": {},
+        }
+
+    monkeypatch.setattr("jarvis.app.orchestrator.run", fake_orchestrate)
+    with TestClient(app) as client:
+        created = client.post("/api/v1/tasks", json={"goal": "Research and summarize"})
+        task_id = created.json()["id"]
+        started = client.post(
+            f"/api/v1/tasks/{task_id}/orchestrate",
+            json={"provider": "openai"},
+        )
+        assert started.status_code == 202
+        task = client.get(f"/api/v1/tasks/{task_id}").json()
+        assert task["status"] == "COMPLETED"
+        assert task["result"]["text"] == "A verified summary."
+        steps = client.get(f"/api/v1/tasks/{task_id}/steps")
+        assert steps.status_code == 200
+        assert steps.json()["steps"][0]["status"] == "COMPLETED"
