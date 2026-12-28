@@ -106,7 +106,40 @@ task_cancel_reasons: dict[str, str] = {}
 
 
 def _schedule_task(task_id: str, coroutine) -> asyncio.Task:
-    job = asyncio.create_task(coroutine, name=f"jarvis-task-{task_id}")
+    async def run_with_trace():
+        context = structlog.contextvars.get_contextvars()
+        correlation_id = context.get("correlation_id", task_id)
+        span = trace_store.start_span("task.worker", correlation_id)
+        trace_token = trace_store.activate(span)
+        started = perf_counter()
+        outcome = "ok"
+        structlog.contextvars.bind_contextvars(
+            task_id=task_id,
+            correlation_id=correlation_id,
+            trace_id=span["trace_id"],
+            span_id=span["span_id"],
+        )
+        try:
+            return await coroutine
+        except asyncio.CancelledError:
+            outcome = "cancelled"
+            raise
+        except Exception:
+            outcome = "error"
+            raise
+        finally:
+            trace_store.finish_span(
+                span,
+                started,
+                status=outcome,
+                attributes={"error_type": "worker_error"} if outcome == "error" else {},
+            )
+            trace_store.deactivate(trace_token)
+            structlog.contextvars.unbind_contextvars(
+                "task_id", "correlation_id", "trace_id", "span_id"
+            )
+
+    job = asyncio.create_task(run_with_trace(), name=f"jarvis-task-{task_id}")
     active_task_jobs[task_id] = job
 
     def cleanup(completed: asyncio.Task) -> None:
@@ -195,6 +228,7 @@ async def request_context(request: Request, call_next):
     request.state.request_id = request_id
     request.state.correlation_id = correlation_id
     span = trace_store.start_span("http.request", correlation_id)
+    trace_token = trace_store.activate(span)
     started = perf_counter()
     structlog.contextvars.bind_contextvars(
         request_id=request_id,
@@ -241,6 +275,7 @@ async def request_context(request: Request, call_next):
                 "status_code": response_status,
             },
         )
+        trace_store.deactivate(trace_token)
         structlog.contextvars.clear_contextvars()
 
 
