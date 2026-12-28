@@ -1333,3 +1333,43 @@ def test_reminder_snooze_requires_session_and_resets_due_delivery(monkeypatch):
         assert response.status_code == 200
         assert response.json()["notified_at"] is None
         assert response.json()["due_at"] > "2020-01-01T00:00:00+00:00"
+
+
+def test_live_weather_endpoint_is_session_protected_and_returns_provider_data(monkeypatch):
+    from jarvis import app as app_module
+
+    async def fake_weather(city):
+        assert city == "Rohtak"
+        return {
+            "location": {"name": "Rohtak", "country": "India", "timezone": "Asia/Kolkata"},
+            "current": {"temperature_c": 28.0, "humidity_percent": 40},
+            "forecast": [],
+            "provider": "Open-Meteo",
+            "source": "https://open-meteo.com/",
+        }
+
+    monkeypatch.setattr(app_module.settings, "local_token", "weather-test-token")
+    monkeypatch.setattr(app_module, "get_weather", fake_weather)
+    with TestClient(app) as client:
+        denied = client.get("/api/v1/live/weather", params={"city": "Rohtak"})
+        assert denied.status_code == 401
+        response = client.get(
+            "/api/v1/live/weather",
+            params={"city": "Rohtak"},
+            headers={"X-Jarvis-Session": "weather-test-token"},
+        )
+        assert response.status_code == 200
+        assert response.json()["provider"] == "Open-Meteo"
+        assert response.json()["current"]["temperature_c"] == 28.0
+
+
+def test_live_weather_rejects_invalid_city(monkeypatch):
+    from jarvis import app as app_module
+    monkeypatch.setattr(app_module.settings, "local_token", "weather-test-token")
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/live/weather",
+            params={"city": " "},
+            headers={"X-Jarvis-Session": "weather-test-token"},
+        )
+        assert response.status_code == 422
