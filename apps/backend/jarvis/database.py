@@ -1,5 +1,7 @@
 import json
+import os
 import re
+import sqlite3
 from pathlib import Path
 from uuid import uuid4
 
@@ -111,6 +113,32 @@ class Database:
         if self._connection:
             await self._connection.close()
             self._connection = None
+
+    async def backup_to(self, destination: Path) -> dict:
+        """Create and integrity-check an atomic SQLite backup using the online backup API."""
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        temporary = destination.with_name(destination.name + ".partial")
+        temporary.unlink(missing_ok=True)
+        target = sqlite3.connect(temporary)
+        try:
+            await self.connection.backup(target)
+            target.close()
+            target = None
+            with sqlite3.connect(temporary) as verification:
+                check = verification.execute("PRAGMA integrity_check").fetchone()
+                if not check or check[0] != "ok":
+                    raise sqlite3.DatabaseError("Backup integrity check failed.")
+            os.replace(temporary, destination)
+        except Exception:
+            if target is not None:
+                target.close()
+            temporary.unlink(missing_ok=True)
+            raise
+        return {
+            "path": str(destination),
+            "size_bytes": destination.stat().st_size,
+            "integrity": "ok",
+        }
 
     async def recover_interrupted_tasks(self) -> int:
         """Mark in-flight work as interrupted after an unclean backend shutdown."""
