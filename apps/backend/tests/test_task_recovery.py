@@ -95,3 +95,35 @@ async def test_task_state_transitions_reject_stale_or_invalid_updates(tmp_path: 
             await database.update_task(task["id"], "CANCELLED")
     finally:
         await database.close()
+
+
+@pytest.mark.asyncio
+async def test_task_cancellation_is_atomic_and_terminal(tmp_path: Path):
+    database = Database(tmp_path / "jarvis.sqlite3")
+    await database.connect()
+    try:
+        queued = await database.create_task("Cancel before execution", 5)
+        assert await database.cancel_task(queued["id"]) is True
+        cancelled = await database.get_task(queued["id"])
+        assert cancelled["status"] == "CANCELLED"
+        assert cancelled["result"] == {
+            "code": "CANCELLED",
+            "error": "Task cancelled by user.",
+        }
+        assert await database.cancel_task(queued["id"]) is False
+        assert await database.claim_task(queued["id"]) is False
+
+        running = await database.create_task("Cancel running work", 5)
+        assert await database.claim_task(running["id"]) is True
+        assert await database.cancel_task(running["id"], "Stopped by test.") is True
+        assert await database.update_task(running["id"], "COMPLETED", {"text": "late"}) is False
+        final = await database.get_task(running["id"])
+        assert final["status"] == "CANCELLED"
+        assert final["result"]["error"] == "Stopped by test."
+
+        completed = await database.create_task("Do not cancel completed work", 5)
+        assert await database.claim_task(completed["id"]) is True
+        assert await database.update_task(completed["id"], "COMPLETED", {"text": "Done"}) is True
+        assert await database.cancel_task(completed["id"]) is False
+    finally:
+        await database.close()
