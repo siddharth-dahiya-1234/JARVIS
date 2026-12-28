@@ -2,7 +2,7 @@
 
 ## Requirements
 - Windows 10/11 (64-bit)
-- Python 3.12+
+- Python 3.14.11 (pinned in `.python-version`)
 - A virtual environment
 
 ## Development
@@ -10,10 +10,8 @@
 From this directory:
 
 ```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -e ".[dev]"
+uv sync --locked --extra dev
+# Optional: uv sync --locked --extra dev --extra pdf --extra ai --extra voice
 $env:JARVIS_DATA_DIR = "..\..\data"
 uvicorn jarvis.app:app --host 127.0.0.1 --port 8765 --reload
 ```
