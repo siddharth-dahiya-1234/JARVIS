@@ -51,6 +51,7 @@ jobs:
           npm install
           npm audit --audit-level=high
           npx --yes license-checker --production --summary
+      - uses: dtolnay/rust-toolchain@stable
       - name: Audit Rust dependencies and licenses
         shell: pwsh
         run: |
