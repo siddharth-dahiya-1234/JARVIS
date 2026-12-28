@@ -78,3 +78,19 @@ Current implementation update (2026-12-28): the current vertical slice includes 
 | Qualification / release | Existing Part 1/2 PR head had 4/4 backend, frontend/accessibility, native compile and security/supply-chain workflows pass | New Part 3 branch has not been executed in CI yet. Full Windows install/upgrade/uninstall, app/backend packaged lifecycle, clean-machine smoke test, accessibility hardware test, performance and threat-model qualification remain open. |
 
 Part 3 is not release-qualified until all remaining rows have end-to-end Windows evidence. Never infer that a UI placeholder or a passing compile constitutes a working integration.
+
+
+## Part 3 implementation status (2026-12-28)
+
+| Workstream | Repository change | Acceptance status / remaining evidence |
+|---|---|---|
+| PDF documents | Optional `pypdf` extra; bounded page-aware read-only extraction; Documents Workbench file discovery; malformed/path-scope checks | Implemented as an optional capability. Install `uv sync --project apps/backend --extra pdf`; parser-specific test and real PDFs still need Windows CI/runtime verification. OCR, tables, Office spreadsheets/presentations and layout fidelity remain open. |
+| Productivity | SQLite migration 5 for timezone-aware local reminders; protected CRUD API; Personal Agent reminder tool contracts; desktop Reminders Workbench | Feature implemented; automated scheduler/notification delivery, recurring reminders and calendar sync remain open. |
+| Windows desktop automation | No generic command, shell, key-injection or click-execution path was added | Still blocked on a native UI Automation helper with allowlisted targets, user-visible action preview, backend approval binding and post-action verification. |
+| Email and communication | No OAuth tokens or account connection are assumed | Gmail/Outlook adapters and send-after-preview approval remain unimplemented pending provider setup and credential consent. |
+| Media | No playback provider or user account is assumed | Spotify/YouTube/local media adapters and playback verification remain unimplemented. |
+| Smart home | No home-network endpoint or device credentials are assumed | Home Assistant/MQTT discovery, device allowlists and per-action verification remain unimplemented pending a reachable test instance. |
+| Multimodal | Existing push-to-talk transcription and text-to-speech foundations remain | Wake word, image/video input, OCR, vision model routing, barge-in and device recovery remain open. |
+| Qualification / release | Existing Part 1/2 PR head had 4/4 backend, frontend/accessibility, native compile and security/supply-chain workflows pass | New Part 3 branch has not been executed in CI yet. Full Windows install/upgrade/uninstall, app/backend packaged lifecycle, clean-machine smoke test, accessibility hardware test, performance and threat-model qualification remain open. |
+
+Part 3 is not release-qualified until all remaining rows have end-to-end Windows evidence. Never infer that a UI placeholder or a passing compile constitutes a working integration.
