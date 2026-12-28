@@ -40,6 +40,8 @@ from .models import (
     FileContentSearch,
     CSVAnalysisRequest,
     DocumentReadRequest,
+    ReminderCreate,
+    ReminderUpdate,
     HealthResponse,
     MemoryCreate,
     MemorySearch,
@@ -1106,6 +1108,58 @@ async def list_task_steps(task_id: str, request: Request):
     if await database.get_task(task_id) is None:
         raise HTTPException(status_code=404, detail="Task not found.")
     return {"task_id": task_id, "steps": await database.list_task_steps(task_id)}
+
+
+
+@app.get("/api/v1/reminders")
+async def list_reminders(request: Request, include_completed: bool = False, limit: int = 100):
+    _require_local_session(request)
+    if not 1 <= limit <= 200:
+        raise HTTPException(status_code=422, detail="Reminder limit must be between 1 and 200.")
+    return {"reminders": await database.list_reminders(include_completed, limit)}
+
+
+@app.post("/api/v1/reminders", status_code=status.HTTP_201_CREATED)
+async def create_reminder(payload: ReminderCreate, request: Request):
+    _require_local_session(request)
+    if payload.due_at.tzinfo is None:
+        raise HTTPException(status_code=422, detail="Reminder due_at must include a UTC offset.")
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    try:
+        ZoneInfo(payload.timezone)
+    except ZoneInfoNotFoundError as exc:
+        raise HTTPException(status_code=422, detail="Unknown IANA time zone.") from exc
+    due_at = payload.due_at.astimezone(UTC).isoformat()
+    return await database.create_reminder(payload.title.strip(), payload.notes.strip(), due_at, payload.timezone)
+
+
+@app.patch("/api/v1/reminders/{reminder_id}")
+async def update_reminder(reminder_id: str, payload: ReminderUpdate, request: Request):
+    _require_local_session(request)
+    changes = payload.model_dump(exclude_unset=True)
+    if "due_at" in changes and changes["due_at"] is not None:
+        if changes["due_at"].tzinfo is None:
+            raise HTTPException(status_code=422, detail="Reminder due_at must include a UTC offset.")
+        changes["due_at"] = changes["due_at"].astimezone(UTC).isoformat()
+    if "timezone" in changes and changes["timezone"] is not None:
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+        try:
+            ZoneInfo(changes["timezone"])
+        except ZoneInfoNotFoundError as exc:
+            raise HTTPException(status_code=422, detail="Unknown IANA time zone.") from exc
+    result = await database.update_reminder(reminder_id, changes)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Reminder not found.")
+    return result
+
+
+@app.delete("/api/v1/reminders/{reminder_id}")
+async def delete_reminder(reminder_id: str, request: Request):
+    _require_local_session(request)
+    deleted = await database.delete_reminder(reminder_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Reminder not found.")
+    return {"deleted": True, "reminder_id": reminder_id}
 
 
 @app.get("/api/v1/tasks")
