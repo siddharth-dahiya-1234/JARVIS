@@ -56,6 +56,7 @@ Start here:
 - [Service registry](docs/architecture/SERVICE_REGISTRY.md)
 - [Feature acceptance register](docs/architecture/FEATURE_ACCEPTANCE.md)
 - [Implementation roadmap](docs/architecture/IMPLEMENTATION_ROADMAP.md)
+- [What's left — project completion tracker](whats%20left.md)
 - [Engineering standards](docs/architecture/ENGINEERING_STANDARDS.md)
 
 ## Development status
