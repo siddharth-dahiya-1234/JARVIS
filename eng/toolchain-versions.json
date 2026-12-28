@@ -10,7 +10,7 @@
   },
   "ci": {
     "runner": "windows-2025",
-    "python": "3.12.16",
+    "python": "3.14.11",
     "node": "26.15.1",
     "rust": "1.101.0",
     "dotnet_sdk": "10.0.405"
