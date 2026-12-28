@@ -35,3 +35,33 @@ async def test_database_backup_is_atomic_and_integrity_checked(tmp_path):
             backup.close()
     finally:
         await database.close()
+
+@pytest.mark.asyncio
+async def test_event_outbox_is_durable_ordered_and_acknowledged(tmp_path):
+    path = tmp_path / "events.sqlite3"
+    database = Database(path)
+    await database.connect()
+    try:
+        first = await database.enqueue_event("task.created", {"task_id": "one"})
+        second = await database.enqueue_event("task.started", {"task_id": "one"})
+        pending = await database.list_pending_events()
+        assert [event["event_id"] for event in pending] == [first, second]
+        assert pending[0]["type"] == "task.created"
+        assert pending[0]["payload"] == {"task_id": "one"}
+        assert await database.mark_event_delivered(first) is True
+        assert await database.mark_event_delivered(first) is False
+        assert [event["event_id"] for event in await database.list_pending_events()] == [second]
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+async def test_event_outbox_rejects_oversized_payload(tmp_path):
+    database = Database(tmp_path / "events.sqlite3")
+    await database.connect()
+    try:
+        with pytest.raises(ValueError, match="64 KiB"):
+            await database.enqueue_event("oversized", {"data": "x" * 70000})
+    finally:
+        await database.close()
+
