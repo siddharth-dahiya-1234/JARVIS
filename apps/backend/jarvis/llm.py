@@ -1,4 +1,5 @@
 import asyncio
+import json
 from dataclasses import dataclass
 from time import monotonic
 
@@ -154,7 +155,7 @@ class ModelRouter:
                         if not isinstance(delta, str) or not delta:
                             continue
                         emitted = True
-                        yield {"provider": candidate, "delta": delta, "fallback_used": candidate != provider}
+                        yield {"provider": candidate, "model": (model if candidate == provider and model else MODEL_CAPABILITIES[candidate].default_model), "delta": delta, "fallback_used": candidate != provider}
                     return
                 except (httpx.HTTPError, ModelUnavailable, ValueError) as exc:
                     failures.append(f"{candidate}:{type(exc).__name__}")
@@ -185,7 +186,7 @@ class ModelRouter:
                         payload = line[5:].strip()
                         if payload == "[DONE]":
                             break
-                        data = __import__("json").loads(payload)
+                        data = json.loads(payload)
                         choices = data.get("choices", [])
                         if choices:
                             text = choices[0].get("delta", {}).get("content")
