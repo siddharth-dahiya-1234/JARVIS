@@ -2,8 +2,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import SecurityConsole from "./SecurityConsole";
 import MemoryManager from "./MemoryManager";
+import VoiceControls, { speakWithSystemVoice } from "./VoiceControls";
 import {
-  Activity, Bot, BrainCircuit, Cpu, Database, FolderSearch, Gauge,
+  Activity, Bot, BrainCircuit, Cpu, Database, FolderSearch, Gauge, Volume2,
   Headphones, Layers3, Monitor, Network, Radio, ShieldCheck,
   Sparkles, Workflow, Zap
 } from "lucide-react";
@@ -43,6 +44,7 @@ function App() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [chatHistory, setChatHistory] = useState<ChatHistoryMessage[]>([]);
   const [conversationBusy, setConversationBusy] = useState(false);
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
 
   async function refresh() {
     try {
@@ -69,6 +71,11 @@ function App() {
       .finally(() => {
         if (active) void refresh();
       });
+    void invoke<string | null>("load_local_session_token")
+      .then(token => {
+        if (active && token) setSessionToken(token);
+      })
+      .catch(() => undefined);
     const timer = window.setInterval(() => void refresh(), 5000);
     return () => {
       active = false;
@@ -291,7 +298,7 @@ function App() {
           <section className="panel" id="providers"><div className="panel-head"><div><div className="eyebrow">PROVIDER LAYER</div><h3>AI connections</h3></div></div>{providers.map(provider => <div className="provider" key={provider.provider_id}><span>{provider.display_name}</span><span className={provider.configured ? "tag ready" : "tag"}>{provider.state}</span></div>)}</section>
         </div>
 
-        <SecurityConsole />
+        <SecurityConsole onSessionToken={setSessionToken} />
         <MemoryManager />
 
         <section className="panel chat-panel">
@@ -311,10 +318,11 @@ function App() {
           </div>
           {chatHistory.length > 0 && <div className="chat-history" aria-live="polite">
             {chatHistory.map((message, index) => <article className={`chat-message ${message.role}`} key={`${message.created_at || "message"}-${index}`}>
-              <b>{message.role === "assistant" ? "JARVIS" : message.role.toUpperCase()}</b>
+              <div className="chat-message-head"><b>{message.role === "assistant" ? "JARVIS" : message.role.toUpperCase()}</b>{message.role === "assistant" && <button type="button" className="speak-button" title="Read response aloud" onClick={() => speakWithSystemVoice(message.content)}><Volume2 size={13}/></button>}</div>
               <p>{message.content}</p>
             </article>)}
           </div>}
+          <VoiceControls sessionToken={sessionToken} disabled={chatBusy} onTranscript={text => setChatText(current => current ? `${current} ${text}` : text)} />
           <form className="chat-form" onSubmit={sendChat}>
             <input value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Ask JARVIS something..." />
             <button disabled={chatBusy}>{chatBusy ? "Thinking..." : "Send"}</button>
