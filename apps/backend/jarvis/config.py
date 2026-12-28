@@ -27,7 +27,13 @@ class Settings(BaseSettings):
     cpu_worker_concurrency: int = Field(default=2, ge=1, le=16)
     max_active_tasks: int = Field(default=100, ge=1, le=1000)
     max_pending_events: int = Field(default=5000, ge=100, le=100000)
-    max_workspace_scan_bytes: int = Field(default=100_000_000, ge=1_000_000, le=2_000_000_000)\n    max_process_memory_mb: int = Field(default=4096, ge=512, le=65536)\n    min_free_disk_mb: int = Field(default=2048, ge=256, le=1048576)\n    min_free_gpu_mb: int = Field(default=512, ge=0, le=65536)\n    max_cpu_percent: float = Field(default=95.0, ge=50.0, le=100.0)\n    max_provider_requests_per_minute: int = Field(default=60, ge=1, le=600)\n    max_network_requests_per_minute: int = Field(default=120, ge=1, le=1200)
+    max_workspace_scan_bytes: int = Field(default=100_000_000, ge=1_000_000, le=2_000_000_000)
+    max_process_memory_mb: int = Field(default=4096, ge=512, le=65536)
+    min_free_disk_mb: int = Field(default=2048, ge=256, le=1048576)
+    min_free_gpu_mb: int = Field(default=512, ge=0, le=65536)
+    max_cpu_percent: float = Field(default=95.0, ge=50.0, le=100.0)
+    max_provider_requests_per_minute: int = Field(default=60, ge=1, le=600)
+    max_network_requests_per_minute: int = Field(default=120, ge=1, le=1200)
 
     @field_validator("host")
     @classmethod
