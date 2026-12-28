@@ -9,13 +9,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from .agents import AgentRegistry
 from .config import get_settings
 from .database import Database
+from .files import FileScopeError, WorkspaceFileService
 from .llm import ModelRouter, ModelUnavailable
 from .models import (
     ChatRequest,
     ChatResponse,
     HealthResponse,
     MemoryCreate,
-    MemorySearch,
+    MemorySearch,\n    FileSearch,
     ServiceHealth,
     ServiceState,
     TaskCreate,
@@ -41,7 +42,7 @@ async def lifespan(app: FastAPI):
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     await database.connect()
     app.state.started_at = datetime.now(timezone.utc)
-    app.state.database = database
+    app.state.database = database\n    app.state.files = WorkspaceFileService(settings.workspace_dir)
     yield
     await database.close()
 
@@ -245,3 +246,25 @@ async def list_conversation_messages(conversation_id: str):
     if not await database.conversation_exists(conversation_id):
         raise HTTPException(status_code=404, detail="Conversation not found.")
     return {"conversation_id": conversation_id, "messages": await database.get_messages(conversation_id)}
+
+
+@app.get("/api/v1/files")
+async def list_workspace_files():
+    return {"files": app.state.files.list_files()}
+
+
+@app.post("/api/v1/files/search")
+async def search_workspace_files(payload: FileSearch):
+    return {"files": app.state.files.search(payload.query, payload.limit)}
+
+
+@app.get("/api/v1/files/content")
+async def read_workspace_text(relative_path: str):
+    try:
+        return {"path": relative_path, "content": app.state.files.read_text(relative_path)}
+    except FileScopeError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
