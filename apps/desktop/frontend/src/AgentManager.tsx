@@ -47,7 +47,7 @@ export default function AgentManager({ sessionToken }: { sessionToken: string | 
           <div><b>{agent.display_name}</b><p>{agent.purpose}</p>
             <div className="agent-meta"><span>{agent.agent_id}</span>
               <span>{agent.allowed_tools.length ? agent.allowed_tools.join(", ") : "No executable tools assigned"}</span>
-              <span>{agent.implementation_state === "MODEL_REASONING_ONLY" ? "Reasoning-only" : agent.implementation_state}</span>
+              <span>{agent.implementation_state === "MODEL_REASONING_ONLY" ? "Reasoning-only" : "Tools assigned"}</span>
             </div>
           </div>
           <label className="agent-toggle"><input type="checkbox" checked={agent.enabled}

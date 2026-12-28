@@ -13,7 +13,7 @@ Target: Windows-first personal AI desktop assistant; all 21 systems remain in sc
 ## Current checkpoint
 - Branch: `feat/secure-browser-fetch`
 - Draft PR: https://github.com/siddharth-dahiya-1234/JARVIS/pull/1
-- Latest inspected branch/PR head before Part 1: d3aef4b20fd065e3d4b4922c21cdae3da043aa1f.
+- Current branch head: c8432a64607dd6e35374759ce698cce4a9213842 (Part 1 implementation in progress). Baseline before Part 1: d3aef4b20fd065e3d4b4922c21cdae3da043aa1f.
 - Backend CI on the earlier head `5220ecce504c4676e7db8f160f86a75a5bba777b` exposed 3 failures (174 passed): stop-word-only memory retrieval returned a zero-score vector candidate; approved ingestion returned HTTP 200 despite its declared 201 contract; and migration-version assertions expected 2 after migration 3. The schema-version assertions have since been corrected in commits `b506388` and `9622a02`.
 - Commit `13d42b0` is now verified: Backend, Native Desktop, Frontend, Security/Supply Chain and API TypeScript contract generation all passed on that exact SHA.
 - Feature-first implementation is now the active phase. Build vertical slices end-to-end before scheduling the full regression/security qualification pass.
@@ -395,8 +395,8 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 - [x] Add persistent agent enable/disable preferences using the local settings store.
 - [x] Add authenticated agent preference API with protected Main Assistant/Security agents and audit events.
 - [x] Add desktop Agent Manager with enabled state, tool assignment visibility and honest reasoning-only labels.
-- [ ] Add real scoped tools and verified execution contracts for the remaining specialist agents.
-- [ ] Complete backend/frontend/native CI on the Part 1 head and update generated contracts if the OpenAPI schema changes.
+- [x] Add scoped, read-only workspace list/search/text-read tools and an authenticated per-agent tool execution route that reuses the shared authorization, approval and idempotency path. Main, Research, Browser, Coding, Documents, Data Analyst, System and QA have explicit tool assignments; other agents remain reasoning-only.
+- [ ] Complete backend/frontend/native CI and Security/Supply Chain on the final Part 1 head; generated OpenAPI declarations are regenerated automatically when backend routes change.
 - [ ] Confirm Part 1 feature acceptance and leave Part 2 clearly scoped.
 
 ### Part 2 — Remaining feature integration (next chat)
@@ -415,3 +415,5 @@ Move tasks here only after acceptance evidence is recorded. This log does not re
 
 ## Part 1 completion log
 - 2026-12-28 — Part 1 started from d3aef4b20fd065e3d4b4922c21cdae3da043aa1f; Backend, Frontend, Native Desktop and Security/Supply Chain workflows were all passing on that baseline.
+
+- 2026-12-28 — Added persisted agent controls, protected core agents, audit events, desktop Agent Manager, scoped read-only workspace tools, and agent-specific tool execution through the existing authorization/approval/idempotency path (commits 362c8dc, 11bed5d, 9a8765d, c8432a6). Exact-head CI is running; do not mark Part 1 complete until results are recorded.

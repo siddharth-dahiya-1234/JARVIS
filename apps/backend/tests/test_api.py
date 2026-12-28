@@ -990,6 +990,13 @@ def test_agent_tool_scope_uses_assigned_tools_and_shared_authorization():
         assert allowed.json()["tool_id"] == "system.get_time"
         assert allowed.json()["result"]["utc"]
 
+        workspace_list = client.post(
+            "/api/v1/agents/system/tools/workspace.list/execute",
+            json={"arguments": {"limit": 5}},
+        )
+        assert workspace_list.status_code == 200
+        assert isinstance(workspace_list.json()["result"]["files"], list)
+
         denied = client.post(
             "/api/v1/agents/vision/tools/workspace.list/execute",
             json={"arguments": {}},
