@@ -72,3 +72,40 @@ export interface SettingsExport {
   secrets_included: false;
 }
 
+
+
+export interface ChatResponse {
+  conversation_id: string;
+  provider: string;
+  model: string;
+  text: string;
+  usage: Record<string, number | string | null>;
+  intent: { intent: string; route: string; confidence: number; requires_confirmation: boolean; reason: string };
+  provenance: Array<{ kind: string; reference: string; trust: string; characters: number }>;
+  context_tokens_estimate: number;
+  latency_ms: number;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  estimated_cost_usd: number | null;
+  cost_estimate_status: string;
+  fallback_used: boolean;
+  verified: boolean;
+}
+
+export interface ChatStreamMeta {
+  conversation_id: string;
+  intent: ChatResponse["intent"];
+  provenance: ChatResponse["provenance"];
+  context_tokens_estimate: number;
+}
+
+export interface ModelCapability {
+  provider_id: string;
+  default_model: string;
+  supports_streaming: boolean;
+  supports_tools: boolean;
+  supports_vision: boolean;
+  context_tokens: number;
+  local: boolean;
+  health: "READY" | "DEGRADED" | "NOT_CONFIGURED" | "UNAVAILABLE" | "UNKNOWN" | "UNSUPPORTED";
+}
