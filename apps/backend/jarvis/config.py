@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     data_dir: Path = Path("./data")
     enable_telemetry: bool = False
     voice_mode: str = "push_to_talk"
+    voice_model: str = "base"
+    voice_model_dir: Path | None = None
+    max_voice_upload_mb: int = Field(default=20, ge=1, le=100)
     local_token: str | None = None
     task_concurrency: int = Field(default=8, ge=1, le=64)
 
