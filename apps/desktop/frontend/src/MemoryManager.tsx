@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 const API = "http://127.0.0.1:8765/api/v1";
 
@@ -24,6 +24,13 @@ export default function MemoryManager({ sessionToken }: MemoryManagerProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editCategory, setEditCategory] = useState("general");
   const [editContent, setEditContent] = useState("");
+
+  useEffect(() => {
+    if (!sessionToken) {
+      setMemories([]);
+      setEditingId(null);
+    }
+  }, [sessionToken]);
 
   async function search(event?: FormEvent) {
     event?.preventDefault();
@@ -149,7 +156,7 @@ export default function MemoryManager({ sessionToken }: MemoryManagerProps) {
                 <input aria-label="Edit memory category" value={editCategory} onChange={event => setEditCategory(event.target.value)} maxLength={80} />
                 <textarea aria-label="Edit memory content" value={editContent} onChange={event => setEditContent(event.target.value)} rows={3} maxLength={10000} />
                 <div className="memory-edit-actions">
-                  <button disabled={busy || !editCategory.trim() || !editContent.trim()} onClick={() => void saveEdit(memory.id)}>Save changes</button>
+                  <button disabled={!sessionToken || busy || !editCategory.trim() || !editContent.trim()} onClick={() => void saveEdit(memory.id)}>Save changes</button>
                   <button className="secondary" disabled={busy} onClick={() => setEditingId(null)}>Cancel</button>
                 </div>
               </div>
@@ -158,7 +165,7 @@ export default function MemoryManager({ sessionToken }: MemoryManagerProps) {
               <small>Source: {memory.source} · Confidence: {Math.round(memory.confidence * 100)}%</small>
               <div className="memory-item-actions">
                 {editingId !== memory.id && <button className="task-run" disabled={!sessionToken || busy} onClick={() => beginEdit(memory)}>Edit</button>}
-                <button className="task-run danger" disabled={busy} onClick={() => void remove(memory.id)}>Delete</button>
+                <button className="task-run danger" disabled={!sessionToken || busy} onClick={() => void remove(memory.id)}>Delete</button>
               </div>
             </div>
           </article>
