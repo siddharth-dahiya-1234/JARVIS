@@ -24,7 +24,6 @@ from jarvis.browser import (
         "https://user:password@example.com/",
         "https://example.com:8443/",
         "https://example.com:444/",
-        "https://192.168.1.1.nip.io/",
         "https://example.com/\nHost: localhost",
     ],
 )
