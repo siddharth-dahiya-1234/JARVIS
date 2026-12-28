@@ -778,6 +778,8 @@ export interface components {
              * @default false
              */
             include_memories: boolean;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
             /** Messages */
             messages: components["schemas"]["ChatMessage"][];
         };
@@ -795,6 +797,36 @@ export interface components {
             usage: {
                 [key: string]: unknown;
             };
+            /** Intent */
+            intent?: {
+                [key: string]: unknown;
+            };
+            /** Provenance */
+            provenance?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Context Tokens Estimate
+             * @default 0
+             */
+            context_tokens_estimate: number;
+            /**
+             * Latency Ms
+             * @default 0
+             */
+            latency_ms: number;
+            /** Estimated Cost Usd */
+            estimated_cost_usd?: number | null;
+            /**
+             * Fallback Used
+             * @default false
+             */
+            fallback_used: boolean;
+            /**
+             * Verified
+             * @default false
+             */
+            verified: boolean;
         };
         /** FileContentSearch */
         FileContentSearch: {
@@ -927,6 +959,8 @@ export interface components {
             };
             /** Approval Id */
             approval_id?: string | null;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
         };
         /** UserSettings */
         UserSettings: {
