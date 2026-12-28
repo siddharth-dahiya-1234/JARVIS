@@ -20,7 +20,7 @@ from starlette.responses import JSONResponse
 from .agents import AgentRegistry
 from .approvals import ApprovalError, ApprovalService
 from .config import get_settings
-from .database import Database
+from .database import Database, TaskQueueFullError
 from .files import FileScopeError, WorkspaceFileService
 from .llm import ModelRouter, ModelUnavailable
 from .orchestrator import AgentOrchestrator, OrchestrationError
@@ -612,12 +612,17 @@ async def test_provider_connection(provider_id: str, request: Request):
 @app.post("/api/v1/tasks", status_code=status.HTTP_202_ACCEPTED)
 async def create_task(payload: TaskCreate, request: Request):
     _require_local_session(request)
-    if await database.count_active_tasks() >= settings.max_active_tasks:
+    try:
+        task = await database.create_task(
+            payload.goal,
+            payload.priority,
+            max_active=settings.max_active_tasks,
+        )
+    except TaskQueueFullError as exc:
         raise HTTPException(
             status_code=429,
             detail="JARVIS task queue is full. Wait for active work to finish before adding another task.",
-        )
-    task = await database.create_task(payload.goal, payload.priority)
+        ) from exc
     await database.enqueue_event("task.created", {"task_id": task["id"], "status": task["status"]}, max_pending=settings.max_pending_events)
     return task
 
