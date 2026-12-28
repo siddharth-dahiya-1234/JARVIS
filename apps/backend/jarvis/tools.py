@@ -1,6 +1,7 @@
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable
+from datetime import UTC, datetime
+from typing import Any
 
 from .security import AuthorizationService, PermissionClass, ToolPolicy
 
@@ -72,5 +73,5 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
             required_arguments=frozenset(),
             allowed_arguments=frozenset(),
         ),
-        lambda _: {"utc": datetime.now(timezone.utc).isoformat()},
+        lambda _: {"utc": datetime.now(UTC).isoformat()},
     )
