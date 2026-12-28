@@ -117,6 +117,19 @@ function App() {
     setChatText("");
   }
 
+  async function deleteConversation() {
+    if (!conversationId || !window.confirm("Permanently delete this conversation and its messages?")) return;
+    try {
+      const response = await fetch(`${API}/conversations/${conversationId}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not delete conversation.");
+      startNewConversation();
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete conversation.");
+    }
+  }
+
   async function executeTask(taskId: string) {
     try {
       const response = await fetch(`${API}/tasks/${taskId}/execute`, {
@@ -266,6 +279,7 @@ function App() {
                 <option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Gemini</option><option value="ollama">Ollama local</option>
               </select>
               <button className="task-run" type="button" onClick={startNewConversation}>New chat</button>
+              <button className="task-run danger" type="button" disabled={!conversationId} onClick={() => void deleteConversation()}>Delete chat</button>
             </div>
           </div>
           {chatHistory.length > 0 && <div className="chat-history" aria-live="polite">
