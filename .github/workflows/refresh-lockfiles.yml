@@ -33,7 +33,7 @@ jobs:
       - name: Install pinned uv
         run: python -m pip install uv==0.9.18
       - name: Resolve Python dependencies
-        run: uv lock --project apps/backend --extra dev --group audit
+        run: uv lock --project apps/backend
       - name: Resolve frontend dependencies
         working-directory: apps/desktop/frontend
         run: npm install --package-lock-only --ignore-scripts
