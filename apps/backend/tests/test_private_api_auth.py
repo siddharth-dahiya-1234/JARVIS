@@ -160,5 +160,8 @@ def test_database_backup_endpoint_requires_session_and_verifies_file(monkeypatch
         assert body["integrity"] == "ok"
         backup_path = settings.data_dir / "Backups" / body["filename"]
         assert backup_path.is_file()
-        with sqlite3.connect(backup_path) as backup:
+        backup = sqlite3.connect(backup_path)
+        try:
             assert backup.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        finally:
+            backup.close()
