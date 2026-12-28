@@ -128,8 +128,6 @@ async def test_task_admission_limit_is_enforced_inside_database(tmp_path):
 
 @pytest.mark.asyncio
 async def test_brain_migration_persists_summary_plan_dependencies_and_idempotency(tmp_path):
-    import json
-
     database = Database(tmp_path / "brain-migration.sqlite3")
     await database.connect()
     try:
