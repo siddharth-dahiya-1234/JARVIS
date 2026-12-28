@@ -116,7 +116,7 @@ async def validate_public_https_url(raw_url: str) -> dict:
 
 
 class _PinnedBackend(httpx.AsyncHTTPTransport):
-    """HTTPX transport that dials a validated IP while preserving hostname TLS checks."""
+    """One-request transport pinning the TCP address while retaining origin TLS identity."""
 
     def __init__(self, hostname: str, address: str, ssl_context: ssl.SSLContext):
         super().__init__(verify=ssl_context, trust_env=False, retries=0)
@@ -124,23 +124,32 @@ class _PinnedBackend(httpx.AsyncHTTPTransport):
         self._address = address
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        # HTTPX's connection pool derives the TCP target from the URL. Rewrite only
-        # the connection URL to the pinned literal; Host and SNI remain the origin host.
         original_url = request.url
         original_host = request.headers.get("host")
+        original_extensions = dict(request.extensions)
         request.url = original_url.copy_with(host=self._address)
         request.headers["host"] = original_host or self._hostname
+        request.extensions["sni_hostname"] = self._hostname.encode("ascii")
+        request.extensions["server_hostname"] = self._hostname
         try:
             return await super().handle_async_request(request)
         finally:
             request.url = original_url
+            request.extensions.clear()
+            request.extensions.update(original_extensions)
             if original_host is None:
                 request.headers.pop("host", None)
             else:
                 request.headers["host"] = original_host
 
 
-async def _request_pinned(url: str, host: str, address: str, timeout: float) -> tuple[int, dict, bytes]:
+async def _request_pinned(
+    url: str,
+    host: str,
+    address: str,
+    timeout: float,
+    max_response_bytes: int,
+) -> tuple[int, dict, bytes]:
     context = ssl.create_default_context()
     context.check_hostname = True
     context.verify_mode = ssl.CERT_REQUIRED
@@ -152,16 +161,24 @@ async def _request_pinned(url: str, host: str, address: str, timeout: float) -> 
         timeout=httpx.Timeout(timeout),
         headers={"User-Agent": "JARVISResearch/1.0", "Accept": "text/html,application/xhtml+xml"},
     ) as client:
-        request_url = url
-        response = await client.get(request_url)
+        response = await client.send(client.build_request("GET", url), stream=True)
         headers = dict(response.headers)
         body = bytearray()
-        async for chunk in response.aiter_bytes():
-            body.extend(chunk)
-            if len(body) > DEFAULT_MAX_RESPONSE_BYTES:
-                await response.aclose()
-                raise BrowserFetchError("The page exceeds the maximum response size.")
-        return response.status_code, headers, bytes(body)
+        try:
+            declared_length = headers.get("content-length")
+            if declared_length:
+                try:
+                    if int(declared_length) > max_response_bytes:
+                        raise BrowserFetchError("The page exceeds the maximum response size.")
+                except ValueError:
+                    raise BrowserFetchError("The server returned an invalid content length.") from None
+            async for chunk in response.aiter_bytes():
+                body.extend(chunk)
+                if len(body) > max_response_bytes:
+                    raise BrowserFetchError("The page exceeds the maximum response size.")
+            return response.status_code, headers, bytes(body)
+        finally:
+            await response.aclose()
 
 
 async def fetch_public_page(
@@ -186,9 +203,19 @@ async def fetch_public_page(
         if current in visited:
             raise BrowserFetchError("The page returned a redirect loop.")
         visited.add(current)
-        status, headers, body = await _request_pinned(
-            current, validated["hostname"], validated["resolved_addresses"][0], timeout_seconds
-        )
+        try:
+            status, headers, body = await asyncio.wait_for(
+                _request_pinned(
+                    current,
+                    validated["hostname"],
+                    validated["resolved_addresses"][0],
+                    timeout_seconds,
+                    max_response_bytes,
+                ),
+                timeout=timeout_seconds + 1,
+            )
+        except TimeoutError as exc:
+            raise BrowserFetchError("The page request timed out.") from exc
         if status in _REDIRECT_STATUSES:
             location = headers.get("location")
             if not location:
