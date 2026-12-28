@@ -36,6 +36,9 @@ This document describes the implemented versioned contract baseline and the rema
 | /api/v1/integrations/{id}/disconnect | POST | Disconnect/revoke |
 | /api/v1/settings | GET/PATCH | Read/update validated settings |
 | /api/v1/events | WS | First-frame-authenticated event stream backed by durable outbox |
+| /api/v1/settings | GET/PATCH | Session-protected validated user settings |
+| /api/v1/settings/export | GET | Export versioned non-secret settings bundle |
+| /api/v1/settings/import | POST | Validate and import versioned non-secret settings bundle |
 | /api/v1/metrics | GET | Session-protected process-local HTTP metrics |
 | /api/v1/diagnostics | GET | Session-protected sanitized diagnostic export |
 
@@ -147,3 +150,6 @@ Workspace file endpoints (`GET /api/v1/files`, `POST /api/v1/files/search`, and 
 - `event_outbox` stores bounded JSON event envelopes. Task creation/start/completion/failure/cancellation enqueue durable events. The desktop connects with a bounded first-frame session handshake and reconnects with heartbeats.
 - Delivery is at-least-once, not exactly-once. A crash after socket send but before acknowledgement can replay an event; clients must deduplicate by `event_id`.
 - The current event set is task lifecycle only. Streaming chat tokens, specialist step progress, durable multi-client consumer offsets and retention/compaction are future work.
+
+
+Settings import/export is schema-versioned and excludes provider credentials, local session tokens, filesystem locations and machine identifiers. Imported values are validated by strict Pydantic models before persistence. Runtime settings are stored in SQLite and revalidated at startup.
