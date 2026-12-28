@@ -117,7 +117,7 @@ def test_workspace_content_search_is_authenticated_and_returns_only_snippets(mon
         workspace = settings.workspace_dir
         workspace.mkdir(parents=True, exist_ok=True)
         (workspace / "notes.md").write_text(
-            "# Notes\\nThe JARVIS voice pipeline uses local transcription.\\n",
+            "# Notes\nThe JARVIS voice pipeline uses local transcription.\n",
             encoding="utf-8",
         )
         denied = client.post(
