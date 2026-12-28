@@ -64,12 +64,14 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
+    conversation_id: str | None = None
     provider: str = Field(default="openai", pattern="^(openai|anthropic|google|ollama)$")
     model: str | None = Field(default=None, max_length=120)
     messages: list[ChatMessage] = Field(min_length=1, max_length=80)
 
 
 class ChatResponse(BaseModel):
+    conversation_id: str
     provider: str
     model: str
     text: str
