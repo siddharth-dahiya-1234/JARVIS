@@ -1,0 +1,56 @@
+from pathlib import Path
+
+import pytest
+
+from jarvis.database import Database
+
+
+@pytest.mark.asyncio
+async def test_recovery_marks_interrupted_tasks_and_steps(tmp_path: Path):
+    database = Database(tmp_path / "jarvis.sqlite3")
+    await database.connect()
+    try:
+        task = await database.create_task("Resume my interrupted research", 5)
+        await database.update_task(task["id"], "RUNNING")
+        steps = await database.replace_task_steps(
+            task["id"],
+            [
+                {"agent_id": "research", "instruction": "Collect sources"},
+                {"agent_id": "qa", "instruction": "Verify findings"},
+            ],
+        )
+        await database.update_task_step(steps[0]["id"], "RUNNING")
+        await database.update_task_step(steps[1]["id"], "QUEUED")
+
+        recovered = await database.recover_interrupted_tasks()
+        assert recovered == 1
+
+        updated = await database.get_task(task["id"])
+        assert updated["status"] == "FAILED"
+        assert updated["result"]["code"] == "INTERRUPTED_BY_RESTART"
+        assert "run it again" in updated["result"]["error"]
+
+        updated_steps = await database.list_task_steps(task["id"])
+        assert updated_steps[0]["status"] == "FAILED"
+        assert updated_steps[1]["status"] == "SKIPPED"
+        assert await database.recover_interrupted_tasks() == 0
+    finally:
+        await database.close()
+
+
+@pytest.mark.asyncio
+async def test_recovery_does_not_change_queued_or_completed_tasks(tmp_path: Path):
+    database = Database(tmp_path / "jarvis.sqlite3")
+    await database.connect()
+    try:
+        queued = await database.create_task("Still waiting", 5)
+        completed = await database.create_task("Already finished", 5)
+        await database.update_task(completed["id"], "COMPLETED", {"text": "Done"})
+
+        assert await database.recover_interrupted_tasks() == 0
+        assert (await database.get_task(queued["id"]))["status"] == "QUEUED"
+        finished = await database.get_task(completed["id"])
+        assert finished["status"] == "COMPLETED"
+        assert finished["result"] == {"text": "Done"}
+    finally:
+        await database.close()
