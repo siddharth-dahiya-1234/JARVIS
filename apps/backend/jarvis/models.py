@@ -95,8 +95,14 @@ class TaskRun(BaseModel):
     model: str | None = Field(default=None, max_length=120)
 
 
+class ApprovalCreate(BaseModel):
+    tool_id: str = Field(min_length=1, max_length=120)
+    arguments: dict[str, Any] = Field(default_factory=dict)
+
+
 class ToolExecute(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
+    approval_id: str | None = Field(default=None, max_length=80)
 
 
 class FileSearch(BaseModel):
