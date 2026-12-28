@@ -23,7 +23,8 @@ class ModelRouter:
             raise ValueError("Provider concurrency must be positive.")
         self.vault = vault
         self._provider_slots = asyncio.Semaphore(max_concurrency)
-        self._local_model_slots = asyncio.Semaphore(1)\n        self._request_limiter = SlidingWindowRateLimiter(requests_per_minute)
+        self._local_model_slots = asyncio.Semaphore(1)
+        self._request_limiter = SlidingWindowRateLimiter(requests_per_minute)
 
     async def complete(
         self,
