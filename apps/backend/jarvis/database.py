@@ -276,6 +276,13 @@ class Database:
             "updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('QUEUED', 'RUNNING')",
             (result_json, task_id),
         )
+        if cursor.rowcount == 1:
+            await self.connection.execute(
+                "UPDATE task_steps SET status = 'CANCELLED', "
+                "result_text = COALESCE(result_text, ?) "
+                "WHERE task_id = ? AND status IN ('QUEUED', 'RUNNING')",
+                (reason, task_id),
+            )
         await self.connection.commit()
         return cursor.rowcount == 1
 
