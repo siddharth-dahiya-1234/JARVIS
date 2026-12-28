@@ -43,6 +43,8 @@ function App() {
   const [chatReply, setChatReply] = useState("");
   const [chatProvider, setChatProvider] = useState("openai");
   const [chatBusy, setChatBusy] = useState(false);
+  const [chatMetrics, setChatMetrics] = useState<{ provider: string; model: string; latency_ms: number; input_tokens?: number | null; output_tokens?: number | null; estimated_cost_usd?: number | null; cost_estimate_status?: string; intent?: { intent?: string; route?: string } } | null>(null);
+  const chatAbortRef = useRef<AbortController | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [chatHistory, setChatHistory] = useState<ChatHistoryMessage[]>([]);
@@ -178,6 +180,7 @@ function App() {
       setChatHistory([]);
       setConversationId(null);
       setChatReply("");
+      setChatMetrics(null);
       setTaskSteps({});
       setExpandedTaskId(null);
       setChatText("");
@@ -203,29 +206,102 @@ function App() {
   async function sendChat(event: FormEvent) {
     event.preventDefault();
     if (!chatText.trim() || chatBusy) return;
+    const userText = chatText.trim();
+    const controller = new AbortController();
+    chatAbortRef.current = controller;
     setChatBusy(true);
     setChatReply("");
+    setChatMetrics(null);
     try {
-      const response = await fetch(`${API}/chat`, {
+      const response = await fetch(`${API}/chat/stream`, {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json", ...(sessionToken ? { "X-Jarvis-Session": sessionToken } : {}) },
-        body: JSON.stringify({ conversation_id: conversationId, provider: chatProvider, messages: [{ role: "user", content: chatText.trim() }], include_memories: includeMemories }),
+        body: JSON.stringify({
+          conversation_id: conversationId,
+          provider: chatProvider,
+          messages: [{ role: "user", content: userText }],
+          include_memories: includeMemories,
+          idempotency_key: crypto.randomUUID(),
+        }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "Model request failed.");
-      setConversationId(data.conversation_id);
-      setChatReply(data.text);
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || "Streaming model request failed.");
+      }
+      if (!response.body) throw new Error("The backend did not provide a response stream.");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let completed = false;
+      let activeIntent: { intent?: string; route?: string } | undefined;
+
+      const handleFrame = (frame: string) => {
+        const lines = frame.split(/\r?\n/);
+        const eventName = lines.find(line => line.startsWith("event:"))?.slice(6).trim() || "message";
+        const dataLine = lines.filter(line => line.startsWith("data:")).map(line => line.slice(5).trim()).join("\n");
+        if (!dataLine) return;
+        const data = JSON.parse(dataLine);
+        if (eventName === "meta") {
+          activeIntent = data.intent;
+          return;
+        }
+        if (eventName === "delta") {
+          setChatReply(current => current + String(data.text || ""));
+          return;
+        }
+        if (eventName === "done") {
+          completed = true;
+          setConversationId(data.conversation_id);
+          setChatMetrics({
+            provider: data.provider,
+            model: data.model,
+            latency_ms: data.latency_ms,
+            input_tokens: data.input_tokens,
+            output_tokens: data.output_tokens,
+            estimated_cost_usd: data.estimated_cost_usd,
+            cost_estimate_status: data.cost_estimate_status,
+            intent: activeIntent || data.intent,
+          });
+          return;
+        }
+        if (eventName === "error") {
+          throw new Error(data.message || "The response stream failed.");
+        }
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() || "";
+        for (const frame of frames) handleFrame(frame);
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) handleFrame(buffer);
+      if (!completed) throw new Error("The response stream ended before JARVIS confirmed completion.");
+      setChatReply("");
       setChatText("");
       const privateHeaders: Record<string, string> = sessionToken ? { "X-Jarvis-Session": sessionToken } : {};
-      const historyResponse = await fetch(`${API}/conversations/${data.conversation_id}/messages`, { headers: privateHeaders });
+      const historyResponse = await fetch(`${API}/conversations/${conversationId || ""}/messages`, { headers: privateHeaders });
       if (historyResponse.ok) setChatHistory((await historyResponse.json()).messages);
       const conversationResponse = await fetch(`${API}/conversations`, { headers: privateHeaders });
       if (conversationResponse.ok) setConversations((await conversationResponse.json()).conversations);
     } catch (err) {
-      setChatReply(err instanceof Error ? err.message : "Chat request failed.");
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setChatReply(current => current ? current + "\n\n[Generation stopped. Partial response was not saved.]" : "Generation stopped.");
+      } else {
+        setChatReply(err instanceof Error ? err.message : "Chat request failed.");
+      }
     } finally {
+      if (chatAbortRef.current === controller) chatAbortRef.current = null;
       setChatBusy(false);
     }
+  }
+
+  function stopChat() {
+    chatAbortRef.current?.abort();
   }
 
   async function openConversation(id: string) {
@@ -452,10 +528,17 @@ function App() {
           </label>
           <form className="chat-form" onSubmit={sendChat}>
             <input aria-label="Message JARVIS" value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Ask JARVIS something..." />
-            <button disabled={chatBusy}>{chatBusy ? "Thinking..." : "Send"}</button>
+            <button disabled={chatBusy}>{chatBusy ? "Streaming..." : "Send"}</button>
+            {chatBusy && <button type="button" className="task-run danger" onClick={stopChat}>Stop</button>}
           </form>
-          {!chatHistory.length && chatReply && <div className="chat-reply">{chatReply}</div>}
-          <small className="chat-note">Conversations are stored locally in SQLite. Responses are not streamed yet.</small>
+          {chatReply && <div className="chat-reply" aria-live="polite">{chatReply}</div>}
+          {chatMetrics && <small className="chat-note">
+            {chatMetrics.provider} · {chatMetrics.model} · {chatMetrics.latency_ms} ms ·
+            {chatMetrics.input_tokens ?? "—"} input tokens · {chatMetrics.output_tokens ?? "—"} output tokens ·
+            Cost: {chatMetrics.estimated_cost_usd == null ? "not configured" : `${chatMetrics.estimated_cost_usd.toFixed(4)}`} ·
+            Route: {chatMetrics.intent?.intent || "chat"}
+          </small>}
+          <small className="chat-note">Native provider streaming · Stop cancels generation · Conversation context is compacted locally.</small>
         </section>
 
         <footer><span>J.A.R.V.I.S. · WINDOWS DESKTOP</span><span>{health?.services.length ?? 0} services reporting · Local-first</span></footer>
