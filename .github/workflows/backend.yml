@@ -21,12 +21,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14.11"
-          cache: pip
-      - name: Install backend
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+      - name: Install pinned uv
+        run: python -m pip install uv==0.9.18
+      - name: Install locked backend dependencies
+        run: uv sync --locked --project . --extra dev
       - name: Lint
-        run: ruff check .
+        run: uv run --locked --project . ruff check .
       - name: Test
-        run: pytest
+        run: uv run --locked --project . pytest
