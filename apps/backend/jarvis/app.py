@@ -291,6 +291,38 @@ async def request_context(request: Request, call_next):
         structlog.contextvars.clear_contextvars()
 
 
+tool_registry.register(
+    ToolDefinition(
+        tool_id="workspace.list",
+        description="List a bounded set of files in the read-only JARVIS workspace.",
+        permission=PermissionClass.PUBLIC_READ,
+        required_arguments=frozenset(),
+        allowed_arguments=frozenset({"limit"}),
+    ),
+    lambda arguments: {"files": app.state.files.list_files(limit=arguments.get("limit", 100))},
+)
+tool_registry.register(
+    ToolDefinition(
+        tool_id="workspace.search",
+        description="Search workspace file names and paths without opening file contents.",
+        permission=PermissionClass.PUBLIC_READ,
+        required_arguments=frozenset({"query"}),
+        allowed_arguments=frozenset({"query", "limit"}),
+    ),
+    lambda arguments: {"matches": app.state.files.search(arguments["query"], limit=arguments.get("limit", 50))},
+)
+tool_registry.register(
+    ToolDefinition(
+        tool_id="workspace.read_text",
+        description="Read a bounded UTF-8 text file using a relative path inside the JARVIS workspace.",
+        permission=PermissionClass.PUBLIC_READ,
+        required_arguments=frozenset({"path"}),
+        allowed_arguments=frozenset({"path"}),
+    ),
+    lambda arguments: {"path": arguments["path"], "content": app.state.files.read_text(arguments["path"])},
+)
+
+
 @app.get("/api/v1/contracts")
 async def api_contract_manifest():
     return {
@@ -1427,7 +1459,7 @@ async def update_agent(agent_id: str, payload: AgentUpdate, request: Request):
         decision="enabled" if payload.enabled else "disabled",
         correlation_id=getattr(request.state, "correlation_id", None),
     )
-    return {"agent_id": updated.agent_id, "enabled": updated.enabled, "implementation_state": "TOOL_BACKED" if updated.allowed_tools else "MODEL_REASONING_ONLY"}
+    return {"agent_id": updated.agent_id, "enabled": updated.enabled, "implementation_state": "TOOLS_ASSIGNED" if updated.allowed_tools else "MODEL_REASONING_ONLY"}
 
 
 @app.get("/api/v1/tools")
@@ -1488,6 +1520,19 @@ async def execute_tool(tool_id: str, payload: ToolExecute, request: Request):
         if claimed and payload.idempotency_key:
             await database.abandon_idempotent_action(payload.idempotency_key)
         raise
+
+
+@app.post("/api/v1/agents/{agent_id}/tools/{tool_id}/execute")
+async def execute_agent_tool(agent_id: str, tool_id: str, payload: ToolExecute, request: Request):
+    _require_local_session(request)
+    agent = agent_registry.get(agent_id)
+    if agent is None:
+        raise HTTPException(status_code=404, detail="Agent not found.")
+    if not agent.enabled:
+        raise HTTPException(status_code=409, detail="This agent is disabled.")
+    if tool_id not in agent.allowed_tools:
+        raise HTTPException(status_code=403, detail="This tool is not assigned to the selected agent.")
+    return await execute_tool(tool_id, payload, request)
 
 
 @app.get("/api/v1/conversations")

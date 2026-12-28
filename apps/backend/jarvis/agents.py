@@ -12,20 +12,20 @@ class AgentDefinition:
 
 AGENT_DEFINITIONS = (
     AgentDefinition("main", "Main Assistant", "Conversation and task coordination.", ("system.get_time",)),
-    AgentDefinition("research", "Research Agent", "Web research, evidence comparison and citations.", ("browser.research_page",)),
+    AgentDefinition("research", "Research Agent", "Web research, evidence comparison and citations.", ("browser.research_page", "workspace.search", "workspace.read_text")),
     AgentDefinition("browser", "Browser Agent", "Read-only public web page retrieval with source citations.", ("browser.research_page",)),
     AgentDefinition("desktop", "Desktop Agent", "Windows UI Automation and desktop control.", ()),
     AgentDefinition("vision", "Vision Agent", "Image, screenshot and video understanding.", ()),
-    AgentDefinition("coding", "Coding Agent", "Project-scoped software development.", ()),
-    AgentDefinition("documents", "Documents Agent", "Document analysis and generation.", ()),
-    AgentDefinition("data_analyst", "Data Analyst", "Data cleaning, analysis and visualization.", ()),
+    AgentDefinition("coding", "Coding Agent", "Project-scoped software development.", ("workspace.list", "workspace.search", "workspace.read_text")),
+    AgentDefinition("documents", "Documents Agent", "Document analysis and generation.", ("workspace.list", "workspace.search", "workspace.read_text")),
+    AgentDefinition("data_analyst", "Data Analyst", "Data cleaning, analysis and visualization.", ("workspace.list", "workspace.search", "workspace.read_text")),
     AgentDefinition("personal", "Personal Agent", "Tasks, reminders and calendar assistance.", ()),
     AgentDefinition("communication", "Communication Agent", "Email and messaging workflows.", ()),
-    AgentDefinition("system", "System Agent", "System diagnostics and safe maintenance.", ()),
+    AgentDefinition("system", "System Agent", "System diagnostics and safe maintenance.", ("system.get_time", "workspace.list")),
     AgentDefinition("media", "Media Agent", "Music, video and local media control.", ()),
     AgentDefinition("smart_home", "Smart Home Agent", "Connected home device operations.", ()),
     AgentDefinition("security", "Security Agent", "Risk assessment and policy explanations.", ()),
-    AgentDefinition("qa", "Quality Agent", "Testing and output verification.", ()),
+    AgentDefinition("qa", "Quality Agent", "Testing and output verification.", ("workspace.search", "workspace.read_text")),
 )
 
 
@@ -41,7 +41,7 @@ class AgentRegistry:
                 "purpose": agent.purpose,
                 "allowed_tools": list(agent.allowed_tools),
                 "enabled": agent.enabled,
-                "implementation_state": "TOOL_BACKED" if agent.allowed_tools else "MODEL_REASONING_ONLY",
+                "implementation_state": "TOOLS_ASSIGNED" if agent.allowed_tools else "MODEL_REASONING_ONLY",
             }
             for agent in self._agents.values()
         ]

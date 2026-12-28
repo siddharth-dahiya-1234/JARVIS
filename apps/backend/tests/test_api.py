@@ -978,3 +978,20 @@ def test_agent_preferences_are_persisted_and_core_agents_cannot_be_disabled():
     with TestClient(app) as restarted_client:
         after_restart = {item["agent_id"]: item for item in restarted_client.get("/api/v1/agents").json()["agents"]}
         assert after_restart["research"]["enabled"] is False
+
+
+def test_agent_tool_scope_uses_assigned_tools_and_shared_authorization():
+    with TestClient(app) as client:
+        allowed = client.post(
+            "/api/v1/agents/main/tools/system.get_time/execute",
+            json={"arguments": {}},
+        )
+        assert allowed.status_code == 200
+        assert allowed.json()["tool_id"] == "system.get_time"
+        assert allowed.json()["result"]["utc"]
+
+        denied = client.post(
+            "/api/v1/agents/vision/tools/workspace.list/execute",
+            json={"arguments": {}},
+        )
+        assert denied.status_code == 403
