@@ -27,6 +27,8 @@ def test_sensitive_tool_requires_approved_single_use_request(monkeypatch):
             json={"arguments": arguments},
         )
         assert denied.status_code == 403
+        assert client.get("/api/v1/audit").status_code == 401
+        assert client.get("/api/v1/approvals").status_code == 401
 
         invalid_request = client.post(
             "/api/v1/approvals",
@@ -64,3 +66,10 @@ def test_sensitive_tool_requires_approved_single_use_request(monkeypatch):
             json={"arguments": arguments, "approval_id": approval_id},
         )
         assert replayed.status_code == 403
+
+        audit = client.get("/api/v1/audit", headers=headers)
+        assert audit.status_code == 200
+        actions = [event["action"] for event in audit.json()["events"]]
+        assert "approval.create" in actions
+        assert "approval.approve" in actions
+        assert "approval.consume" in actions
