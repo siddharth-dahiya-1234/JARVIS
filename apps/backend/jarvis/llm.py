@@ -167,7 +167,10 @@ class ModelRouter:
                                 emitted = True
                                 yield {"provider": candidate, "model": (model if candidate == provider and model else MODEL_CAPABILITIES[candidate].default_model), "delta": delta, "fallback_used": candidate != provider}
                     return
-                except (httpx.HTTPError, ModelUnavailable, RateLimitExceeded, ValueError) as exc:
+                except RateLimitExceeded as exc:
+                    failures.append(f"{candidate}:RateLimitExceeded")
+                    break
+                except (httpx.HTTPError, ModelUnavailable, ValueError) as exc:
                     failures.append(f"{candidate}:{type(exc).__name__}")
                     if emitted:
                         raise ModelUnavailable("Provider stream was interrupted after partial output; the response is incomplete.") from exc
