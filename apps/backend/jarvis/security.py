@@ -59,7 +59,7 @@ class CredentialVault:
     def delete_secret(self, provider: str) -> None:
         try:
             keyring.delete_password(self.SERVICE, provider.strip().lower())
-        except keyring.errors.PasswordDeleteError:
+        except PasswordDeleteError:
             pass
 
     def configured_providers(self) -> list[str]:
